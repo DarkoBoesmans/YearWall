@@ -6,14 +6,14 @@ function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
   const root = document.createElement('div');
   const onChange = vi.fn<(d: CalendarDocument) => void>();
   const onPrint = vi.fn();
-  mountEditor(root, doc, onChange, onPrint);
+  const editor = mountEditor(root, doc, onChange, onPrint);
   const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
   const type = (el: HTMLInputElement | HTMLSelectElement, value: string) => {
     el.value = value;
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  return { root, onChange, onPrint, q, type };
+  return { root, editor, onChange, onPrint, q, type };
 }
 
 const last = (fn: ReturnType<typeof vi.fn<(d: CalendarDocument) => void>>): CalendarDocument => {
@@ -76,7 +76,19 @@ describe('mountEditor', () => {
   });
 
   it('shows and clears a status message', () => {
-    const { root } = setup();
-    expect(root.querySelector('.editor__status')).not.toBeNull();
+    const { q, editor } = setup();
+    expect(q('.editor__status').textContent).toBe('');
+    editor.setStatus('Could not save.');
+    expect(q('.editor__status').textContent).toBe('Could not save.');
+    editor.setStatus('');
+    expect(q('.editor__status').textContent).toBe('');
+  });
+
+  it('keeps a single editor when mounted again', () => {
+    const { root, editor } = setup();
+    editor.setStatus('old');
+    mountEditor(root, createDefaultDocument(2028), vi.fn(), vi.fn());
+    expect(root.querySelectorAll('.editor')).toHaveLength(1);
+    expect(root.querySelector('.editor__status')?.textContent).toBe('');
   });
 });

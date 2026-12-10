@@ -2,3 +2,4 @@ node_modules/
 dist/
 .chief/
 .superpowers/
+.check-out/

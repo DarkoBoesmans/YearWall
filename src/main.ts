@@ -1,6 +1,6 @@
 import './styles/main.css';
 import { todayIso } from './core/dates';
-import { mountEditor } from './editor/editor';
+import { mountEditor, type EditorHandle } from './editor/editor';
 import { printPoster } from './export/print';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { renderPoster } from './render/poster';
@@ -23,6 +23,11 @@ try {
   storage = null; // localStorage blocked
 }
 
+// Kept here so a message survives the editor being (re)mounted.
+let status = storage ? '' : SAVE_ERROR;
+let editor: EditorHandle | null = null;
+let loadToken = 0;
+
 const stage = document.createElement('div');
 stage.className = 'sheet-stage';
 app.append(stage);
@@ -30,8 +35,8 @@ app.append(stage);
 let doc = createDefaultDocument(new Date().getFullYear());
 
 function setStatus(message: string): void {
-  const node = app.querySelector('.editor__status');
-  if (node) node.textContent = message;
+  status = message;
+  editor?.setStatus(message);
 }
 
 function fitPoster(): void {
@@ -73,7 +78,8 @@ async function persist(next: CalendarDocument): Promise<void> {
 }
 
 function mount(): void {
-  mountEditor(app, doc, onChange, () => printPoster(doc));
+  editor = mountEditor(app, doc, onChange, () => printPoster(doc));
+  editor.setStatus(status);
 }
 
 function onChange(next: CalendarDocument): void {
@@ -86,18 +92,16 @@ function onChange(next: CalendarDocument): void {
   void persist(doc);
 }
 
-async function switchYear(year: number): Promise<void> {
-  doc = await loadYear(year);
+async function switchYear(year: number, refocus = true): Promise<void> {
+  const token = ++loadToken;
+  const loaded = await loadYear(year);
+  if (token !== loadToken) return; // a newer year was requested meanwhile
+  doc = loaded;
   mount();
   renderStage();
-  const yearInput = app.querySelector<HTMLInputElement>('[name=year]');
-  yearInput?.focus();
+  if (refocus) app.querySelector<HTMLInputElement>('[name=year]')?.focus();
 }
 
 window.addEventListener('resize', fitPoster);
 
-void (async () => {
-  doc = await loadYear(doc.year);
-  mount();
-  renderStage();
-})();
+void switchYear(doc.year, false);

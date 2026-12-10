@@ -35,13 +35,18 @@ function mmOrUndefined(raw: string): number | undefined {
   return raw.trim() !== '' && Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+export interface EditorHandle {
+  /** Shows a short message under the form; an empty string clears it. */
+  setStatus(message: string): void;
+}
+
 /** Replaces any existing .editor in root with a form for `doc`. */
 export function mountEditor(
   root: HTMLElement,
   doc: CalendarDocument,
   onChange: (doc: CalendarDocument) => void,
   onPrint: () => void,
-): void {
+): EditorHandle {
   let current = structuredClone(doc);
   const emit = (next: CalendarDocument) => {
     current = next;
@@ -132,4 +137,9 @@ export function mountEditor(
 
   root.querySelector('.editor')?.remove();
   root.prepend(form);
+  return {
+    setStatus(message) {
+      status.textContent = message;
+    },
+  };
 }

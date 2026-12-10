@@ -1,11 +1,13 @@
 /* global process, console, document, getComputedStyle, setTimeout, fetch */
 // Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
 // Usage: npm run check:print   (starts its own Vite dev server)
+// One-time setup: npx playwright install chromium
+// Output goes to ./.check-out (override with the OUT env var).
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
-const OUT = process.env.CHECK_OUT ?? '/tmp/claude-1000/s/389882310616/scratchpad';
+const OUT = process.env.OUT ?? '.check-out';
 const PORT = 5199;
 const URL = `http://localhost:${PORT}/YearWall/`;
 const MM_PT = 72 / 25.4;
@@ -17,9 +19,10 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` (${detail})` : ''}`);
 };
 
-const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 const stop = () => server.kill();
 process.on('exit', stop);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(1));
 
 async function waitForServer() {
   for (let i = 0; i < 60; i++) {
@@ -64,34 +67,53 @@ try {
   check('title persists after reload', (await page.inputValue('[name=title]')) === 'Persist me');
   check('poster shows persisted title', (await page.textContent('.poster__title')) === 'Persist me');
 
-  // c) long title
+  // c) long title: no clipping on screen, still one page, grid inside the poster
   await page.fill('[name=title]', 'x'.repeat(120));
   const t = await page.$eval('.poster__title', (e) => ({ s: e.scrollHeight, c: e.clientHeight }));
   check('120-char title not clipped', t.s <= t.c + 1, `scrollHeight ${t.s}, clientHeight ${t.c}`);
+  await page.emulateMedia({ media: 'print' });
+  const inside = await page.evaluate(() => {
+    const p = document.querySelector('.poster').getBoundingClientRect();
+    const g = document.querySelector('.year-grid').getBoundingClientRect();
+    return { ok: g.bottom <= p.bottom + 1 && g.right <= p.right + 1, g: [g.right, g.bottom], p: [p.right, p.bottom] };
+  });
+  check('120-char title: grid within poster in print', inside.ok, `grid ${inside.g.map(Math.round)} poster ${inside.p.map(Math.round)}`);
+  await page.emulateMedia({ media: null });
+  await page.selectOption('[name=orientation]', 'landscape');
+  await page.click('text=Print poster');
+  writeFileSync(`${OUT}/yearwall-longtitle.pdf`, await page.pdf({ preferCSSPageSize: true }));
+  const lt = pdfInfo(`${OUT}/yearwall-longtitle.pdf`);
+  check(
+    '120-char title: PDF is 1 page, 841 x 594 mm',
+    lt.pages === 1 && Math.abs(lt.wMm - 841) <= 1 && Math.abs(lt.hMm - 594) <= 1,
+    `${lt.pages} page(s), ${lt.wMm.toFixed(1)} x ${lt.hMm.toFixed(1)} mm`,
+  );
   await page.fill('[name=title]', 'Persist me');
 
   // d) print emulation
   await page.emulateMedia({ media: 'print' });
   const vis = await page.evaluate(() => {
     const shown = (sel) => [...document.querySelectorAll(sel)].some((e) => getComputedStyle(e).display !== 'none');
-    const bg = (e) => getComputedStyle(e).backgroundColor;
+    const look = (e) => {
+      const c = getComputedStyle(e);
+      return [c.backgroundColor, c.border, c.outline, c.boxShadow].join(' | ');
+    };
     const today = document.querySelector('.year-grid__cell--today');
-    const normal = document.querySelector('.year-grid__cell:not(.year-grid__cell--today):not(.year-grid__cell--weekend):not(.year-grid__cell--empty)');
+    const kind = today?.classList.contains('year-grid__cell--weekend') ? '.year-grid__cell--weekend' : ':not(.year-grid__cell--weekend)';
+    const normal = document.querySelector(`.year-grid__cell${kind}:not(.year-grid__cell--today):not(.year-grid__cell--empty)`);
     return {
       editorShown: shown('.editor'),
       posterShown: shown('.poster'),
-      todayBg: today ? bg(today) : null,
-      normalBg: bg(normal),
+      hasToday: Boolean(today),
+      todayLook: today ? look(today) : null,
+      normalLook: look(normal),
       transform: getComputedStyle(document.querySelector('.poster')).transform,
     };
   });
   check('print: editor hidden, poster visible', !vis.editorShown && vis.posterShown);
   check('print: no transform on poster', vis.transform === 'none', vis.transform);
-  check(
-    'print: today cell looks like a normal cell',
-    vis.todayBg === null || vis.todayBg === vis.normalBg || vis.todayBg === 'rgba(0, 0, 0, 0)',
-    `today ${vis.todayBg}, normal ${vis.normalBg}`,
-  );
+  check('print: today cell exists', vis.hasToday);
+  check('print: today cell looks like a normal cell', vis.hasToday && vis.todayLook === vis.normalLook, `today ${vis.todayLook}, normal ${vis.normalLook}`);
   await page.emulateMedia({ media: null });
 
   // e) PDFs (click Print so the @page size rule is applied; window.print is a no-op headless)
