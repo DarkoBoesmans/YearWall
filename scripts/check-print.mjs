@@ -1,0 +1,116 @@
+/* global process, console, document, getComputedStyle, setTimeout, fetch */
+// Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
+// Usage: npm run check:print   (starts its own Vite dev server)
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const OUT = process.env.CHECK_OUT ?? '/tmp/claude-1000/s/389882310616/scratchpad';
+const PORT = 5199;
+const URL = `http://localhost:${PORT}/YearWall/`;
+const MM_PT = 72 / 25.4;
+mkdirSync(OUT, { recursive: true });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(ok);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` (${detail})` : ''}`);
+};
+
+const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const stop = () => server.kill();
+process.on('exit', stop);
+
+async function waitForServer() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(URL)).ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error('Dev server did not start');
+}
+
+function pdfInfo(path) {
+  const text = readFileSync(path).toString('latin1');
+  const pages = (text.match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
+  const box = text.match(/\/MediaBox\s*\[\s*([\d.\s-]+)\]/);
+  const [x0, y0, x1, y1] = box[1].trim().split(/\s+/).map(Number);
+  return { pages, wMm: (x1 - x0) / MM_PT, hMm: (y1 - y0) / MM_PT };
+}
+
+let browser;
+try {
+  await waitForServer();
+  browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(URL);
+  await page.waitForSelector('.poster');
+
+  // a) screenshots
+  await page.fill('[name=title]', 'Persist me');
+  await page.screenshot({ path: `${OUT}/yearwall-landscape.png` });
+  await page.selectOption('[name=orientation]', 'portrait');
+  await page.screenshot({ path: `${OUT}/yearwall-portrait.png` });
+  await page.selectOption('[name=orientation]', 'landscape');
+
+  // b) persistence
+  await page.reload();
+  await page.waitForSelector('.poster');
+  check('title persists after reload', (await page.inputValue('[name=title]')) === 'Persist me');
+  check('poster shows persisted title', (await page.textContent('.poster__title')) === 'Persist me');
+
+  // c) long title
+  await page.fill('[name=title]', 'x'.repeat(120));
+  const t = await page.$eval('.poster__title', (e) => ({ s: e.scrollHeight, c: e.clientHeight }));
+  check('120-char title not clipped', t.s <= t.c + 1, `scrollHeight ${t.s}, clientHeight ${t.c}`);
+  await page.fill('[name=title]', 'Persist me');
+
+  // d) print emulation
+  await page.emulateMedia({ media: 'print' });
+  const vis = await page.evaluate(() => {
+    const shown = (sel) => [...document.querySelectorAll(sel)].some((e) => getComputedStyle(e).display !== 'none');
+    const bg = (e) => getComputedStyle(e).backgroundColor;
+    const today = document.querySelector('.year-grid__cell--today');
+    const normal = document.querySelector('.year-grid__cell:not(.year-grid__cell--today):not(.year-grid__cell--weekend):not(.year-grid__cell--empty)');
+    return {
+      editorShown: shown('.editor'),
+      posterShown: shown('.poster'),
+      todayBg: today ? bg(today) : null,
+      normalBg: bg(normal),
+      transform: getComputedStyle(document.querySelector('.poster')).transform,
+    };
+  });
+  check('print: editor hidden, poster visible', !vis.editorShown && vis.posterShown);
+  check('print: no transform on poster', vis.transform === 'none', vis.transform);
+  check(
+    'print: today cell looks like a normal cell',
+    vis.todayBg === null || vis.todayBg === vis.normalBg || vis.todayBg === 'rgba(0, 0, 0, 0)',
+    `today ${vis.todayBg}, normal ${vis.normalBg}`,
+  );
+  await page.emulateMedia({ media: null });
+
+  // e) PDFs (click Print so the @page size rule is applied; window.print is a no-op headless)
+  for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
+    await page.selectOption('[name=orientation]', orientation);
+    await page.click('text=Print poster');
+    const path = `${OUT}/yearwall-${orientation}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check(`${orientation} PDF has exactly 1 page`, info.pages === 1, `${info.pages} page(s)`);
+    check(
+      `${orientation} PDF is ${w} x ${h} mm`,
+      Math.abs(info.wMm - w) <= 1 && Math.abs(info.hMm - h) <= 1,
+      `${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`,
+    );
+  }
+  check('no page errors', errors.length === 0, errors.join('; '));
+} finally {
+  await browser?.close();
+  stop();
+}
+process.exit(results.every(Boolean) ? 0 : 1);

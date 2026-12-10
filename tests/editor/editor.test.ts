@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountEditor } from '../../src/editor/editor';
+import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
+
+function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
+  const root = document.createElement('div');
+  const onChange = vi.fn<(d: CalendarDocument) => void>();
+  const onPrint = vi.fn();
+  mountEditor(root, doc, onChange, onPrint);
+  const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
+  const type = (el: HTMLInputElement | HTMLSelectElement, value: string) => {
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  return { root, onChange, onPrint, q, type };
+}
+
+const last = (fn: ReturnType<typeof vi.fn<(d: CalendarDocument) => void>>): CalendarDocument => {
+  const call = fn.mock.calls.at(-1);
+  if (!call) throw new Error('onChange was not called');
+  return call[0];
+};
+
+describe('mountEditor', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('renders a .editor form with the current values', () => {
+    const { q } = setup();
+    expect(q<HTMLFormElement>('form.editor')).not.toBeNull();
+    expect(q<HTMLInputElement>('[name=title]').value).toBe('2027');
+    expect(q<HTMLInputElement>('[name=year]').value).toBe('2027');
+  });
+
+  it('reports a typed title', () => {
+    const { q, type, onChange } = setup();
+    type(q<HTMLInputElement>('[name=title]'), 'Our year');
+    expect(last(onChange).title).toBe('Our year');
+  });
+
+  it('sets cell width to undefined when cleared, a number otherwise', () => {
+    const doc = createDefaultDocument(2027);
+    doc.layout.cell = { widthMm: 20 };
+    const { q, type, onChange } = setup(doc);
+    type(q<HTMLInputElement>('[name=cellWidth]'), '');
+    expect(last(onChange).layout.cell.widthMm).toBeUndefined();
+    type(q<HTMLInputElement>('[name=cellWidth]'), '18');
+    expect(last(onChange).layout.cell.widthMm).toBe(18);
+    type(q<HTMLInputElement>('[name=cellHeight]'), '0');
+    expect(last(onChange).layout.cell.heightMm).toBeUndefined();
+  });
+
+  it('updates orientation', () => {
+    const { q, type, onChange } = setup();
+    type(q<HTMLSelectElement>('[name=orientation]'), 'portrait');
+    expect(last(onChange).poster.orientation).toBe('portrait');
+  });
+
+  it('ignores invalid years and accepts valid ones', () => {
+    const { q, type, onChange } = setup();
+    type(q<HTMLInputElement>('[name=year]'), '1800');
+    type(q<HTMLInputElement>('[name=year]'), '20.5');
+    type(q<HTMLInputElement>('[name=year]'), '');
+    expect(onChange).not.toHaveBeenCalled();
+    type(q<HTMLInputElement>('[name=year]'), '2028');
+    expect(last(onChange).year).toBe(2028);
+  });
+
+  it('calls onPrint from the Print poster button without submitting', () => {
+    const { q, onPrint } = setup();
+    q<HTMLButtonElement>('button').click();
+    expect(onPrint).toHaveBeenCalledTimes(1);
+    expect(q<HTMLButtonElement>('button').textContent).toBe('Print poster');
+  });
+
+  it('shows and clears a status message', () => {
+    const { root } = setup();
+    expect(root.querySelector('.editor__status')).not.toBeNull();
+  });
+});

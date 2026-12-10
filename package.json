@@ -8,12 +8,14 @@
     "test": "vitest run",
     "lint": "eslint .",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:print": "node scripts/check-print.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.16.0",
     "happy-dom": "^21.0.4",
+    "playwright": "^1.66.0",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",
