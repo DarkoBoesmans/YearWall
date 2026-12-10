@@ -32,4 +32,22 @@ describe('buildYearGrid', () => {
     const cell = cellAt(buildYearGrid(2027, 'landscape'), 1, 28);
     expect(cell).toEqual({ date: null, day: 29, month: 2, weekdayInitial: '', isWeekend: false });
   });
+
+  it('portrait and landscape agree cell for cell', () => {
+    for (const year of [2027, 2028]) {
+      const p = buildYearGrid(year, 'portrait');
+      const l = buildYearGrid(year, 'landscape');
+      for (let d = 0; d < 31; d++) {
+        for (let m = 0; m < 12; m++) {
+          expect(cellAt(p, d, m)).toEqual(cellAt(l, m, d));
+        }
+      }
+    }
+  });
+
+  it('handles 29 Feb in portrait by year', () => {
+    expect(cellAt(buildYearGrid(2028, 'portrait'), 28, 1).date).toBe('2028-02-29');
+    expect(cellAt(buildYearGrid(2100, 'portrait'), 28, 1).date).toBeNull();
+    expect(cellAt(buildYearGrid(2000, 'portrait'), 28, 1).date).toBe('2000-02-29');
+  });
 });

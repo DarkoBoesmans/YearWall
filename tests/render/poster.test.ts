@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { MONTH_SHORT } from '../../src/core/grid';
 import { createDefaultDocument } from '../../src/model/document';
+import { fitCells, pageSize } from '../../src/core/paper';
 import { renderPoster } from '../../src/render/poster';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
@@ -61,5 +63,67 @@ describe('renderPoster', () => {
     expect(size(doc)).toBe('20mm');
     expect(size(long)).toBe('14mm');
     expect(size({ ...long, poster: { ...long.poster, orientation: 'portrait' } })).toBe('10mm');
+  });
+
+  describe('portrait', () => {
+    const portrait = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
+    const labels = (p: HTMLElement, kind: 'row' | 'column') =>
+      Array.from(p.querySelectorAll('.year-grid__label--' + kind)).map((n) => n.textContent);
+    const prop = (p: HTMLElement, name: string) => p.style.getPropertyValue(name);
+    const expectedFit = () => {
+      const { widthMm, heightMm } = pageSize('A1', 'portrait');
+      expect([widthMm, heightMm]).toEqual([594, 841]);
+      return fitCells({
+        page: { widthMm, heightMm },
+        marginMm: 15,
+        headerMm: 60,
+        columns: 12,
+        rows: 31,
+        gutterMm: 0,
+        labelColumnMm: 20,
+        labelRowMm: 8,
+      });
+    };
+
+    it('lists day labels as rows and month labels as columns in order', () => {
+      const poster = renderPoster(portrait, '2027-03-04');
+      expect(labels(poster, 'row')).toEqual(Array.from({ length: 31 }, (_, i) => String(i + 1)));
+      expect(labels(poster, 'column')).toEqual(MONTH_SHORT);
+      expect(labels(poster, 'column')[0]).toBe('Jan');
+      expect(labels(poster, 'column')[11]).toBe('Dec');
+    });
+
+    it('marks weekends, empty cells and today', () => {
+      const poster = renderPoster(portrait, '2027-03-04');
+      expect(poster.querySelector('[data-date="2027-01-02"]')?.classList.contains('year-grid__cell--weekend')).toBe(true);
+      const empty = poster.querySelectorAll('.year-grid__cell--empty');
+      expect(empty).toHaveLength(7);
+      expect(Array.from(empty).every((n) => !n.hasAttribute('data-date'))).toBe(true);
+      expect(poster.querySelectorAll('.year-grid__cell--today')).toHaveLength(1);
+      expect(poster.querySelector('[data-date="2027-03-04"]')?.classList.contains('year-grid__cell--today')).toBe(true);
+    });
+
+    it('uses portrait page size', () => {
+      const poster = renderPoster(portrait, '2027-03-04');
+      expect(prop(poster, '--page-w')).toBe('594mm');
+      expect(prop(poster, '--page-h')).toBe('841mm');
+    });
+
+    it('fits cells to the portrait geometry', () => {
+      const fit = expectedFit();
+      const poster = renderPoster(portrait, '2027-03-04');
+      expect(prop(poster, '--cell-w')).toBe(`${fit.widthMm}mm`);
+      expect(prop(poster, '--cell-h')).toBe(`${fit.heightMm}mm`);
+    });
+
+    it('clamps an oversized override', () => {
+      const fit = expectedFit();
+      const big = renderPoster(
+        { ...portrait, layout: { ...portrait.layout, cell: { widthMm: 500, heightMm: 500 } } },
+        '2027-03-04',
+      );
+      expect(prop(big, '--cell-w')).toBe(`${fit.widthMm}mm`);
+      expect(prop(big, '--cell-h')).toBe(`${fit.heightMm}mm`);
+    });
   });
 });
