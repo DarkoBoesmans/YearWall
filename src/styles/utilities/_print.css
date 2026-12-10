@@ -1,0 +1,56 @@
+@media print {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Hide everything, then re-show the poster and its ancestors. visibility (not display)
+     keeps the poster's ancestors in the layout when it is nested. */
+  body * {
+    visibility: hidden;
+  }
+
+  .poster,
+  .poster * {
+    visibility: visible;
+  }
+
+  /* Take the editor out of flow so it cannot add blank pages. */
+  .editor {
+    display: none;
+  }
+
+  /* The on-screen scale() is set inline by main.ts, so !important is needed to beat it. */
+  .sheet-stage,
+  .poster {
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0;
+  }
+
+  .sheet-stage {
+    display: block;
+  }
+
+  .poster {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  /* Keep backgrounds (weekend tint) and borders in the PDF. */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Today is a screen-only highlight: fall back to the normal or weekend look. */
+  .year-grid__cell--today {
+    background: transparent;
+  }
+
+  .year-grid__cell--today.year-grid__cell--weekend {
+    background: var(--color-weekend);
+  }
+}
