@@ -67,27 +67,37 @@ try {
   check('title persists after reload', (await page.inputValue('[name=title]')) === 'Persist me');
   check('poster shows persisted title', (await page.textContent('.poster__title')) === 'Persist me');
 
-  // c) long title: no clipping on screen, still one page, grid inside the poster
-  await page.fill('[name=title]', 'x'.repeat(120));
-  const t = await page.$eval('.poster__title', (e) => ({ s: e.scrollHeight, c: e.clientHeight }));
-  check('120-char title not clipped', t.s <= t.c + 1, `scrollHeight ${t.s}, clientHeight ${t.c}`);
-  await page.emulateMedia({ media: 'print' });
-  const inside = await page.evaluate(() => {
-    const p = document.querySelector('.poster').getBoundingClientRect();
-    const g = document.querySelector('.year-grid').getBoundingClientRect();
-    return { ok: g.bottom <= p.bottom + 1 && g.right <= p.right + 1, g: [g.right, g.bottom], p: [p.right, p.bottom] };
-  });
-  check('120-char title: grid within poster in print', inside.ok, `grid ${inside.g.map(Math.round)} poster ${inside.p.map(Math.round)}`);
-  await page.emulateMedia({ media: null });
+  // c) long titles: no clipping, grid inside the poster, still one page of the right size
+  const longTitles = [
+    ['landscape', 'lowercase', 'x'.repeat(120), 841, 594],
+    ['portrait', 'lowercase', 'x'.repeat(120), 594, 841],
+    ['portrait', 'all-caps', 'W'.repeat(120), 594, 841],
+    ['landscape', 'all-caps', 'W'.repeat(120), 841, 594],
+  ];
+  for (const [orientation, kind, title, w, h] of longTitles) {
+    const label = `${orientation} 120-char ${kind} title`;
+    await page.selectOption('[name=orientation]', orientation);
+    await page.fill('[name=title]', title);
+    const t = await page.$eval('.poster__title', (e) => ({ s: e.scrollHeight, c: e.clientHeight }));
+    check(`${label} not clipped`, t.s <= t.c + 1, `scrollHeight ${t.s}, clientHeight ${t.c}`);
+    await page.emulateMedia({ media: 'print' });
+    const inside = await page.evaluate(() => {
+      const p = document.querySelector('.poster').getBoundingClientRect();
+      const g = document.querySelector('.year-grid').getBoundingClientRect();
+      return { ok: g.bottom <= p.bottom + 1 && g.right <= p.right + 1, g: [g.right, g.bottom], p: [p.right, p.bottom] };
+    });
+    check(`${label}: grid within poster in print`, inside.ok, `grid ${inside.g.map(Math.round)} poster ${inside.p.map(Math.round)}`);
+    await page.emulateMedia({ media: null });
+    // No click on "Print poster": the @page rule must already be right (Ctrl+P path).
+    writeFileSync(`${OUT}/yearwall-longtitle-${orientation}-${kind}.pdf`, await page.pdf({ preferCSSPageSize: true }));
+    const lt = pdfInfo(`${OUT}/yearwall-longtitle-${orientation}-${kind}.pdf`);
+    check(
+      `${label}: PDF is 1 page, ${w} x ${h} mm`,
+      lt.pages === 1 && Math.abs(lt.wMm - w) <= 1 && Math.abs(lt.hMm - h) <= 1,
+      `${lt.pages} page(s), ${lt.wMm.toFixed(1)} x ${lt.hMm.toFixed(1)} mm`,
+    );
+  }
   await page.selectOption('[name=orientation]', 'landscape');
-  await page.click('text=Print poster');
-  writeFileSync(`${OUT}/yearwall-longtitle.pdf`, await page.pdf({ preferCSSPageSize: true }));
-  const lt = pdfInfo(`${OUT}/yearwall-longtitle.pdf`);
-  check(
-    '120-char title: PDF is 1 page, 841 x 594 mm',
-    lt.pages === 1 && Math.abs(lt.wMm - 841) <= 1 && Math.abs(lt.hMm - 594) <= 1,
-    `${lt.pages} page(s), ${lt.wMm.toFixed(1)} x ${lt.hMm.toFixed(1)} mm`,
-  );
   await page.fill('[name=title]', 'Persist me');
 
   // d) print emulation
@@ -116,10 +126,9 @@ try {
   check('print: today cell looks like a normal cell', vis.hasToday && vis.todayLook === vis.normalLook, `today ${vis.todayLook}, normal ${vis.normalLook}`);
   await page.emulateMedia({ media: null });
 
-  // e) PDFs (click Print so the @page size rule is applied; window.print is a no-op headless)
+  // e) PDFs straight after an orientation change, without clicking Print (window.print is a no-op headless)
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
     await page.selectOption('[name=orientation]', orientation);
-    await page.click('text=Print poster');
     const path = `${OUT}/yearwall-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
     const info = pdfInfo(path);
