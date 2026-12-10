@@ -1,42 +1,39 @@
 @media print {
+  /* Cap the document at one page: no margins, no desk background, no overflow. */
   html,
   body {
     margin: 0;
     padding: 0;
+    height: auto;
+    overflow: hidden;
+    background: none;
   }
 
-  /* Hide everything, then re-show the poster and its ancestors. visibility (not display)
-     keeps the poster's ancestors in the layout when it is nested. */
-  body * {
-    visibility: hidden;
-  }
-
-  .poster,
-  .poster * {
-    visibility: visible;
-  }
-
-  /* Take the editor out of flow so it cannot add blank pages. */
-  .editor {
+  /* display: none (not visibility) removes everything but the poster from layout,
+     so nothing can spill onto a second page. */
+  .editor,
+  #app > :not(.sheet-stage),
+  .sheet-stage > :not(.poster) {
     display: none;
-  }
-
-  /* The on-screen scale() is set inline by main.ts, so !important is needed to beat it. */
-  .sheet-stage,
-  .poster {
-    transform: none !important;
-    margin: 0 !important;
-    padding: 0;
   }
 
   .sheet-stage {
     display: block;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* The on-screen scale() and margins are set inline, so !important is needed to beat them.
+     The poster's own padding (sheet margin) is deliberately left alone. */
+  .sheet-stage,
+  .poster {
+    transform: none !important;
+    margin: 0 !important;
   }
 
   .poster {
-    position: absolute;
-    top: 0;
-    left: 0;
+    break-inside: avoid;
+    break-after: avoid;
   }
 
   /* Keep backgrounds (weekend tint) and borders in the PDF. */
