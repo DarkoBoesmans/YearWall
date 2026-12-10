@@ -1,0 +1,6 @@
+/* The poster is a fixed-size sheet; main.ts scales it to the viewport. */
+.sheet-stage {
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+}

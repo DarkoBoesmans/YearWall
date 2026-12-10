@@ -1,0 +1,15 @@
+/* Design tokens: calm "soft" preset. Poster geometry is in mm; screen chrome in rem. */
+:root {
+  --color-paper: #fdfcfa;
+  --color-ink: #2b2a28;
+  --color-ink-soft: #7a766f;
+  --color-line: #d9d5cd;
+  --color-weekend: #f1eee8;
+  --color-today: #e8dcc4;
+  --color-desk: #e9e6e0;
+
+  --font-body: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+
+  --line-width: 0.3mm;
+}
