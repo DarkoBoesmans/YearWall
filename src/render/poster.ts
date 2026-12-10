@@ -1,6 +1,7 @@
 import type { IsoDate } from '../core/dates';
 import { buildYearGrid, type GridCell } from '../core/grid';
-import { clampCells, fitCells, pageSize } from '../core/paper';
+import { clampCells, fitCells, pageSize, type SizeMm } from '../core/paper';
+import { titleSizeMm } from '../core/title';
 import type { CalendarDocument } from '../model/document';
 
 const HEADER_MM = 60;
@@ -27,25 +28,29 @@ function renderCell(cell: GridCell, today: IsoDate): HTMLElement {
   return node;
 }
 
+/** Largest cell size that keeps the grid on the page for this document. */
+export function fittedCell(doc: CalendarDocument): SizeMm {
+  const { paper, orientation, marginMm } = doc.poster;
+  const grid = buildYearGrid(doc.year, orientation);
+  return fitCells({
+    page: pageSize(paper, orientation),
+    marginMm,
+    headerMm: HEADER_MM,
+    columns: grid.columnLabels.length,
+    rows: grid.rowLabels.length,
+    gutterMm: doc.layout.gutterMm,
+    labelColumnMm: LABEL_COLUMN_MM,
+    labelRowMm: LABEL_ROW_MM,
+  });
+}
+
 export function renderPoster(doc: CalendarDocument, today: IsoDate): HTMLElement {
   const { paper, orientation, marginMm } = doc.poster;
   const page = pageSize(paper, orientation);
   const grid = buildYearGrid(doc.year, orientation);
   const columns = grid.columnLabels.length;
   const rows = grid.rowLabels.length;
-  const cell = clampCells(
-    doc.layout.cell,
-    fitCells({
-      page,
-      marginMm,
-      headerMm: HEADER_MM,
-      columns,
-      rows,
-      gutterMm: doc.layout.gutterMm,
-      labelColumnMm: LABEL_COLUMN_MM,
-      labelRowMm: LABEL_ROW_MM,
-    }),
-  );
+  const cell = clampCells(doc.layout.cell, fittedCell(doc));
 
   const poster = el('div', 'poster');
   const vars: Record<string, string> = {
@@ -55,6 +60,7 @@ export function renderPoster(doc: CalendarDocument, today: IsoDate): HTMLElement
     '--cell-h': `${cell.heightMm}mm`,
     '--margin': `${marginMm}mm`,
     '--gutter': `${doc.layout.gutterMm}mm`,
+    '--title-size': `${titleSizeMm(doc.title.length, page.widthMm - 2 * marginMm)}mm`,
     '--header-h': `${HEADER_MM}mm`,
     '--label-col-w': `${LABEL_COLUMN_MM}mm`,
     '--label-row-h': `${LABEL_ROW_MM}mm`,

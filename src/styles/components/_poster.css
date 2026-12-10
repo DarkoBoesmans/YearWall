@@ -9,7 +9,7 @@
 }
 
 /* Header budget (60mm = --header-h, border-box):
-   title 2 lines 2 x 20mm x 1.05 = 42.0mm
+   title 2 lines at most 2 x 20mm x 1.05 = 42.0mm (--title-size steps 20/14/10mm by length, see core/title.ts)
    gap 2.0mm + subtitle 6mm x 1.2 = 7.2mm + bottom padding 4.0mm
    total 55.2mm, leaving 4.8mm slack. Title must never flex-shrink. */
 .poster__header {
@@ -26,7 +26,7 @@
   font-family: var(--font-display);
   font-weight: 400;
   flex-shrink: 0;
-  font-size: 20mm;
+  font-size: var(--title-size, 20mm);
   line-height: 1.05;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;

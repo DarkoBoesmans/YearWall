@@ -52,4 +52,14 @@ describe('renderPoster', () => {
     expect(big.style.getPropertyValue('--cell-w')).toBe(auto.style.getPropertyValue('--cell-w'));
     expect(big.style.getPropertyValue('--cell-h')).toBe(auto.style.getPropertyValue('--cell-h'));
   });
+
+  it('shrinks --title-size for long titles, more so in portrait', () => {
+    const doc = createDefaultDocument(2027);
+    const size = (d: typeof doc) =>
+      renderPoster(d, '2027-03-04').style.getPropertyValue('--title-size');
+    const long = { ...doc, title: 'W'.repeat(120) };
+    expect(size(doc)).toBe('20mm');
+    expect(size(long)).toBe('14mm');
+    expect(size({ ...long, poster: { ...long.poster, orientation: 'portrait' } })).toBe('10mm');
+  });
 });
