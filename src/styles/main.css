@@ -1,0 +1,10 @@
+/* ITCSS order: settings > tools > generic > elements > objects > components > utilities.
+   The tools layer is intentionally absent: plain CSS has no mixins or functions. */
+@import './settings/_tokens.css';
+@import './generic/_reset.css';
+@import './elements/_base.css';
+@import './objects/_layout.css';
+@import './components/_poster.css';
+@import './components/_year-grid.css';
+@import './components/_editor.css';
+@import './utilities/_print.css';
