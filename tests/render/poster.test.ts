@@ -45,4 +45,11 @@ describe('renderPoster', () => {
     const p2 = renderPoster({ ...doc, title: long }, '2027-03-04');
     expect(p2.querySelector('.poster__title')?.textContent).toBe(long);
   });
+
+  it('clamps an oversized cell override to the auto-fit size', () => {
+    const auto = renderPoster(doc, '2027-03-04');
+    const big = renderPoster({ ...doc, layout: { ...doc.layout, cell: { widthMm: 500, heightMm: 500 } } }, '2027-03-04');
+    expect(big.style.getPropertyValue('--cell-w')).toBe(auto.style.getPropertyValue('--cell-w'));
+    expect(big.style.getPropertyValue('--cell-h')).toBe(auto.style.getPropertyValue('--cell-h'));
+  });
 });

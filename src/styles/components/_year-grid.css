@@ -3,8 +3,6 @@
   grid-template-columns: var(--label-col-w) repeat(var(--grid-cols), var(--cell-w));
   grid-template-rows: var(--label-row-h) repeat(var(--grid-rows), var(--cell-h));
   gap: var(--gutter);
-  border-top: var(--line-width) solid var(--color-line);
-  border-left: var(--line-width) solid var(--color-line);
   width: max-content;
 }
 
@@ -60,4 +58,15 @@
 /* Single rule so print CSS can neutralize it. */
 .year-grid__cell--today {
   background: var(--color-today);
+}
+
+/* Outer top/left lines live on the labels (inside their tracks), so they do not add to the grid size fitCells computed. */
+.year-grid__corner,
+.year-grid__label--column {
+  border-top: var(--line-width) solid var(--color-line);
+}
+
+.year-grid__corner,
+.year-grid__label--row {
+  border-left: var(--line-width) solid var(--color-line);
 }

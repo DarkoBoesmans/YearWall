@@ -8,20 +8,25 @@
   transform-origin: top left;
 }
 
+/* Header budget (60mm = --header-h, border-box):
+   title 2 lines 2 x 20mm x 1.05 = 42.0mm
+   gap 2.0mm + subtitle 6mm x 1.2 = 7.2mm + bottom padding 4.0mm
+   total 55.2mm, leaving 4.8mm slack. Title must never flex-shrink. */
 .poster__header {
   height: var(--header-h);
   overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 3mm;
-  padding-bottom: 6mm;
+  gap: 2mm;
+  padding-bottom: 4mm;
 }
 
 .poster__title {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 22mm;
+  flex-shrink: 0;
+  font-size: 20mm;
   line-height: 1.05;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
@@ -33,9 +38,10 @@
 }
 
 .poster__subtitle {
+  flex-shrink: 0;
   font-size: 6mm;
+  line-height: 1.2;
   color: var(--color-ink-soft);
-  overflow-wrap: anywhere;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
