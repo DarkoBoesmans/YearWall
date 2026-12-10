@@ -59,6 +59,7 @@ function section(obj: Obj, key: string): Obj {
 }
 
 const isString = (v: unknown): v is string => typeof v === 'string';
+const isIsoDate = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v));
 const isPaper = (v: unknown): v is Paper => PAPERS.includes(v as Paper);
 const isOrientation = (v: unknown): v is Orientation => ORIENTATIONS.includes(v as Orientation);
 
@@ -94,7 +95,7 @@ export function parseDocument(input: unknown): ParseResult {
         gutterMm: read(layout, 'gutterMm', d.layout.gutterMm, isFiniteNumber, 'layout.gutterMm'),
       },
       theme: { preset: read(theme, 'preset', d.theme.preset, isString, 'theme.preset') },
-      updatedAt: read(input, 'updatedAt', d.updatedAt, isString, 'updatedAt'),
+      updatedAt: isIsoDate(input.updatedAt) ? input.updatedAt : d.updatedAt,
     };
     return { ok: true, doc };
   } catch (e) {

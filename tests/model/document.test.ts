@@ -51,8 +51,30 @@ describe('parseDocument', () => {
 
   it('drops unknown fields', () => {
     const result = parseDocument({ year: 2027, extra: 1, poster: { foo: 1 } });
-    expect(result.ok && 'extra' in result.doc).toBe(false);
-    expect(result.ok && 'foo' in result.doc.poster).toBe(false);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect('extra' in result.doc).toBe(false);
+      expect('foo' in result.doc.poster).toBe(false);
+    }
+  });
+
+  it('shares no references with its input', () => {
+    const input = { year: 2027, layout: { cell: { widthMm: 12 }, gutterMm: 1 } };
+    const result = parseDocument(input);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      input.layout.cell.widthMm = 99;
+      expect(result.doc.layout.cell).toEqual({ widthMm: 12 });
+    }
+  });
+
+  it('keeps a valid updatedAt and defaults an unparsable one', () => {
+    const good = parseDocument({ year: 2027, updatedAt: '2026-01-02T03:04:05.000Z' });
+    expect(good.ok && good.doc.updatedAt).toBe('2026-01-02T03:04:05.000Z');
+    const bad = parseDocument({ year: 2027, updatedAt: 'not a date' });
+    expect(bad.ok).toBe(true);
+    if (bad.ok) expect(Number.isFinite(Date.parse(bad.doc.updatedAt))).toBe(true);
+    if (bad.ok) expect(bad.doc.updatedAt).not.toBe('not a date');
   });
 
   it.each([
