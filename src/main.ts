@@ -8,6 +8,7 @@ import { LocalStorageAdapter } from './storage/local-storage';
 import type { Storage } from './storage/storage';
 
 const SAVE_ERROR = "Couldn't save. Changes stay until you close this tab.";
+const CORRUPT_NOTICE = "Saved data couldn't be read; a backup was kept.";
 const STAGE_PADDING_PX = 16;
 const MM_PER_INCH = 25.4;
 const CSS_PX_PER_INCH = 96;
@@ -61,7 +62,9 @@ function renderStage(): void {
 
 async function loadYear(year: number): Promise<CalendarDocument> {
   try {
-    return (await storage?.load(year)) ?? createDefaultDocument(year);
+    const loaded = await storage?.load(year);
+    if (storage?.lastLoadWasCorrupt) setStatus(CORRUPT_NOTICE);
+    return loaded ?? createDefaultDocument(year);
   } catch {
     setStatus(SAVE_ERROR);
     return createDefaultDocument(year);

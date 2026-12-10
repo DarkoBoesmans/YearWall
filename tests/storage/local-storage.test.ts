@@ -82,4 +82,20 @@ describe('LocalStorageAdapter', () => {
     };
     await expect(adapter.save(createDefaultDocument(2027))).rejects.toThrow(/saving failed/i);
   });
+
+  it('treats a document whose year differs from its key as corrupt', async () => {
+    store.setItem('yearwall:doc:2027', JSON.stringify(createDefaultDocument(2030)));
+    expect(await adapter.load(2027)).toBeNull();
+    expect(store.getItem('yearwall:doc:2027')).toBeNull();
+    expect(corruptKeys()).toHaveLength(1);
+    expect(adapter.lastLoadWasCorrupt).toBe(true);
+  });
+
+  it('reports lastLoadWasCorrupt per load call', async () => {
+    store.setItem('yearwall:doc:2027', '{nope');
+    await adapter.load(2027);
+    expect(adapter.lastLoadWasCorrupt).toBe(true);
+    await adapter.load(2027);
+    expect(adapter.lastLoadWasCorrupt).toBe(false);
+  });
 });

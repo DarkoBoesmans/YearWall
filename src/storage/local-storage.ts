@@ -6,6 +6,8 @@ const CORRUPT_PREFIX = 'yearwall:corrupt:';
 
 export class LocalStorageAdapter implements Storage {
   private readonly store: globalThis.Storage;
+  /** True when the most recent load() found unreadable data and set it aside. */
+  lastLoadWasCorrupt = false;
 
   constructor(store: globalThis.Storage = window.localStorage) {
     this.store = store;
@@ -23,6 +25,7 @@ export class LocalStorageAdapter implements Storage {
   }
 
   load(year: number): Promise<CalendarDocument | null> {
+    this.lastLoadWasCorrupt = false;
     const key = DOC_PREFIX + year;
     const raw = this.store.getItem(key);
     if (raw === null) return Promise.resolve(null);
@@ -34,7 +37,7 @@ export class LocalStorageAdapter implements Storage {
       return Promise.resolve(null);
     }
     const result = parseDocument(parsed);
-    if (!result.ok) {
+    if (!result.ok || result.doc.year !== year) {
       this.quarantine(year, key, raw);
       return Promise.resolve(null);
     }
@@ -52,6 +55,7 @@ export class LocalStorageAdapter implements Storage {
   }
 
   private quarantine(year: number, key: string, raw: string): void {
+    this.lastLoadWasCorrupt = true;
     try {
       this.store.setItem(`${CORRUPT_PREFIX}${year}:${Date.now()}`, raw);
       this.store.removeItem(key);
