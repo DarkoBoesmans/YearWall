@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { printPoster, pageRule } from '../../src/export/print';
+import { applyPageRule, printPoster, pageRule } from '../../src/export/print';
 import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
 
 function docWith(orientation: 'landscape' | 'portrait'): CalendarDocument {
@@ -14,6 +14,20 @@ describe('pageRule', () => {
 
   it('formats A1 portrait', () => {
     expect(pageRule(docWith('portrait'))).toBe('@page { size: 594mm 841mm; margin: 0; }');
+  });
+});
+
+describe('applyPageRule', () => {
+  beforeEach(() => {
+    document.head.innerHTML = '';
+  });
+
+  it('creates the style once and updates it when the orientation changes', () => {
+    applyPageRule(docWith('landscape'), document);
+    expect(document.getElementById('yearwall-page')?.textContent).toBe(pageRule(docWith('landscape')));
+    applyPageRule(docWith('portrait'), document);
+    expect(document.querySelectorAll('style#yearwall-page')).toHaveLength(1);
+    expect(document.getElementById('yearwall-page')?.textContent).toBe(pageRule(docWith('portrait')));
   });
 });
 

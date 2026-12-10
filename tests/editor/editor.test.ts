@@ -68,6 +68,21 @@ describe('mountEditor', () => {
     expect(last(onChange).year).toBe(2028);
   });
 
+  it('tells the user which browsers print best', () => {
+    const { q } = setup();
+    expect(q('.editor__note').textContent).toBe('Best in Chrome or Edge \u2014 choose Save as PDF.');
+  });
+
+  it('shows the maximum cell size and updates it when the orientation changes', () => {
+    const { q, type, root } = setup();
+    const hints = () => [...root.querySelectorAll('.editor__hint')].map((n) => n.textContent);
+    const before = hints();
+    expect(before).toHaveLength(2);
+    expect(before.every((t) => /^Max \d+(\.\d)? mm$/.test(t ?? ''))).toBe(true);
+    type(q<HTMLSelectElement>('[name=orientation]'), 'portrait');
+    expect(hints()).not.toEqual(before);
+  });
+
   it('calls onPrint from the Print poster button without submitting', () => {
     const { q, onPrint } = setup();
     q<HTMLButtonElement>('button').click();

@@ -1,23 +1,25 @@
 import type { Orientation } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
+import { fittedCell } from '../render/poster';
 
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2200;
 
-function field(label: string, control: HTMLElement, hint?: string): HTMLElement {
+function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
   wrap.className = 'editor__field';
   const text = document.createElement('span');
   text.className = 'editor__label';
   text.textContent = label;
   wrap.append(text, control);
-  if (hint) {
-    const note = document.createElement('span');
-    note.className = 'editor__hint';
-    note.textContent = hint;
-    wrap.append(note);
-  }
+  if (hint) wrap.append(hint);
   return wrap;
+}
+
+function hintNode(): HTMLElement {
+  const note = document.createElement('span');
+  note.className = 'editor__hint';
+  return note;
 }
 
 function input(name: string, type: string, value: string): HTMLInputElement {
@@ -48,8 +50,16 @@ export function mountEditor(
   onPrint: () => void,
 ): EditorHandle {
   let current = structuredClone(doc);
+  const widthHint = hintNode();
+  const heightHint = hintNode();
+  const updateHints = () => {
+    const max = fittedCell(current);
+    widthHint.textContent = `Max ${max.widthMm} mm`;
+    heightHint.textContent = `Max ${max.heightMm} mm`;
+  };
   const emit = (next: CalendarDocument) => {
     current = next;
+    updateHints();
     onChange(structuredClone(next));
   };
 
@@ -113,6 +123,10 @@ export function mountEditor(
   print.textContent = 'Print poster';
   print.addEventListener('click', onPrint);
 
+  const printHint = document.createElement('p');
+  printHint.className = 'editor__note';
+  printHint.textContent = 'Best in Chrome or Edge \u2014 choose Save as PDF.';
+
   const status = document.createElement('p');
   status.className = 'editor__status';
   status.setAttribute('role', 'status');
@@ -120,8 +134,8 @@ export function mountEditor(
   const sizes = document.createElement('div');
   sizes.className = 'editor__row';
   sizes.append(
-    field('Cell width (mm)', cellInput('cellWidth', 'widthMm')),
-    field('Cell height (mm)', cellInput('cellHeight', 'heightMm')),
+    field('Cell width (mm)', cellInput('cellWidth', 'widthMm'), widthHint),
+    field('Cell height (mm)', cellInput('cellHeight', 'heightMm'), heightHint),
   );
 
   form.append(
@@ -132,9 +146,11 @@ export function mountEditor(
     field('Orientation', orientation),
     sizes,
     print,
+    printHint,
     status,
   );
 
+  updateHints();
   root.querySelector('.editor')?.remove();
   root.prepend(form);
   return {

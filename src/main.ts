@@ -1,7 +1,7 @@
 import './styles/main.css';
 import { todayIso } from './core/dates';
 import { mountEditor, type EditorHandle } from './editor/editor';
-import { printPoster } from './export/print';
+import { applyPageRule, printPoster } from './export/print';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { renderPoster } from './render/poster';
 import { LocalStorageAdapter } from './storage/local-storage';
@@ -56,6 +56,7 @@ function fitPoster(): void {
 }
 
 function renderStage(): void {
+  applyPageRule(doc);
   stage.replaceChildren(renderPoster(doc, todayIso()));
   fitPoster();
 }
