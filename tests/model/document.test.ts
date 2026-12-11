@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_CATEGORIES,
   DOCUMENT_VERSION,
   createDefaultDocument,
   parseDocument,
+  removeCategory,
   touch,
 } from '../../src/model/document';
 
@@ -18,8 +20,13 @@ describe('createDefaultDocument', () => {
       poster: { paper: 'A1', orientation: 'landscape', marginMm: 15 },
       layout: { cell: {}, gutterMm: 0 },
       theme: { preset: 'soft' },
+      categories: DEFAULT_CATEGORIES,
+      events: [],
+      sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' } },
       updatedAt: '2026-12-10T10:00:00.000Z',
     });
+    expect(DOCUMENT_VERSION).toBe(2);
+    expect(DEFAULT_CATEGORIES.map((c) => c.id)).toEqual(['birthday', 'vacation', 'event']);
   });
 });
 
@@ -102,5 +109,130 @@ describe('touch', () => {
     expect(doc).toEqual(before);
     expect(result).toEqual({ ...before, updatedAt: later.toISOString() });
     expect(result.poster).not.toBe(doc.poster);
+  });
+});
+
+const ev = (extra: Record<string, unknown>) => ({ id: 'e1', title: 'T', categoryId: 'event', ...extra });
+const parseEvents = (events: unknown[]) => {
+  const r = parseDocument({ year: 2027, events });
+  if (!r.ok) throw new Error(r.error);
+  return r.doc.events;
+};
+
+describe('migration', () => {
+  it('migrates a v1 document without data loss', () => {
+    const r = parseDocument({ version: 1, year: 2027, title: 'Old', poster: { paper: 'A3' } });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.doc.version).toBe(2);
+      expect(r.doc.title).toBe('Old');
+      expect(r.doc.poster.paper).toBe('A3');
+      expect(r.doc.categories).toEqual(DEFAULT_CATEGORIES);
+      expect(r.doc.events).toEqual([]);
+      expect(r.doc.sources.schoolHolidays.community).toBe('BE-NL');
+    }
+  });
+
+  it('rejects a newer version', () => {
+    expect(parseDocument({ version: 3, year: 2027 })).toEqual({
+      ok: false,
+      error: 'Document is from a newer version of YearWall',
+    });
+  });
+});
+
+describe('events', () => {
+  it('keeps valid events of every kind', () => {
+    const events = [
+      ev({ id: 'a', kind: 'day', date: '2027-03-04' }),
+      ev({ id: 'b', kind: 'range', start: '2026-12-24', end: '2027-01-06' }),
+      ev({ id: 'c', kind: 'yearly', month: 5, day: 6, sinceYear: 1990 }),
+    ];
+    expect(parseEvents(events)).toEqual(events);
+  });
+
+  it('drops invalid events', () => {
+    expect(
+      parseEvents([
+        ev({ kind: 'weekly' }),
+        ev({ kind: 'day', date: '2027-02-30' }),
+        ev({ kind: 'day', date: '2027-2-3' }),
+        ev({ kind: 'range', start: '2027-02-02', end: '2027-02-01' }),
+        ev({ kind: 'day', date: '2027-03-04', title: '  ' }),
+        ev({ kind: 'day', date: '2027-03-04', id: '' }),
+        ev({ kind: 'yearly', month: 2, day: 30 }),
+        ev({ kind: 'yearly', month: 13, day: 1 }),
+        'junk',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('keeps a one-day range and 29 Feb yearly', () => {
+    expect(
+      parseEvents([
+        ev({ id: 'a', kind: 'range', start: '2027-02-02', end: '2027-02-02' }),
+        ev({ id: 'b', kind: 'yearly', month: 2, day: 29 }),
+      ]),
+    ).toHaveLength(2);
+  });
+
+  it('drops an invalid sinceYear but keeps the event', () => {
+    const [e] = parseEvents([ev({ kind: 'yearly', month: 1, day: 1, sinceYear: 1500 })]);
+    expect(e && 'sinceYear' in e).toBe(false);
+  });
+
+  it('trims titles and remaps unknown categories to event', () => {
+    const [e] = parseEvents([ev({ kind: 'day', date: '2027-03-04', title: ' Hi ', categoryId: 'nope' })]);
+    expect(e?.title).toBe('Hi');
+    expect(e?.categoryId).toBe('event');
+  });
+});
+
+describe('categories and sources', () => {
+  const parseCats = (categories: unknown[]) => {
+    const r = parseDocument({ year: 2027, categories });
+    if (!r.ok) throw new Error(r.error);
+    return r.doc.categories;
+  };
+
+  it('re-adds event, drops invalid and duplicate categories', () => {
+    const cats = parseCats([
+      { id: 'a', name: ' Work ', color: '#aabbcc' },
+      { id: 'a', name: 'Dup', color: '#112233' },
+      { id: 'b', name: '', color: '#112233' },
+      { id: 'c', name: 'Bad', color: 'red' },
+    ]);
+    expect(cats.map((c) => c.id)).toEqual(['a', 'event']);
+    expect(cats[0]?.name).toBe('Work');
+  });
+
+  it('falls back to BE-NL for an unknown community', () => {
+    const r = parseDocument({ year: 2027, sources: { schoolHolidays: { community: 'XX', enabled: false } } });
+    expect(r.ok && r.doc.sources.schoolHolidays).toEqual({ enabled: false, community: 'BE-NL' });
+  });
+});
+
+describe('removeCategory', () => {
+  const base = () => {
+    const doc = createDefaultDocument(2027, NOW);
+    doc.events = [
+      { id: '1', kind: 'day', title: 'B', categoryId: 'birthday', date: '2027-01-01' },
+      { id: '2', kind: 'day', title: 'V', categoryId: 'vacation', date: '2027-01-02' },
+    ];
+    return doc;
+  };
+
+  it('remaps events to event and removes the category without mutating', () => {
+    const doc = base();
+    const before = structuredClone(doc);
+    const out = removeCategory(doc, 'birthday');
+    expect(doc).toEqual(before);
+    expect(out.categories.map((c) => c.id)).toEqual(['vacation', 'event']);
+    expect(out.events.map((e) => e.categoryId)).toEqual(['event', 'vacation']);
+  });
+
+  it('cannot remove event', () => {
+    const doc = base();
+    expect(removeCategory(doc, 'event')).toEqual(doc);
   });
 });
