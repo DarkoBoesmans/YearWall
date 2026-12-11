@@ -2,6 +2,7 @@
 #app {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* The poster is a fixed-size sheet; main.ts scales it to fit the stage. */
@@ -14,6 +15,7 @@
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -33,8 +35,17 @@
 }
 
 /* Narrow screens: stack, editor on top at full width. */
-@media (max-width: 900px) {
+@media (max-width: 899.98px) {
   #app {
     flex-direction: column;
+  }
+
+  /* Fixed height keeps the fit-to-stage measurement stable in the stacked layout. */
+  .sheet-stage {
+    flex: none;
+    align-self: stretch;
+    position: static;
+    height: 80vh;
+    height: 80dvh;
   }
 }

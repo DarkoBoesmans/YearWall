@@ -1,12 +1,13 @@
 import './styles/main.css';
 import { todayIso } from './core/dates';
-import { focalScroll, nextZoom, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
+import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
 import { mountEditor, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { createYearFrom, pickPreviousYear } from './model/new-year';
 import { renderPoster } from './render/poster';
 import { LocalStorageAdapter } from './storage/local-storage';
+import { isTyping } from './stage/is-typing';
 import { mountZoomControls } from './stage/zoom-controls';
 import type { Storage } from './storage/storage';
 
@@ -56,12 +57,17 @@ function readZoom(): ZoomSetting {
   }
 }
 
+let writeTimer: number | undefined;
+/** Debounced: a wheel gesture fires many events, only the settled value is stored. */
 function writeZoom(): void {
-  try {
-    localStorage.setItem(ZOOM_KEY, String(zoom));
-  } catch {
-    // zoom just won't persist
-  }
+  window.clearTimeout(writeTimer);
+  writeTimer = window.setTimeout(() => {
+    try {
+      localStorage.setItem(ZOOM_KEY, zoom === 'fit' ? 'fit' : String(Math.round(zoom)));
+    } catch {
+      // zoom just won't persist
+    }
+  }, 200);
 }
 
 const zoomControls = mountZoomControls(stage, {
@@ -78,15 +84,15 @@ function applyZoom(): void {
   const pxPerMm = CSS_PX_PER_INCH / MM_PER_INCH;
   const w = parseFloat(poster.style.getPropertyValue('--page-w')) * pxPerMm;
   const h = parseFloat(poster.style.getPropertyValue('--page-h')) * pxPerMm;
-  const availW = Math.max(stage.clientWidth - STAGE_PADDING_PX * 2, 100);
-  const availH = Math.max(stage.clientHeight - STAGE_PADDING_PX * 2, 100);
+  const availW = Math.max(stage.clientWidth - STAGE_PADDING_PX * 2 - 1, 100);
+  const availH = Math.max(stage.clientHeight - STAGE_PADDING_PX * 2 - 1, 100);
   const fitScale = Math.min(availW / w, availH / h, 1);
   scale = zoom === 'fit' ? fitScale : zoom / 100;
   poster.style.transformOrigin = 'top left';
   poster.style.transform = `scale(${scale})`;
   poster.style.marginBottom = `${h * scale - h}px`;
   poster.style.marginRight = `${w * scale - w}px`;
-  stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 1 || h * scale > availH + 1);
+  stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 2 || h * scale > availH + 2);
   zoomControls.setPercent(scale * 100, zoom === 'fit');
 }
 
@@ -197,7 +203,8 @@ stage.addEventListener('click', (e) => {
 
 stage.addEventListener('pointerdown', (e) => {
   const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls');
-  if (e.button !== 0 || e.pointerType === 'touch' || onToolbar || !stage.classList.contains('sheet-stage--pannable')) return;
+  const onScrollbar = e.target === stage && (e.offsetX >= stage.clientWidth || e.offsetY >= stage.clientHeight);
+  if (e.button !== 0 || e.pointerType === 'touch' || onToolbar || onScrollbar || !stage.classList.contains('sheet-stage--pannable')) return;
   const start = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop };
   let moved = false;
   const onMove = (m: PointerEvent): void => {
@@ -231,14 +238,10 @@ stage.addEventListener(
   (e) => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    setZoom(wheelZoom(scale * 100, e.deltaY), { x: e.clientX, y: e.clientY });
+    setZoom(wheelZoom(scale * 100, normalizeWheelDelta(e.deltaY, e.deltaMode)), { x: e.clientX, y: e.clientY });
   },
   { passive: false },
 );
-
-function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName));
-}
 
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampZoom, focalScroll, nextZoom, parseZoomSetting, wheelZoom } from '../../src/core/zoom';
+import { clampZoom, focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom } from '../../src/core/zoom';
 
 describe('clampZoom', () => {
   it('keeps the percent within 10..200', () => {
@@ -55,5 +55,13 @@ describe('parseZoomSetting', () => {
     expect(parseZoomSetting('900')).toBe(200);
     expect(parseZoomSetting('abc')).toBe('fit');
     expect(parseZoomSetting(null)).toBe('fit');
+  });
+});
+
+describe('normalizeWheelDelta', () => {
+  it('converts lines and pages to pixels', () => {
+    expect(normalizeWheelDelta(3, 0)).toBe(3);
+    expect(normalizeWheelDelta(3, 1)).toBe(48);
+    expect(normalizeWheelDelta(1, 2)).toBe(400);
   });
 });

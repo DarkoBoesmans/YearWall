@@ -24,6 +24,13 @@ export function wheelZoom(currentPercent: number, deltaY: number): number {
   return clampZoom(currentPercent * Math.exp(-deltaY * WHEEL_SENSITIVITY));
 }
 
+/** Wheel deltaY in pixels: Firefox reports lines (1) or pages (2) for a notched mouse wheel. */
+export function normalizeWheelDelta(deltaY: number, deltaMode: number): number {
+  if (deltaMode === 1) return deltaY * 16;
+  if (deltaMode === 2) return deltaY * 400;
+  return deltaY;
+}
+
 interface FocalInput {
   scrollLeft: number;
   scrollTop: number;
