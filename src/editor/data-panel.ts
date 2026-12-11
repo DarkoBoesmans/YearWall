@@ -1,5 +1,5 @@
 import { daysInMonth, toIsoDate, type IsoDate } from '../core/dates';
-import { removeCategory, type CalendarDocument, type CalendarEvent } from '../model/document';
+import { MAX_YEAR, MIN_YEAR, removeCategory, type CalendarDocument, type CalendarEvent } from '../model/document';
 import {
   hasSchoolHolidayData,
   SCHOOL_HOLIDAY_ATTRIBUTION,
@@ -11,8 +11,6 @@ type Kind = 'birthday' | 'vacation' | 'event';
 const NEW_CATEGORY_NAME = 'New category';
 const NEW_CATEGORY_COLOR = '#6A994E';
 const FALLBACK_CATEGORY = 'event';
-const MIN_YEAR = 1900;
-const MAX_YEAR = 2200;
 const COMMUNITIES: ReadonlyArray<[Community, string]> = [
   ['BE-NL', 'Flemish'],
   ['BE-FR', 'French'],
@@ -68,7 +66,7 @@ function select(name: string, options: ReadonlyArray<[string, string]>): HTMLSel
   return node;
 }
 
-function setOptions(node: HTMLSelectElement, options: ReadonlyArray<[string, string]>): void {
+function setOptions(node: HTMLSelectElement, options: ReadonlyArray<[string, string]>, fallback?: string): void {
   const previous = node.value;
   node.replaceChildren(
     ...options.map(([value, label]) => {
@@ -77,7 +75,9 @@ function setOptions(node: HTMLSelectElement, options: ReadonlyArray<[string, str
       return option;
     }),
   );
-  if (options.some(([value]) => value === previous)) node.value = previous;
+  const has = (v: string | undefined) => v !== undefined && options.some(([value]) => value === v);
+  if (has(previous)) node.value = previous;
+  else if (has(fallback)) node.value = fallback ?? '';
 }
 
 interface Entry {
@@ -231,7 +231,7 @@ export function mountDataPanel(
   const addCategory = button('Add category');
   cats.body.append(catList, addCategory);
 
-  const syncCategorySelect = () => setOptions(category, current.categories.map((c) => [c.id, c.name]));
+  const syncCategorySelect = () => setOptions(category, current.categories.map((c) => [c.id, c.name]), FALLBACK_CATEGORY);
 
   const renderCategories = () => {
     syncCategorySelect();

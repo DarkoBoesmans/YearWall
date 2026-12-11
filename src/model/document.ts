@@ -37,8 +37,8 @@ export type ParseResult = { ok: true; doc: CalendarDocument } | { ok: false; err
 
 const PAPERS: readonly Paper[] = ['A4', 'A3', 'A2', 'A1'];
 const ORIENTATIONS: readonly Orientation[] = ['landscape', 'portrait'];
-const MIN_YEAR = 1900;
-const MAX_YEAR = 2200;
+export const MIN_YEAR = 1900;
+export const MAX_YEAR = 2200;
 
 export function createDefaultDocument(year: number, now: Date = new Date()): CalendarDocument {
   return {

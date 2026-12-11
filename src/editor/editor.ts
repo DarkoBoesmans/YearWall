@@ -1,10 +1,8 @@
 import type { Orientation } from '../core/paper';
-import type { CalendarDocument } from '../model/document';
+import type { IsoDate } from '../core/dates';
+import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountDataPanel } from './data-panel';
-
-const MIN_YEAR = 1900;
-const MAX_YEAR = 2200;
 
 function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -42,7 +40,7 @@ export interface EditorHandle {
   /** Shows a short message under the form; an empty string clears it. */
   setStatus(message: string): void;
   /** Prefills the Add form for this day and focuses its title field. */
-  focusDate(date: string): void;
+  focusDate(date: IsoDate): void;
 }
 
 /** Replaces any existing .editor in root with a form for `doc`. */

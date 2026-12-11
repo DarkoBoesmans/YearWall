@@ -70,3 +70,7 @@
 .year-grid__label--row {
   border-left: var(--line-width) solid var(--color-line);
 }
+
+.sheet-stage .year-grid__cell[data-date] {
+  cursor: pointer;
+}

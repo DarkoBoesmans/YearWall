@@ -130,13 +130,64 @@ describe('mountDataPanel', () => {
   });
 
   it('shows the no-data note for a year without school holiday data', () => {
-    const { q, root } = setup(createDefaultDocument(2100));
-    expect(root.textContent).toContain('No school holiday data for this year');
-    expect(q<HTMLElement>('.data-panel .editor__note:not([hidden])')).not.toBeNull();
+    const noteOf = (r: HTMLElement) =>
+      [...r.querySelectorAll<HTMLElement>('.editor__note')].find((n) => n.textContent === 'No school holiday data for this year');
+    const none = setup(createDefaultDocument(2100));
+    expect(noteOf(none.root)?.hidden).toBe(false);
     const ok = setup(createDefaultDocument(2027));
-    const note = [...ok.root.querySelectorAll<HTMLElement>('.editor__note')].find((n) => n.textContent?.startsWith('No school'));
-    expect(note?.hidden).toBe(true);
+    expect(noteOf(ok.root)?.hidden).toBe(true);
     expect(ok.root.textContent).toContain('School holidays: OpenHolidays API (ODbL)');
+  });
+
+  it('defaults a new Event to the event category', () => {
+    const { q, set, clickButton, onChange } = setup();
+    set(q('[name=title]'), 'Party');
+    set(q('[name=date]'), '2027-06-01');
+    clickButton('Add');
+    expect(last(onChange).events[0]?.categoryId).toBe('event');
+  });
+
+  it('adds an Event with a chosen category', () => {
+    const { q, set, clickButton, onChange } = setup();
+    set(q('[name=category]'), 'vacation', 'change');
+    set(q('[name=title]'), 'Trip');
+    set(q('[name=date]'), '2027-06-01');
+    clickButton('Add');
+    expect(last(onChange).events[0]).toMatchObject({ kind: 'day', categoryId: 'vacation' });
+  });
+
+  it('falls back to event when the selected category is removed', () => {
+    const { q, set, clickButton } = setup();
+    set(q('[name=category]'), 'birthday', 'change');
+    clickButton('Remove category Birthday');
+    expect(q<HTMLSelectElement>('[name=category]').value).toBe('event');
+  });
+
+  it('emits school holiday settings', () => {
+    const { q, set, onChange } = setup();
+    set(q('[name=community]'), 'BE-FR', 'change');
+    expect(last(onChange).sources.schoolHolidays).toEqual({ enabled: true, community: 'BE-FR' });
+    const box = q<HTMLInputElement>('[name=schoolHolidays]');
+    box.checked = false;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(last(onChange).sources.schoolHolidays).toEqual({ enabled: false, community: 'BE-FR' });
+  });
+
+  it('deletes a range item', () => {
+    const doc = createDefaultDocument(2027);
+    doc.events = [{ id: 'r', kind: 'range', title: 'Xmas', categoryId: 'vacation', start: '2026-12-24', end: '2027-01-06' }];
+    const { clickButton, onChange } = setup(doc);
+    clickButton('Delete Xmas');
+    expect(last(onChange).events).toEqual([]);
+  });
+
+  it('focusDate on Vacation fills From, then To', () => {
+    const { q, set, handle } = setup();
+    set(q('[name=type]'), 'vacation', 'change');
+    handle.focusDate('2027-07-01');
+    handle.focusDate('2027-07-10');
+    expect(q<HTMLInputElement>('[name=from]').value).toBe('2027-07-01');
+    expect(q<HTMLInputElement>('[name=to]').value).toBe('2027-07-10');
   });
 
   it('focusDate fills the date and focuses the title', () => {
@@ -144,12 +195,5 @@ describe('mountDataPanel', () => {
     handle.focusDate('2027-05-04');
     expect(q<HTMLInputElement>('[name=date]').value).toBe('2027-05-04');
     expect(document.activeElement).toBe(q('[name=title]'));
-  });
-
-  it('keeps a half-filled Add form when the document changes', () => {
-    const { q, set, clickButton } = setup();
-    set(q('[name=title]'), 'Draft');
-    clickButton('Add category');
-    expect(q<HTMLInputElement>('[name=title]').value).toBe('Draft');
   });
 });

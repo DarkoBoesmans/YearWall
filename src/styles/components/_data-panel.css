@@ -81,7 +81,3 @@
 .data-panel [hidden] {
   display: none;
 }
-
-.sheet-stage .year-grid__cell[data-date] {
-  cursor: pointer;
-}
