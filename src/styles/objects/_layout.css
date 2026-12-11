@@ -1,4 +1,4 @@
-/* App shell: editor on the left, the sheet stage fills the rest. */
+/* App shell: editor (1) and sheet stage (phi) share the width at 1 : 1.618. */
 #app {
   display: flex;
   min-height: 100vh;
@@ -8,6 +8,13 @@
 .sheet-stage {
   flex: 1;
   min-width: 0;
-  padding: 1rem;
+  padding: var(--space-m);
   overflow: hidden;
+}
+
+/* Narrow screens: stack, editor on top at full width. */
+@media (max-width: 900px) {
+  #app {
+    flex-direction: column;
+  }
 }
