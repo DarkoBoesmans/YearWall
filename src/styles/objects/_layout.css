@@ -1,0 +1,13 @@
+/* App shell: editor on the left, the sheet stage fills the rest. */
+#app {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* The poster is a fixed-size sheet; main.ts scales it to fit the stage. */
+.sheet-stage {
+  flex: 1;
+  min-width: 0;
+  padding: 1rem;
+  overflow: hidden;
+}

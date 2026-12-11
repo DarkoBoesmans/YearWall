@@ -1,0 +1,48 @@
+.poster {
+  width: var(--page-w);
+  height: var(--page-h);
+  padding: var(--margin);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  overflow: hidden;
+  transform-origin: top left;
+}
+
+/* Header budget (60mm = --header-h, border-box):
+   title 2 lines at most 2 x 20mm x 1.05 = 42.0mm (--title-size steps 20/14/10mm by length, see core/title.ts)
+   gap 2.0mm + subtitle 6mm x 1.2 = 7.2mm + bottom padding 4.0mm
+   total 55.2mm, leaving 4.8mm slack. Title must never flex-shrink. */
+.poster__header {
+  height: var(--header-h);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2mm;
+  padding-bottom: 4mm;
+}
+
+.poster__title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  flex-shrink: 0;
+  font-size: var(--title-size, 20mm);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.poster__subtitle {
+  flex-shrink: 0;
+  font-size: 6mm;
+  line-height: 1.2;
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

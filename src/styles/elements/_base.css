@@ -1,0 +1,10 @@
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-desk);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  line-height: 1.3;
+}
