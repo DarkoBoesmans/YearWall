@@ -9,7 +9,27 @@
   flex: 1;
   min-width: 0;
   padding: var(--space-m);
-  overflow: hidden;
+  /* Own scroll area: the poster scrolls inside the stage when zoomed past fit. */
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-stage > .poster {
+  flex: none;
+}
+
+.sheet-stage--pannable {
+  cursor: grab;
+  user-select: none;
+}
+
+.sheet-stage--panning {
+  cursor: grabbing;
 }
 
 /* Narrow screens: stack, editor on top at full width. */

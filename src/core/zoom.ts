@@ -1,0 +1,50 @@
+/** Calendar zoom maths: percent of the poster's real print size. Pure, no DOM. */
+export type ZoomSetting = 'fit' | number;
+
+export const ZOOM_STEPS: readonly number[] = [10, 15, 25, 33, 50, 67, 75, 100, 125, 150, 200];
+export const MIN_ZOOM = 10;
+export const MAX_ZOOM = 200;
+const WHEEL_SENSITIVITY = 0.002;
+
+export function clampZoom(percent: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, percent));
+}
+
+/** Next step strictly above (1) or below (-1) the current percent; works from Fit's arbitrary percent. */
+export function nextZoom(currentPercent: number, direction: 1 | -1): number {
+  const step =
+    direction === 1
+      ? ZOOM_STEPS.find((s) => s > currentPercent)
+      : [...ZOOM_STEPS].reverse().find((s) => s < currentPercent);
+  return step ?? clampZoom(currentPercent);
+}
+
+/** Smooth zoom for wheel/pinch: scrolling up (negative deltaY) zooms in. */
+export function wheelZoom(currentPercent: number, deltaY: number): number {
+  return clampZoom(currentPercent * Math.exp(-deltaY * WHEEL_SENSITIVITY));
+}
+
+interface FocalInput {
+  scrollLeft: number;
+  scrollTop: number;
+  /** Pointer position relative to the visible box of the scroll container. */
+  pointerX: number;
+  pointerY: number;
+  oldScale: number;
+  newScale: number;
+}
+
+/** New scroll offsets that keep the content point under the pointer fixed. */
+export function focalScroll(input: FocalInput): { scrollLeft: number; scrollTop: number } {
+  const ratio = input.newScale / input.oldScale;
+  return {
+    scrollLeft: (input.scrollLeft + input.pointerX) * ratio - input.pointerX,
+    scrollTop: (input.scrollTop + input.pointerY) * ratio - input.pointerY,
+  };
+}
+
+export function parseZoomSetting(raw: string | null): ZoomSetting {
+  if (raw === null || raw.trim() === '') return 'fit';
+  const n = Number(raw);
+  return Number.isFinite(n) ? clampZoom(n) : 'fit';
+}
