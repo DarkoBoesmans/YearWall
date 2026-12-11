@@ -98,8 +98,11 @@
   font-size: var(--text-s);
 }
 
+/* Stays in the layout tree (display: none would hide the live region from screen readers); cancels its flex gap while empty. */
 .editor__status:empty {
-  display: none;
+  height: 0;
+  margin-top: calc(-1 * var(--space-m));
+  overflow: hidden;
 }
 
 .editor__hint,
