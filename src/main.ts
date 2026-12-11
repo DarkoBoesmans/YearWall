@@ -119,6 +119,12 @@ async function switchYear(year: number, refocus = true): Promise<void> {
   if (refocus) app.querySelector<HTMLInputElement>('[name=year]')?.focus();
 }
 
+// Cells are re-rendered on every change, so listen once on the stage.
+stage.addEventListener('click', (e) => {
+  const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date]') : null;
+  if (cell?.dataset['date']) editor?.focusDate(cell.dataset['date']);
+});
+
 window.addEventListener('resize', fitPoster);
 
 void switchYear(doc.year, false);

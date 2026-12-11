@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountDataPanel } from '../../src/editor/data-panel';
+import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
+
+function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
+  const root = document.createElement('form');
+  document.body.append(root);
+  const onChange = vi.fn<(d: CalendarDocument) => void>();
+  const handle = mountDataPanel(root, doc, onChange);
+  const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
+  const set = (el: HTMLInputElement | HTMLSelectElement, value: string, event = 'input') => {
+    el.value = value;
+    el.dispatchEvent(new Event(event, { bubbles: true }));
+  };
+  const clickButton = (label: string) => {
+    const b = [...root.querySelectorAll('button')].find((x) => x.textContent === label || x.getAttribute('aria-label') === label);
+    if (!b) throw new Error(`No button ${label}`);
+    b.click();
+  };
+  return { root, handle, onChange, q, set, clickButton };
+}
+
+const last = (fn: ReturnType<typeof vi.fn<(d: CalendarDocument) => void>>): CalendarDocument => {
+  const call = fn.mock.calls.at(-1);
+  if (!call) throw new Error('onChange was not called');
+  return call[0];
+};
+
+describe('mountDataPanel', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('adds a birthday as a yearly event with sinceYear', () => {
+    const { q, set, clickButton, onChange } = setup();
+    set(q('[name=type]'), 'birthday', 'change');
+    set(q('[name=title]'), 'Ana');
+    set(q('[name=date]'), '1990-02-14');
+    clickButton('Add');
+    const ev = last(onChange).events[0];
+    expect(ev).toMatchObject({ kind: 'yearly', title: 'Ana', categoryId: 'birthday', month: 2, day: 14, sinceYear: 1990 });
+  });
+
+  it('prefers Born in over the date year, and omits sinceYear for a future date', () => {
+    const a = setup();
+    a.set(a.q('[name=type]'), 'birthday', 'change');
+    a.set(a.q('[name=title]'), 'Bo');
+    a.set(a.q('[name=date]'), '2027-03-01');
+    a.set(a.q('[name=bornIn]'), '2000');
+    a.clickButton('Add');
+    expect(last(a.onChange).events[0]).toMatchObject({ sinceYear: 2000 });
+    const b = setup();
+    b.set(b.q('[name=type]'), 'birthday', 'change');
+    b.set(b.q('[name=title]'), 'Cy');
+    b.set(b.q('[name=date]'), '2027-03-01');
+    b.clickButton('Add');
+    expect(last(b.onChange).events[0]).not.toHaveProperty('sinceYear');
+  });
+
+  it('adds a vacation range and rejects To before From', () => {
+    const { q, set, clickButton, onChange, root } = setup();
+    set(q('[name=type]'), 'vacation', 'change');
+    set(q('[name=title]'), 'Spain');
+    set(q('[name=from]'), '2027-07-10');
+    set(q('[name=to]'), '2027-07-01');
+    clickButton('Add');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('"To" must be on or after "From".');
+    set(q('[name=to]'), '2027-07-20');
+    clickButton('Add');
+    expect(last(onChange).events[0]).toMatchObject({ kind: 'range', categoryId: 'vacation', start: '2027-07-10', end: '2027-07-20' });
+  });
+
+  it('validates date and name', () => {
+    const { root, clickButton, onChange } = setup();
+    clickButton('Add');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('Pick a date.');
+    expect(root.textContent).toContain('Add a name.');
+  });
+
+  it('deletes only the clicked item even with duplicate ids', () => {
+    const doc = createDefaultDocument(2027);
+    doc.events = [
+      { id: 'x', kind: 'day', title: 'First', categoryId: 'event', date: '2027-01-02' },
+      { id: 'x', kind: 'day', title: 'Second', categoryId: 'event', date: '2027-01-03' },
+    ];
+    const { clickButton, onChange } = setup(doc);
+    clickButton('Delete Second');
+    expect(last(onChange).events.map((e) => e.title)).toEqual(['First']);
+  });
+
+  it('lists only events affecting the year, sorted by date', () => {
+    const doc = createDefaultDocument(2027);
+    doc.events = [
+      { id: '1', kind: 'day', title: 'Late', categoryId: 'event', date: '2027-09-01' },
+      { id: '2', kind: 'day', title: 'Other year', categoryId: 'event', date: '2026-09-01' },
+      { id: '3', kind: 'range', title: 'Xmas', categoryId: 'vacation', start: '2026-12-24', end: '2027-01-06' },
+      { id: '4', kind: 'yearly', title: 'Ana', categoryId: 'birthday', month: 5, day: 1 },
+    ];
+    const { root } = setup(doc);
+    const titles = [...root.querySelectorAll('.data-panel__item-title')].map((n) => n.textContent);
+    expect(titles).toEqual(['Xmas', 'Ana', 'Late']);
+  });
+
+  it('removing the birthday category remaps its events', () => {
+    const doc = createDefaultDocument(2027);
+    doc.events = [{ id: '4', kind: 'yearly', title: 'Ana', categoryId: 'birthday', month: 5, day: 1 }];
+    const { clickButton, onChange } = setup(doc);
+    clickButton('Remove category Birthday');
+    const next = last(onChange);
+    expect(next.categories.map((c) => c.id)).toEqual(['vacation', 'event']);
+    expect(next.events[0]?.categoryId).toBe('event');
+  });
+
+  it('cannot remove the event category and can add one', () => {
+    const { root, clickButton, onChange } = setup();
+    expect(root.querySelector('[aria-label="Remove category Event"]')).toBeNull();
+    clickButton('Add category');
+    const added = last(onChange).categories.at(-1);
+    expect(added).toMatchObject({ name: 'New category', color: '#6A994E' });
+  });
+
+  it('toggles public holidays', () => {
+    const { q, onChange } = setup();
+    const box = q<HTMLInputElement>('[name=publicHolidays]');
+    box.checked = false;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(last(onChange).sources.publicHolidays).toBe(false);
+  });
+
+  it('shows the no-data note for a year without school holiday data', () => {
+    const { q, root } = setup(createDefaultDocument(2100));
+    expect(root.textContent).toContain('No school holiday data for this year');
+    expect(q<HTMLElement>('.data-panel .editor__note:not([hidden])')).not.toBeNull();
+    const ok = setup(createDefaultDocument(2027));
+    const note = [...ok.root.querySelectorAll<HTMLElement>('.editor__note')].find((n) => n.textContent?.startsWith('No school'));
+    expect(note?.hidden).toBe(true);
+    expect(ok.root.textContent).toContain('School holidays: OpenHolidays API (ODbL)');
+  });
+
+  it('focusDate fills the date and focuses the title', () => {
+    const { q, handle } = setup();
+    handle.focusDate('2027-05-04');
+    expect(q<HTMLInputElement>('[name=date]').value).toBe('2027-05-04');
+    expect(document.activeElement).toBe(q('[name=title]'));
+  });
+
+  it('keeps a half-filled Add form when the document changes', () => {
+    const { q, set, clickButton } = setup();
+    set(q('[name=title]'), 'Draft');
+    clickButton('Add category');
+    expect(q<HTMLInputElement>('[name=title]').value).toBe('Draft');
+  });
+});
