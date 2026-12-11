@@ -13,14 +13,18 @@
      so nothing can spill onto a second page. */
   .editor,
   #app > :not(.sheet-stage),
-  .sheet-stage > :not(.poster) {
+  .sheet-stage > :not(.poster),
+  .zoom-controls {
     display: none;
   }
 
   .sheet-stage {
     display: block;
+    position: static;
+    height: auto;
     margin: 0;
     padding: 0;
+    overflow: visible;
   }
 
   /* The on-screen scale() and margins are set inline, so !important is needed to beat them.

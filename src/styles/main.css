@@ -9,4 +9,5 @@
 @import './components/_marks.css';
 @import './components/_editor.css';
 @import './components/_data-panel.css';
+@import './components/_zoom.css';
 @import './utilities/_print.css';

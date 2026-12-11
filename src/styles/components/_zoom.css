@@ -1,0 +1,58 @@
+/* Zoom toolbar: sticks to the bottom-right of the visible stage; zero height so it adds no scroll area. */
+.zoom-controls {
+  position: sticky;
+  flex: none;
+  margin-top: auto; /* pinned to the stage's bottom even when the poster is small */
+  bottom: var(--space-xs);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 1px;
+  height: 0;
+  pointer-events: none;
+}
+
+.zoom-controls > * {
+  pointer-events: auto;
+}
+
+.zoom-controls__button,
+.zoom-controls__readout {
+  min-width: 1.75rem;
+  min-height: 1.75rem; /* WCAG 2.5.8: at least 24 px */
+  padding: 0 var(--space-s);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--color-ink-muted);
+  background: color-mix(in srgb, var(--color-paper) 85%, transparent);
+  border: 1px solid var(--color-line);
+}
+
+.zoom-controls__button {
+  cursor: pointer;
+}
+
+.zoom-controls__button:hover {
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+.zoom-controls__button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 1px;
+}
+
+.zoom-controls__button[aria-pressed='true'] {
+  color: var(--color-ink);
+  background: var(--color-today);
+}
+
+.zoom-controls__readout {
+  min-width: 3.25rem;
+  font-variant-numeric: tabular-nums;
+}

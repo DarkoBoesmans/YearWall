@@ -139,8 +139,13 @@ export function mountEditor(
     field('Cell height (mm)', cellInput('cellHeight', 'heightMm'), heightHint),
   );
 
-  form.append(
-    heading,
+  const settings = document.createElement('section');
+  settings.className = 'editor__section';
+  const settingsHeading = document.createElement('h3');
+  settingsHeading.className = 'editor__subheading';
+  settingsHeading.textContent = 'Poster settings';
+  settings.append(
+    settingsHeading,
     field('Year', year),
     field('Title', title),
     field('Subtitle', subtitle),
@@ -150,6 +155,7 @@ export function mountEditor(
     printHint,
     status,
   );
+  form.append(heading, settings);
   // The panel owns events, categories and sources; merge only those into the editor's document.
   const dataPanel = mountDataPanel(form, doc, (next) =>
     emit({ ...current, categories: next.categories, events: next.events, sources: next.sources }),

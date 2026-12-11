@@ -1,16 +1,18 @@
 import './styles/main.css';
 import { todayIso } from './core/dates';
+import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
 import { mountEditor, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { createYearFrom, pickPreviousYear } from './model/new-year';
 import { renderPoster } from './render/poster';
 import { LocalStorageAdapter } from './storage/local-storage';
+import { isTyping } from './stage/is-typing';
+import { mountZoomControls } from './stage/zoom-controls';
 import type { Storage } from './storage/storage';
 
 const SAVE_ERROR = "Couldn't save. Changes stay until you close this tab.";
 const CORRUPT_NOTICE = "Saved data couldn't be read; a backup was kept.";
-const STAGE_PADDING_PX = 16;
 const MM_PER_INCH = 25.4;
 const CSS_PX_PER_INCH = 96;
 
@@ -41,25 +43,101 @@ function setStatus(message: string): void {
   editor?.setStatus(message);
 }
 
-function fitPoster(): void {
+const ZOOM_KEY = 'yearwall:ui:zoom';
+const DRAG_THRESHOLD_PX = 4;
+let zoom: ZoomSetting = readZoom();
+let scale = 1;
+
+function readZoom(): ZoomSetting {
+  try {
+    return parseZoomSetting(localStorage.getItem(ZOOM_KEY));
+  } catch {
+    return 'fit'; // storage blocked
+  }
+}
+
+let writeTimer: number | undefined;
+function flushZoom(): void {
+  window.clearTimeout(writeTimer);
+  writeTimer = undefined;
+  try {
+    localStorage.setItem(ZOOM_KEY, zoom === 'fit' ? 'fit' : String(Math.round(zoom)));
+  } catch {
+    // zoom just won't persist
+  }
+}
+/** Debounced: a wheel gesture fires many events, only the settled value is stored. */
+function writeZoom(): void {
+  window.clearTimeout(writeTimer);
+  writeTimer = window.setTimeout(flushZoom, 200);
+}
+window.addEventListener('pagehide', () => {
+  if (writeTimer !== undefined) flushZoom();
+});
+
+/** Stage padding in px, read from CSS so it never drifts from the stylesheet. */
+function stagePadding(): { x: number; y: number } {
+  const css = getComputedStyle(stage);
+  return { x: parseFloat(css.paddingLeft) || 0, y: parseFloat(css.paddingTop) || 0 };
+}
+
+const zoomControls = mountZoomControls(stage, {
+  zoomIn: () => setZoom(nextZoom(scale * 100, 1)),
+  zoomOut: () => setZoom(nextZoom(scale * 100, -1)),
+  fit: () => setZoom('fit'),
+  actual: () => setZoom(100),
+});
+
+/** Scales the poster (transform + margins keep the scroll area equal to the scaled size). */
+function applyZoom(): void {
   const poster = stage.querySelector<HTMLElement>('.poster');
   if (!poster) return;
   const pxPerMm = CSS_PX_PER_INCH / MM_PER_INCH;
   const w = parseFloat(poster.style.getPropertyValue('--page-w')) * pxPerMm;
   const h = parseFloat(poster.style.getPropertyValue('--page-h')) * pxPerMm;
-  const availW = Math.max(stage.clientWidth - STAGE_PADDING_PX * 2, 100);
-  const availH = Math.max(window.innerHeight - STAGE_PADDING_PX * 2, 100);
-  const scale = Math.min(availW / w, availH / h, 1);
+  const pad = stagePadding();
+  const availW = Math.max(stage.clientWidth - pad.x * 2 - 1, 100);
+  const availH = Math.max(stage.clientHeight - pad.y * 2 - 1, 100);
+  const fitScale = Math.min(availW / w, availH / h, 1);
+  scale = zoom === 'fit' ? fitScale : zoom / 100;
   poster.style.transformOrigin = 'top left';
   poster.style.transform = `scale(${scale})`;
   poster.style.marginBottom = `${h * scale - h}px`;
   poster.style.marginRight = `${w * scale - w}px`;
+  stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 2 || h * scale > availH + 2);
+  zoomControls.setPercent(scale * 100, zoom === 'fit');
+}
+
+/** Changes the zoom, keeping the content point under (pointerX, pointerY) fixed; defaults to the stage centre. */
+function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
+  const oldScale = scale;
+  zoom = next;
+  writeZoom();
+  applyZoom();
+  const box = stage.getBoundingClientRect();
+  const pad = stagePadding();
+  const focal = focalScroll({
+    scrollLeft: stage.scrollLeft,
+    scrollTop: stage.scrollTop,
+    pointerX: (pointer ? pointer.x - box.left : stage.clientWidth / 2) - pad.x,
+    pointerY: (pointer ? pointer.y - box.top : stage.clientHeight / 2) - pad.y,
+    oldScale,
+    newScale: scale,
+  });
+  stage.scrollLeft = focal.scrollLeft;
+  stage.scrollTop = focal.scrollTop;
 }
 
 function renderStage(): void {
   applyPageRule(doc);
-  stage.replaceChildren(renderPoster(doc, todayIso()));
-  fitPoster();
+  const { scrollLeft, scrollTop } = stage;
+  const poster = renderPoster(doc, todayIso());
+  const old = stage.querySelector('.poster');
+  if (old) old.replaceWith(poster);
+  else stage.prepend(poster);
+  applyZoom();
+  stage.scrollLeft = scrollLeft;
+  stage.scrollTop = scrollTop;
 }
 
 async function loadYear(year: number): Promise<CalendarDocument> {
@@ -120,11 +198,72 @@ async function switchYear(year: number, refocus = true): Promise<void> {
 }
 
 // Cells are re-rendered on every change, so listen once on the stage.
+let dragged = false;
+stage.addEventListener(
+  'click',
+  (e) => {
+    if (!dragged) return;
+    dragged = false;
+    e.stopImmediatePropagation(); // a drag-to-pan must not focus a day
+    e.preventDefault();
+  },
+  true,
+);
 stage.addEventListener('click', (e) => {
   const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date]') : null;
   if (cell?.dataset['date']) editor?.focusDate(cell.dataset['date']);
 });
 
-window.addEventListener('resize', fitPoster);
+stage.addEventListener('pointerdown', (e) => {
+  const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls');
+  const onScrollbar = e.target === stage && (e.offsetX >= stage.clientWidth || e.offsetY >= stage.clientHeight);
+  if (e.button !== 0 || e.pointerType === 'touch' || onToolbar || onScrollbar || !stage.classList.contains('sheet-stage--pannable')) return;
+  const start = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+  let moved = false;
+  const onMove = (m: PointerEvent): void => {
+    const dx = m.clientX - start.x;
+    const dy = m.clientY - start.y;
+    if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+    moved = true;
+    stage.classList.add('sheet-stage--panning');
+    stage.scrollLeft = start.left - dx;
+    stage.scrollTop = start.top - dy;
+  };
+  const onUp = (): void => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    stage.classList.remove('sheet-stage--panning');
+    if (moved) {
+      dragged = true;
+      setTimeout(() => (dragged = false), 0); // drop the flag if no click follows
+    }
+  };
+  // No pointer capture: it would retarget the click and break click-a-day.
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+});
+
+// Ctrl/Cmd + wheel (a trackpad pinch arrives the same way) zooms around the pointer.
+stage.addEventListener(
+  'wheel',
+  (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    setZoom(wheelZoom(scale * 100, normalizeWheelDelta(e.deltaY, e.deltaMode)), { x: e.clientX, y: e.clientY });
+  },
+  { passive: false },
+);
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+  if (e.key === '+' || e.key === '=') setZoom(nextZoom(scale * 100, 1));
+  else if (e.key === '-') setZoom(nextZoom(scale * 100, -1));
+  else if (e.key === '0') setZoom('fit');
+  else if (e.key === '1') setZoom(100);
+});
+
+window.addEventListener('resize', applyZoom);
 
 void switchYear(doc.year, false);

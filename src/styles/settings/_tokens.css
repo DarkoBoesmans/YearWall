@@ -11,5 +11,20 @@
   --font-body: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-display: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
 
+  /* Golden ratio (phi = 1.618): spacing and type steps. */
+  --space-xs: 0.382rem;
+  --space-s: 0.618rem;
+  --space-m: 1rem;
+  --space-l: 1.618rem;
+  --space-xl: 2.618rem;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-xl: 1.618rem;
+  --editor-width: clamp(22rem, 38.2vw, 44rem);
+  --color-ink-muted: #5c5851;
+  --color-error: #8a3b2e;
+  --control-height: 2.5rem;
+
   --line-width: 0.3mm;
 }

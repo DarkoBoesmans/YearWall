@@ -1,13 +1,51 @@
-/* App shell: editor on the left, the sheet stage fills the rest. */
+/* App shell: editor (1) and sheet stage (phi) share the width at 1 : 1.618. */
 #app {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* The poster is a fixed-size sheet; main.ts scales it to fit the stage. */
 .sheet-stage {
   flex: 1;
   min-width: 0;
-  padding: 1rem;
-  overflow: hidden;
+  padding: var(--space-m);
+  /* Own scroll area: the poster scrolls inside the stage when zoomed past fit. */
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-stage > .poster {
+  flex: none;
+}
+
+.sheet-stage--pannable {
+  cursor: grab;
+  user-select: none;
+}
+
+.sheet-stage--panning {
+  cursor: grabbing;
+}
+
+/* Narrow screens: stack, editor on top at full width. */
+@media (max-width: 899.98px) {
+  #app {
+    flex-direction: column;
+  }
+
+  /* Fixed height keeps the fit-to-stage measurement stable in the stacked layout. */
+  .sheet-stage {
+    flex: none;
+    align-self: stretch;
+    position: static;
+    height: 80vh;
+    height: 80dvh;
+  }
 }
