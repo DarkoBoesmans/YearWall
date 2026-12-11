@@ -6,5 +6,6 @@
 @import './objects/_layout.css';
 @import './components/_poster.css';
 @import './components/_year-grid.css';
+@import './components/_marks.css';
 @import './components/_editor.css';
 @import './utilities/_print.css';
