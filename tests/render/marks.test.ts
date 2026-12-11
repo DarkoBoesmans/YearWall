@@ -19,7 +19,8 @@ describe('renderMarks', () => {
     expect(root.querySelectorAll('.day-marks__band')).toHaveLength(1);
     expect(root.querySelectorAll('.day-marks__dot')).toHaveLength(2);
     expect(root.querySelector('.day-marks__more')?.textContent).toBe('+1');
-    expect(root.title).toBe('Trip, a, b, c');
+    expect(root.getAttribute('aria-label')).toBe('Trip, a, b, c');
+    expect(root.title).toBe('');
   });
 
   it('uses the band position modifier and sets --mark-color', () => {

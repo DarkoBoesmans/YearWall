@@ -27,7 +27,10 @@ function renderCell(cell: GridCell, today: IsoDate, marks: DayMark[] | undefined
   if (cell.isWeekend) node.classList.add('year-grid__cell--weekend');
   if (cell.date === today) node.classList.add('year-grid__cell--today');
   node.append(el('span', 'year-grid__day', String(cell.day)), el('span', 'year-grid__weekday', cell.weekdayInitial));
-  if (marks && marks.length > 0) node.append(renderMarks(marks));
+  if (marks && marks.length > 0) {
+    node.title = marks.map((m) => m.label).join(', ');
+    node.append(renderMarks(marks));
+  }
   return node;
 }
 

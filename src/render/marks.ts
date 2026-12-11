@@ -15,7 +15,6 @@ export function renderMarks(marks: DayMark[], maxVisible = 2): HTMLElement {
   const root = document.createElement('div');
   root.className = 'day-marks';
   const labels = marks.map((m) => m.label).join(', ');
-  root.title = labels;
   root.setAttribute('aria-label', labels);
   root.setAttribute('role', 'note');
 

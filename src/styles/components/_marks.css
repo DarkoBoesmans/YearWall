@@ -62,3 +62,16 @@
   border-top-right-radius: 0.6mm;
   border-bottom-right-radius: 0.6mm;
 }
+
+/* The on-screen preview is scaled down (~0.35x); boost marks there. Print keeps the true sizes. */
+@media screen {
+  .day-marks__band {
+    height: 2.6mm;
+    background: color-mix(in srgb, var(--mark-color) 35%, transparent);
+  }
+
+  .day-marks__dot {
+    width: 2.8mm;
+    height: 2.8mm;
+  }
+}
