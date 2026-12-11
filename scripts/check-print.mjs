@@ -1,4 +1,4 @@
-/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage */
+/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, window */
 // Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
 // Usage: npm run check:print   (starts its own Vite dev server; --bypass-lock lets it run next to another one)
 // One-time setup: npx playwright install chromium
@@ -229,6 +229,146 @@ try {
   check('v1 doc: subtitle and orientation intact', (await page.inputValue('[name=orientation]')) === 'portrait'
     && (await page.textContent('.poster__subtitle')) === 'Phase one');
   check('v1 doc: default sources give Belgian National Day', (await count(`${cell(iso(7, 21))} .day-marks__dot`)) >= 1);
+
+  // g) layout and zoom (phase 2b)
+  await seed(v2);
+  const setZoomSetting = async (value) => {
+    await page.evaluate((v) => localStorage.setItem('yearwall:ui:zoom', v), value);
+    await page.reload();
+    await page.waitForSelector('.poster');
+  };
+  const readout = () => page.textContent('.zoom-controls__readout');
+  const percent = async () => Number.parseInt((await readout()) ?? '', 10);
+  const btn = (label) => page.locator(`.zoom-controls [aria-label="${label}"]`);
+  const dateField = '.data-panel [name=date]';
+
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const editorW = await page.$eval('.editor', (e) => e.getBoundingClientRect().width);
+  check('editor is about 38.2% of a 1400 px viewport', Math.abs(editorW / 1400 - 0.382) <= 0.02, `${editorW.toFixed(1)} px = ${(editorW / 1400).toFixed(3)}`);
+  await page.screenshot({ path: `${OUT}/yearwall-layout-1400.png` });
+
+  await setZoomSetting('fit');
+  check('default zoom is Fit (aria-pressed)', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
+  const fitPercent = await percent();
+  await btn('Zoom in').click();
+  const afterIn = await percent();
+  check('Zoom in raises the readout', afterIn > fitPercent, `${fitPercent}% -> ${afterIn}%`);
+
+  await btn('Actual size').click();
+  check('Actual size shows 100%', (await readout()) === '100%');
+  const size = await page.evaluate(() => {
+    const poster = document.querySelector('.poster');
+    const cellMm = Number.parseFloat(poster.style.getPropertyValue('--cell-h'));
+    const c = document.querySelector('.year-grid__cell[data-date]');
+    return { cellMm, px: c.getBoundingClientRect().height };
+  });
+  const expectPx = (size.cellMm * 96) / 25.4;
+  check('at 100% a cell is its mm height at 96 dpi (+-2%)', Math.abs(size.px - expectPx) <= expectPx * 0.02, `${size.px.toFixed(1)} px, expected ${expectPx.toFixed(1)} px (${size.cellMm} mm)`);
+
+  // ctrl+wheel keeps the point under the pointer
+  await setZoomSetting('50');
+  const stageBox = await page.$eval('.sheet-stage', (e) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height };
+  });
+  const px = stageBox.x + stageBox.w / 2;
+  const py = stageBox.y + stageBox.h / 2;
+  const probe = () =>
+    page.evaluate(([x, y]) => {
+      const c = document.elementFromPoint(x, y)?.closest('.year-grid__cell[data-date]');
+      if (!c) return null;
+      const r = c.getBoundingClientRect();
+      return { date: c.dataset.date, left: r.left, top: r.top, w: r.width, h: r.height };
+    }, [px, py]);
+  const before = await probe();
+  await page.mouse.move(px, py);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up('Control');
+  await page.waitForTimeout(100);
+  const zoomedTo = await percent();
+  const after = before
+    ? await page.evaluate((d) => {
+        const r = document.querySelector(`.year-grid__cell[data-date="${d}"]`).getBoundingClientRect();
+        return { left: r.left, top: r.top, w: r.width, h: r.height };
+      }, before.date)
+    : null;
+  if (before && after) {
+    const fx = (px - before.left) / before.w;
+    const fy = (py - before.top) / before.h;
+    const dx = Math.abs(after.left + fx * after.w - px);
+    const dy = Math.abs(after.top + fy * after.h - py);
+    check('ctrl+wheel zooms in', zoomedTo > 50, `50% -> ${zoomedTo}%`);
+    check('ctrl+wheel keeps the cell under the pointer (+-8 px)', dx <= 8 && dy <= 8, `off by ${dx.toFixed(1)}, ${dy.toFixed(1)} px`);
+  } else check('ctrl+wheel keeps the cell under the pointer (+-8 px)', false, 'no cell under the pointer');
+
+  // keyboard: typing 0 in a field must not change zoom
+  await setZoomSetting('100');
+  await page.click(TITLE);
+  await page.keyboard.press('End');
+  await page.keyboard.type('0');
+  check('typing 0 in the title does not change zoom', (await readout()) === '100%' && (await page.inputValue(TITLE)).endsWith('0'), await readout());
+  await page.fill(TITLE, 'Data poster');
+
+  // click vs drag on a day (zoomed beyond fit, so the stage is pannable)
+  await setZoomSetting('100');
+  const target = await page.evaluate(() => {
+    const stage = document.querySelector('.sheet-stage').getBoundingClientRect();
+    const cells = [...document.querySelectorAll('.year-grid__cell[data-date]')];
+    const c = cells.find((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left > stage.left + 40 && r.right < stage.right - 120 && r.top > stage.top + 40 && r.bottom < stage.bottom - 80;
+    });
+    const r = c.getBoundingClientRect();
+    return { date: c.dataset.date, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.move(target.x, target.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x - 30, target.y - 25, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(50);
+  check('a drag does not fill the Add form date', (await page.inputValue(dateField)) === '', await page.inputValue(dateField));
+  await page.mouse.click(target.x - 30, target.y - 25);
+  const expected = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.year-grid__cell[data-date]')?.dataset.date, [target.x - 30, target.y - 25]);
+  check('a click on a day still fills the Add form date', expected !== undefined && (await page.inputValue(dateField)) === expected, `${await page.inputValue(dateField)} vs ${expected}`);
+
+  // print after zooming to 200%, both orientations
+  await setZoomSetting('200');
+  check('zoom 200% reads 200%', (await readout()) === '200%');
+  await page.emulateMedia({ media: 'print' });
+  const printState = await page.evaluate(() => ({
+    toolbarShown: getComputedStyle(document.querySelector('.zoom-controls')).display !== 'none',
+    transform: getComputedStyle(document.querySelector('.poster')).transform,
+  }));
+  check('print after zoom 200%: toolbar hidden', !printState.toolbarShown);
+  check('print after zoom 200%: poster has no transform', printState.transform === 'none', printState.transform);
+  await page.emulateMedia({ media: null });
+  for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
+    await page.selectOption('[name=orientation]', orientation);
+    const path = `${OUT}/yearwall-zoomed-${orientation}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check(`zoomed 200% ${orientation} PDF is 1 page, ${w} x ${h} mm`, info.pages === 1 && Math.abs(info.wMm - w) <= 1 && Math.abs(info.hMm - h) <= 1,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+  }
+  await page.selectOption('[name=orientation]', 'landscape');
+
+  // zoom survives a reload
+  await btn('Actual size').click();
+  await page.waitForTimeout(400); // the zoom write is debounced (200 ms)
+  await page.reload();
+  await page.waitForSelector('.poster');
+  check('zoom setting survives a reload', (await readout()) === '100%' && (await page.evaluate(() => localStorage.getItem('yearwall:ui:zoom'))) === '100', await readout());
+
+  // narrow viewport: no horizontal page overflow
+  await page.setViewportSize({ width: 800, height: 900 });
+  for (const z of ['fit', '200']) {
+    await setZoomSetting(z);
+    const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    check(`800 px wide, zoom ${z}: no horizontal page overflow`, o.sw <= o.iw, `scrollWidth ${o.sw}, innerWidth ${o.iw}`);
+  }
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await setZoomSetting('fit');
 
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
