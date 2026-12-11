@@ -1,0 +1,119 @@
+import type { CalendarDocument, CalendarEvent } from '../model/document';
+import { schoolHolidays, type DateRange, type SchoolHolidayData } from '../sources/school-holidays';
+import { belgianPublicHolidays } from './be-holidays';
+import { daysInMonth, isLeapYear, toIsoDate, type IsoDate } from './dates';
+
+export type MarkSource = 'event' | 'public-holiday' | 'school-holiday';
+
+export interface DayMark {
+  source: MarkSource;
+  label: string;
+  color: string;
+  shape: 'dot' | 'band';
+  position: 'single' | 'start' | 'middle' | 'end';
+  eventId?: string;
+}
+
+const PUBLIC_HOLIDAY_COLOR = '#8E6C8A';
+const SCHOOL_HOLIDAY_COLOR = '#E0A458';
+const FALLBACK_COLOR = '#6A994E';
+const FALLBACK_CATEGORY = 'event';
+
+function addDays(date: IsoDate, days: number): IsoDate {
+  const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + days));
+  return toIsoDate(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+}
+
+type Position = DayMark['position'];
+
+/** Clips a range to `year` and yields each day with its band position. */
+function clippedDays(range: { start: IsoDate; end: IsoDate }, year: number): Array<[IsoDate, Position]> {
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+  const start = range.start < yearStart ? yearStart : range.start;
+  const end = range.end > yearEnd ? yearEnd : range.end;
+  if (start > end) return [];
+  const startClipped = start !== range.start;
+  const endClipped = end !== range.end;
+  const result: Array<[IsoDate, Position]> = [];
+  for (let day = start; day <= end; day = addDays(day, 1)) {
+    let position: Position = 'middle';
+    if (start === end) position = startClipped === endClipped ? (startClipped ? 'middle' : 'single') : startClipped ? 'end' : 'start';
+    else if (day === start && !startClipped) position = 'start';
+    else if (day === end && !endClipped) position = 'end';
+    result.push([day, position]);
+  }
+  return result;
+}
+
+function yearlyDate(event: Extract<CalendarEvent, { kind: 'yearly' }>, year: number): IsoDate {
+  const day = event.month === 2 && event.day === 29 && !isLeapYear(year) ? 28 : Math.min(event.day, daysInMonth(year, event.month));
+  return toIsoDate(year, event.month, day);
+}
+
+function eventMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
+  const colors = new Map(doc.categories.map((c) => [c.id, c.color]));
+  const fallback = colors.get(FALLBACK_CATEGORY) ?? FALLBACK_COLOR;
+  const result: Array<[IsoDate, DayMark]> = [];
+  for (const event of doc.events) {
+    const base = { source: 'event' as const, color: colors.get(event.categoryId) ?? fallback, eventId: event.id };
+    if (event.kind === 'range') {
+      for (const [day, position] of clippedDays(event, doc.year)) {
+        result.push([day, { ...base, label: event.title, shape: 'band', position }]);
+      }
+      continue;
+    }
+    let label = event.title;
+    let date: IsoDate;
+    if (event.kind === 'day') {
+      if (!event.date.startsWith(`${doc.year}-`)) continue;
+      date = event.date;
+    } else {
+      date = yearlyDate(event, doc.year);
+      const age = event.sinceYear === undefined ? 0 : doc.year - event.sinceYear;
+      if (age >= 1) label = `${event.title} (${age})`;
+    }
+    result.push([date, { ...base, label, shape: 'dot', position: 'single' }]);
+  }
+  return result;
+}
+
+function schoolMarks(ranges: DateRange[], year: number): Array<[IsoDate, DayMark]> {
+  return ranges.flatMap((range) =>
+    clippedDays(range, year).map(([day, position]): [IsoDate, DayMark] => [
+      day,
+      { source: 'school-holiday', label: range.name, color: SCHOOL_HOLIDAY_COLOR, shape: 'band', position },
+    ]),
+  );
+}
+
+const byShapeThenTitle = (a: DayMark, b: DayMark): number =>
+  (a.shape === b.shape ? 0 : a.shape === 'dot' ? -1 : 1) || a.label.localeCompare(b.label);
+
+/** Marks per day of `doc.year`. Order per day: public holiday, event dots, event bands, school holiday. */
+export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData): Map<IsoDate, DayMark[]> {
+  const groups = new Map<IsoDate, { holiday: DayMark[]; events: DayMark[]; school: DayMark[] }>();
+  const group = (date: IsoDate) => {
+    let g = groups.get(date);
+    if (!g) groups.set(date, (g = { holiday: [], events: [], school: [] }));
+    return g;
+  };
+
+  if (doc.sources.publicHolidays) {
+    for (const h of belgianPublicHolidays(doc.year)) {
+      group(h.date).holiday.push({ source: 'public-holiday', label: h.name, color: PUBLIC_HOLIDAY_COLOR, shape: 'dot', position: 'single' });
+    }
+  }
+  for (const [date, mark] of eventMarks(doc)) group(date).events.push(mark);
+  if (doc.sources.schoolHolidays.enabled) {
+    const ranges = schoolHolidays(doc.year, doc.sources.schoolHolidays.community, schoolData);
+    for (const [date, mark] of schoolMarks(ranges, doc.year)) group(date).school.push(mark);
+  }
+
+  const result = new Map<IsoDate, DayMark[]>();
+  for (const [date, g] of groups) {
+    result.set(date, [...g.holiday, ...g.events.sort(byShapeThenTitle), ...g.school]);
+  }
+  return result;
+}
