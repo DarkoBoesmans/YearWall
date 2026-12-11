@@ -10,8 +10,7 @@ import { chromium } from 'playwright';
 const OUT = process.env.OUT ?? '.check-out';
 const PORT = 5199;
 const URL = `http://localhost:${PORT}/YearWall/`;
-// The editor's own title field (the Add form has a second input named title).
-const TITLE = '.editor [name=title]:not(.data-panel *)';
+const TITLE = '.editor [name=title]';
 const MM_PT = 72 / 25.4;
 mkdirSync(OUT, { recursive: true });
 

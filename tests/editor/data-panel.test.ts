@@ -34,7 +34,7 @@ describe('mountDataPanel', () => {
   it('adds a birthday as a yearly event with sinceYear', () => {
     const { q, set, clickButton, onChange } = setup();
     set(q('[name=type]'), 'birthday', 'change');
-    set(q('[name=title]'), 'Ana');
+    set(q('[name=eventTitle]'), 'Ana');
     set(q('[name=date]'), '1990-02-14');
     clickButton('Add');
     const ev = last(onChange).events[0];
@@ -44,14 +44,14 @@ describe('mountDataPanel', () => {
   it('prefers Born in over the date year, and omits sinceYear for a future date', () => {
     const a = setup();
     a.set(a.q('[name=type]'), 'birthday', 'change');
-    a.set(a.q('[name=title]'), 'Bo');
+    a.set(a.q('[name=eventTitle]'), 'Bo');
     a.set(a.q('[name=date]'), '2027-03-01');
     a.set(a.q('[name=bornIn]'), '2000');
     a.clickButton('Add');
     expect(last(a.onChange).events[0]).toMatchObject({ sinceYear: 2000 });
     const b = setup();
     b.set(b.q('[name=type]'), 'birthday', 'change');
-    b.set(b.q('[name=title]'), 'Cy');
+    b.set(b.q('[name=eventTitle]'), 'Cy');
     b.set(b.q('[name=date]'), '2027-03-01');
     b.clickButton('Add');
     expect(last(b.onChange).events[0]).not.toHaveProperty('sinceYear');
@@ -60,7 +60,7 @@ describe('mountDataPanel', () => {
   it('adds a vacation range and rejects To before From', () => {
     const { q, set, clickButton, onChange, root } = setup();
     set(q('[name=type]'), 'vacation', 'change');
-    set(q('[name=title]'), 'Spain');
+    set(q('[name=eventTitle]'), 'Spain');
     set(q('[name=from]'), '2027-07-10');
     set(q('[name=to]'), '2027-07-01');
     clickButton('Add');
@@ -141,7 +141,7 @@ describe('mountDataPanel', () => {
 
   it('defaults a new Event to the event category', () => {
     const { q, set, clickButton, onChange } = setup();
-    set(q('[name=title]'), 'Party');
+    set(q('[name=eventTitle]'), 'Party');
     set(q('[name=date]'), '2027-06-01');
     clickButton('Add');
     expect(last(onChange).events[0]?.categoryId).toBe('event');
@@ -150,7 +150,7 @@ describe('mountDataPanel', () => {
   it('adds an Event with a chosen category', () => {
     const { q, set, clickButton, onChange } = setup();
     set(q('[name=category]'), 'vacation', 'change');
-    set(q('[name=title]'), 'Trip');
+    set(q('[name=eventTitle]'), 'Trip');
     set(q('[name=date]'), '2027-06-01');
     clickButton('Add');
     expect(last(onChange).events[0]).toMatchObject({ kind: 'day', categoryId: 'vacation' });
@@ -194,6 +194,59 @@ describe('mountDataPanel', () => {
     const { q, handle } = setup();
     handle.focusDate('2027-05-04');
     expect(q<HTMLInputElement>('[name=date]').value).toBe('2027-05-04');
-    expect(document.activeElement).toBe(q('[name=title]'));
+    expect(document.activeElement).toBe(q('[name=eventTitle]'));
+  });
+  it('rejects an Event outside the viewed year', () => {
+    const { q, set, clickButton, onChange, root } = setup();
+    set(q('[name=eventTitle]'), 'Far');
+    set(q('[name=date]'), '2028-01-05');
+    clickButton('Add');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('Pick a date in 2027.');
+  });
+
+  it('rejects a Vacation range that misses the viewed year but accepts one that overlaps', () => {
+    const { q, set, clickButton, onChange, root } = setup();
+    set(q('[name=type]'), 'vacation', 'change');
+    set(q('[name=eventTitle]'), 'Away');
+    set(q('[name=from]'), '2025-07-01');
+    set(q('[name=to]'), '2025-07-10');
+    clickButton('Add');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('Pick a date in 2027.');
+    set(q('[name=from]'), '2026-12-24');
+    set(q('[name=to]'), '2027-01-03');
+    clickButton('Add');
+    expect(last(onChange).events[0]).toMatchObject({ kind: 'range', start: '2026-12-24' });
+  });
+
+  it('uses the fallback category when birthday or vacation categories were removed', () => {
+    const doc = createDefaultDocument(2027);
+    doc.categories = doc.categories.filter((c) => c.id === 'event');
+    const { q, set, clickButton, onChange } = setup(doc);
+    set(q('[name=type]'), 'birthday', 'change');
+    set(q('[name=eventTitle]'), 'Ana');
+    set(q('[name=date]'), '2027-02-14');
+    clickButton('Add');
+    expect(last(onChange).events[0]?.categoryId).toBe('event');
+    set(q('[name=type]'), 'vacation', 'change');
+    set(q('[name=eventTitle]'), 'Away');
+    set(q('[name=from]'), '2027-07-01');
+    set(q('[name=to]'), '2027-07-02');
+    clickButton('Add');
+    expect(last(onChange).events[1]?.categoryId).toBe('event');
+  });
+
+  it('adds on Enter in an Add field without submitting the editor form', () => {
+    const { root, q, set, onChange } = setup();
+    const submitted = vi.fn((e: Event) => e.preventDefault());
+    root.addEventListener('submit', submitted);
+    set(q('[name=eventTitle]'), 'Party');
+    set(q('[name=date]'), '2027-06-01');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    q('[name=eventTitle]').dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(last(onChange).events[0]).toMatchObject({ title: 'Party', date: '2027-06-01' });
+    expect(submitted).not.toHaveBeenCalled();
   });
 });

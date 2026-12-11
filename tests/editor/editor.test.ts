@@ -108,12 +108,10 @@ describe('mountEditor', () => {
   });
 
   it('keeps a half-filled Add form when another field is edited', () => {
-    const { root, type, onChange } = setup();
-    const [pageTitle, addTitle] = root.querySelectorAll<HTMLInputElement>('[name=title]');
-    if (!pageTitle || !addTitle) throw new Error('title inputs missing');
-    type(addTitle, 'Draft');
-    type(pageTitle, 'New title');
+    const { q, type, onChange } = setup();
+    type(q<HTMLInputElement>('[name=eventTitle]'), 'Draft');
+    type(q<HTMLInputElement>('[name=title]'), 'New title');
     expect(onChange).toHaveBeenCalled();
-    expect(root.querySelectorAll<HTMLInputElement>('[name=title]')[1]?.value).toBe('Draft');
+    expect(q<HTMLInputElement>('[name=eventTitle]').value).toBe('Draft');
   });
 });

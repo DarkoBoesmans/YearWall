@@ -1,6 +1,16 @@
 import { daysInMonth, toIsoDate, type IsoDate } from '../core/dates';
-import { MAX_YEAR, MIN_YEAR, removeCategory, type CalendarDocument, type CalendarEvent } from '../model/document';
 import {
+  EVENT_COLOR,
+  FALLBACK_CATEGORY,
+  MAX_YEAR,
+  MIN_YEAR,
+  removeCategory,
+  type CalendarDocument,
+  type CalendarEvent,
+} from '../model/document';
+import { newId } from '../model/id';
+import {
+  COMMUNITIES,
   hasSchoolHolidayData,
   SCHOOL_HOLIDAY_ATTRIBUTION,
   type Community,
@@ -9,13 +19,11 @@ import {
 type Kind = 'birthday' | 'vacation' | 'event';
 
 const NEW_CATEGORY_NAME = 'New category';
-const NEW_CATEGORY_COLOR = '#6A994E';
-const FALLBACK_CATEGORY = 'event';
-const COMMUNITIES: ReadonlyArray<[Community, string]> = [
-  ['BE-NL', 'Flemish'],
-  ['BE-FR', 'French'],
-  ['BE-DE', 'German-speaking'],
-];
+const COMMUNITY_LABELS: Record<Community, string> = {
+  'BE-NL': 'Flemish',
+  'BE-FR': 'French',
+  'BE-DE': 'German-speaking',
+};
 
 export interface DataPanelHandle {
   /** Prefills the Add form for a clicked day and focuses its title field. */
@@ -130,7 +138,7 @@ export function mountDataPanel(
     ['event', 'Event'],
   ]);
   type.value = 'event';
-  const title = input('title', 'text');
+  const title = input('eventTitle', 'text');
   const titleLabel = el('span', 'editor__label');
   const titleField = el('label', 'editor__field');
   titleField.append(titleLabel, title);
@@ -163,28 +171,33 @@ export function mountDataPanel(
   };
   type.addEventListener('change', syncType);
 
+  const categoryFor = (id: string) => (current.categories.some((c) => c.id === id) ? id : FALLBACK_CATEGORY);
+
   const submit = () => {
     const k = kind();
     const name = title.value.trim();
     const problems: string[] = [];
+    const inYear = `Pick a date in ${current.year}.`;
     if (k === 'vacation') {
       if (from.value === '' || to.value === '') problems.push('Pick a date.');
       else if (to.value < from.value) problems.push('"To" must be on or after "From".');
+      else if (from.value > `${current.year}-12-31` || to.value < `${current.year}-01-01`) problems.push(inYear);
     } else if (date.value === '') problems.push('Pick a date.');
+    else if (k === 'event' && !date.value.startsWith(`${current.year}-`)) problems.push(inYear);
     if (name === '') problems.push('Add a name.');
     errors.textContent = problems.join(' ');
     if (problems.length > 0) return;
 
-    const id = crypto.randomUUID();
+    const id = newId();
     let event: CalendarEvent;
     if (k === 'vacation') {
-      event = { id, kind: 'range', title: name, categoryId: 'vacation', start: from.value, end: to.value };
+      event = { id, kind: 'range', title: name, categoryId: categoryFor('vacation'), start: from.value, end: to.value };
     } else if (k === 'birthday') {
       const [y = 0, m = 1, d = 1] = date.value.split('-').map(Number);
       const bornYear = Number(born.value);
       const explicit = born.value.trim() !== '' && Number.isInteger(bornYear) && bornYear >= MIN_YEAR && bornYear <= MAX_YEAR;
       const sinceYear = explicit ? bornYear : y < current.year ? y : undefined;
-      event = { id, kind: 'yearly', title: name, categoryId: 'birthday', month: m, day: d, ...(sinceYear === undefined ? {} : { sinceYear }) };
+      event = { id, kind: 'yearly', title: name, categoryId: categoryFor('birthday'), month: m, day: d, ...(sinceYear === undefined ? {} : { sinceYear }) };
     } else {
       event = { id, kind: 'day', title: name, categoryId: category.value || FALLBACK_CATEGORY, date: date.value };
     }
@@ -197,6 +210,14 @@ export function mountDataPanel(
     renderList();
   };
   addButton.addEventListener('click', submit);
+  // Enter in an Add field adds the entry instead of submitting the editor form.
+  for (const field of [type, title, date, born, from, to, category]) {
+    field.addEventListener('keydown', (e: Event) => {
+      if ((e as KeyboardEvent).key !== 'Enter') return;
+      e.preventDefault();
+      submit();
+    });
+  }
 
   add.body.append(labelled('Type', type), titleField, dateField, bornField, fromField, toField, categoryField, errors, addButton);
 
@@ -265,7 +286,7 @@ export function mountDataPanel(
     );
   };
   addCategory.addEventListener('click', () => {
-    emit({ ...current, categories: [...current.categories, { id: crypto.randomUUID(), name: NEW_CATEGORY_NAME, color: NEW_CATEGORY_COLOR }] });
+    emit({ ...current, categories: [...current.categories, { id: newId(), name: NEW_CATEGORY_NAME, color: EVENT_COLOR }] });
     renderCategories();
   });
 
@@ -277,7 +298,7 @@ export function mountDataPanel(
   const schoolBox = input('schoolHolidays', 'checkbox');
   schoolBox.checked = current.sources.schoolHolidays.enabled;
   schoolBox.className = 'data-panel__check';
-  const community = select('community', COMMUNITIES);
+  const community = select('community', COMMUNITIES.map((c) => [c, COMMUNITY_LABELS[c]]));
   community.value = current.sources.schoolHolidays.community;
   const noData = el('p', 'editor__note', 'No school holiday data for this year');
   const attribution = el('p', 'editor__note', SCHOOL_HOLIDAY_ATTRIBUTION);
