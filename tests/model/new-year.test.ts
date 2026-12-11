@@ -19,7 +19,7 @@ function previous(title = '2026'): CalendarDocument {
 }
 
 describe('createYearFrom', () => {
-  it('rolls a year-only title, keeps yearly events, drops day and range events', () => {
+  it('rolls a year-only title, keeps yearly events, drops day and past range events', () => {
     const prev = previous();
     const next = createYearFrom(prev, 2027, LATER);
     expect(next.year).toBe(2027);
@@ -33,6 +33,15 @@ describe('createYearFrom', () => {
     expect(next.theme).toEqual(prev.theme);
     expect(next.version).toBe(prev.version);
     expect(next.updatedAt).toBe(LATER.toISOString());
+  });
+
+  it('carries over a range event that reaches the new year', () => {
+    const prev = previous();
+    const reaching = { id: 'd', kind: 'range', title: 'Xmas', categoryId: 'vacation', start: '2026-12-24', end: '2027-01-06' } as const;
+    const ending = { id: 'e', kind: 'range', title: 'Old', categoryId: 'vacation', start: '2026-12-20', end: '2026-12-31' } as const;
+    prev.events.push(reaching, ending);
+    const ids = createYearFrom(prev, 2027, LATER).events.map((e) => e.id);
+    expect(ids).toEqual(['a', 'd']);
   });
 
   it('keeps a custom title as is', () => {

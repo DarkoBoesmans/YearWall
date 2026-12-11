@@ -1,6 +1,6 @@
 import { daysInMonth, type IsoDate } from '../core/dates';
 import type { Orientation, Paper, SizeMm } from '../core/paper';
-import type { Community } from '../sources/school-holidays';
+import { COMMUNITIES, type Community } from '../sources/school-holidays';
 
 export const DOCUMENT_VERSION = 2;
 
@@ -11,13 +11,13 @@ export type CalendarEvent =
   | { id: string; kind: 'yearly'; title: string; categoryId: string; month: number; day: number; sinceYear?: number };
 export interface Sources { publicHolidays: boolean; schoolHolidays: { enabled: boolean; community: Community } }
 
-const FALLBACK_CATEGORY = 'event';
+export const FALLBACK_CATEGORY = 'event';
+export const EVENT_COLOR = '#6A994E';
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'birthday', name: 'Birthday', color: '#C8553D' },
   { id: 'vacation', name: 'Vacation', color: '#3A7CA5' },
-  { id: FALLBACK_CATEGORY, name: 'Event', color: '#6A994E' },
+  { id: FALLBACK_CATEGORY, name: 'Event', color: EVENT_COLOR },
 ];
-const COMMUNITIES: readonly Community[] = ['BE-NL', 'BE-FR', 'BE-DE'];
 
 export interface CalendarDocument {
   version: number;

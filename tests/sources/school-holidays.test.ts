@@ -31,8 +31,11 @@ describe('school holidays', () => {
 
   it('reports data availability', () => {
     expect(hasSchoolHolidayData(2027, 'BE-NL', data)).toBe(true);
+    expect(hasSchoolHolidayData(2026, 'BE-NL', data)).toBe(true);
     expect(hasSchoolHolidayData(2027, 'BE-DE', data)).toBe(false);
     expect(hasSchoolHolidayData(2030, 'BE-NL', data)).toBe(false);
+    // 2028 is only reached by a range that started in 2027: no data of its own
+    expect(hasSchoolHolidayData(2028, 'BE-NL', { ...data, holidays: [{ community: 'BE-NL', start: '2027-12-20', end: '2028-01-02', name: 'W' }] })).toBe(false);
   });
 
   it('exposes the attribution text', () => {

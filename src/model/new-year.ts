@@ -6,7 +6,7 @@ export function pickPreviousYear(years: readonly number[], target: number): numb
   return earlier.length > 0 ? Math.max(...earlier) : null;
 }
 
-/** Starts `year` from `previous`: keeps setup and yearly events, drops one-off events. */
+/** Starts `year` from `previous`: keeps setup, yearly events and ranges still running in `year`; drops other one-off events. */
 export function createYearFrom(previous: CalendarDocument, year: number, now: Date = new Date()): CalendarDocument {
   const copy = structuredClone(previous);
   return {
@@ -14,7 +14,7 @@ export function createYearFrom(previous: CalendarDocument, year: number, now: Da
     version: DOCUMENT_VERSION,
     year,
     title: previous.title === String(previous.year) ? String(year) : previous.title,
-    events: copy.events.filter((e) => e.kind === 'yearly'),
+    events: copy.events.filter((e) => e.kind === 'yearly' || (e.kind === 'range' && e.end >= `${year}-01-01`)),
     updatedAt: now.toISOString(),
   };
 }

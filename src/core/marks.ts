@@ -1,4 +1,4 @@
-import type { CalendarDocument, CalendarEvent } from '../model/document';
+import { EVENT_COLOR, FALLBACK_CATEGORY, type CalendarDocument, type CalendarEvent } from '../model/document';
 import { schoolHolidays, type DateRange, type SchoolHolidayData } from '../sources/school-holidays';
 import { belgianPublicHolidays } from './be-holidays';
 import { daysInMonth, isLeapYear, toIsoDate, type IsoDate } from './dates';
@@ -16,8 +16,6 @@ export interface DayMark {
 
 const PUBLIC_HOLIDAY_COLOR = '#8E6C8A';
 const SCHOOL_HOLIDAY_COLOR = '#E0A458';
-const FALLBACK_COLOR = '#6A994E';
-const FALLBACK_CATEGORY = 'event';
 
 function addDays(date: IsoDate, days: number): IsoDate {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
@@ -54,7 +52,7 @@ function yearlyDate(event: Extract<CalendarEvent, { kind: 'yearly' }>, year: num
 
 function eventMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
   const colors = new Map(doc.categories.map((c) => [c.id, c.color]));
-  const fallback = colors.get(FALLBACK_CATEGORY) ?? FALLBACK_COLOR;
+  const fallback = colors.get(FALLBACK_CATEGORY) ?? EVENT_COLOR;
   const result: Array<[IsoDate, DayMark]> = [];
   for (const event of doc.events) {
     const base = { source: 'event' as const, color: colors.get(event.categoryId) ?? fallback, eventId: event.id };
