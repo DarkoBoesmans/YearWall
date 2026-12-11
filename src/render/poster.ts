@@ -2,7 +2,9 @@ import type { IsoDate } from '../core/dates';
 import { buildYearGrid, type GridCell } from '../core/grid';
 import { clampCells, fitCells, pageSize, type SizeMm } from '../core/paper';
 import { titleSizeMm } from '../core/title';
+import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
+import { renderMarks } from './marks';
 
 const HEADER_MM = 60;
 const LABEL_COLUMN_MM = 20;
@@ -15,7 +17,7 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
-function renderCell(cell: GridCell, today: IsoDate): HTMLElement {
+function renderCell(cell: GridCell, today: IsoDate, marks: DayMark[] | undefined): HTMLElement {
   const node = el('div', 'year-grid__cell');
   if (cell.date === null) {
     node.classList.add('year-grid__cell--empty');
@@ -25,6 +27,10 @@ function renderCell(cell: GridCell, today: IsoDate): HTMLElement {
   if (cell.isWeekend) node.classList.add('year-grid__cell--weekend');
   if (cell.date === today) node.classList.add('year-grid__cell--today');
   node.append(el('span', 'year-grid__day', String(cell.day)), el('span', 'year-grid__weekday', cell.weekdayInitial));
+  if (marks && marks.length > 0) {
+    node.title = marks.map((m) => m.label).join(', ');
+    node.append(renderMarks(marks));
+  }
   return node;
 }
 
@@ -44,7 +50,11 @@ export function fittedCell(doc: CalendarDocument): SizeMm {
   });
 }
 
-export function renderPoster(doc: CalendarDocument, today: IsoDate): HTMLElement {
+export function renderPoster(
+  doc: CalendarDocument,
+  today: IsoDate,
+  marks: Map<IsoDate, DayMark[]> = buildMarks(doc),
+): HTMLElement {
   const { paper, orientation, marginMm } = doc.poster;
   const page = pageSize(paper, orientation);
   const grid = buildYearGrid(doc.year, orientation);
@@ -80,7 +90,7 @@ export function renderPoster(doc: CalendarDocument, today: IsoDate): HTMLElement
   for (const label of grid.columnLabels) yearGrid.append(el('div', 'year-grid__label year-grid__label--column', label));
   grid.rows.forEach((row, i) => {
     yearGrid.append(el('div', 'year-grid__label year-grid__label--row', grid.rowLabels[i] ?? ''));
-    for (const c of row) yearGrid.append(renderCell(c, today));
+    for (const c of row) yearGrid.append(renderCell(c, today, c.date === null ? undefined : marks.get(c.date)));
   });
 
   poster.append(header, yearGrid);

@@ -1,9 +1,8 @@
 import type { Orientation } from '../core/paper';
-import type { CalendarDocument } from '../model/document';
+import type { IsoDate } from '../core/dates';
+import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
-
-const MIN_YEAR = 1900;
-const MAX_YEAR = 2200;
+import { mountDataPanel } from './data-panel';
 
 function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -40,6 +39,8 @@ function mmOrUndefined(raw: string): number | undefined {
 export interface EditorHandle {
   /** Shows a short message under the form; an empty string clears it. */
   setStatus(message: string): void;
+  /** Prefills the Add form for this day and focuses its title field. */
+  focusDate(date: IsoDate): void;
 }
 
 /** Replaces any existing .editor in root with a form for `doc`. */
@@ -149,6 +150,10 @@ export function mountEditor(
     printHint,
     status,
   );
+  // The panel owns events, categories and sources; merge only those into the editor's document.
+  const dataPanel = mountDataPanel(form, doc, (next) =>
+    emit({ ...current, categories: next.categories, events: next.events, sources: next.sources }),
+  );
 
   updateHints();
   root.querySelector('.editor')?.remove();
@@ -157,5 +162,6 @@ export function mountEditor(
     setStatus(message) {
       status.textContent = message;
     },
+    focusDate: dataPanel.focusDate,
   };
 }

@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "data:school-holidays": "node scripts/fetch-school-holidays.mjs",
     "check:print": "node scripts/check-print.mjs"
   },
   "devDependencies": {

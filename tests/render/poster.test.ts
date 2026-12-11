@@ -55,6 +55,16 @@ describe('renderPoster', () => {
     expect(big.style.getPropertyValue('--cell-h')).toBe(auto.style.getPropertyValue('--cell-h'));
   });
 
+  it('puts the mark labels in the cell tooltip', () => {
+    const withEvents = {
+      ...doc,
+      events: [{ id: 'e1', kind: 'day' as const, title: 'Party', categoryId: 'event', date: '2027-03-04' }],
+    };
+    const poster = renderPoster(withEvents, '2027-03-05');
+    expect(poster.querySelector<HTMLElement>('[data-date="2027-03-04"]')?.title).toBe('Party');
+    expect(poster.querySelector<HTMLElement>('[data-date="2027-03-06"]')?.title).toBe('');
+  });
+
   it('shrinks --title-size for long titles, more so in portrait', () => {
     const doc = createDefaultDocument(2027);
     const size = (d: typeof doc) =>

@@ -1,6 +1,23 @@
+import { daysInMonth, type IsoDate } from '../core/dates';
 import type { Orientation, Paper, SizeMm } from '../core/paper';
+import { COMMUNITIES, type Community } from '../sources/school-holidays';
 
-export const DOCUMENT_VERSION = 1;
+export const DOCUMENT_VERSION = 2;
+
+export interface Category { id: string; name: string; color: string }
+export type CalendarEvent =
+  | { id: string; kind: 'day'; title: string; categoryId: string; date: IsoDate }
+  | { id: string; kind: 'range'; title: string; categoryId: string; start: IsoDate; end: IsoDate }
+  | { id: string; kind: 'yearly'; title: string; categoryId: string; month: number; day: number; sinceYear?: number };
+export interface Sources { publicHolidays: boolean; schoolHolidays: { enabled: boolean; community: Community } }
+
+export const FALLBACK_CATEGORY = 'event';
+export const EVENT_COLOR = '#6A994E';
+export const DEFAULT_CATEGORIES: Category[] = [
+  { id: 'birthday', name: 'Birthday', color: '#C8553D' },
+  { id: 'vacation', name: 'Vacation', color: '#3A7CA5' },
+  { id: FALLBACK_CATEGORY, name: 'Event', color: EVENT_COLOR },
+];
 
 export interface CalendarDocument {
   version: number;
@@ -10,6 +27,9 @@ export interface CalendarDocument {
   poster: { paper: Paper; orientation: Orientation; marginMm: number };
   layout: { cell: Partial<SizeMm>; gutterMm: number };
   theme: { preset: string };
+  categories: Category[];
+  events: CalendarEvent[];
+  sources: Sources;
   updatedAt: string;
 }
 
@@ -17,8 +37,8 @@ export type ParseResult = { ok: true; doc: CalendarDocument } | { ok: false; err
 
 const PAPERS: readonly Paper[] = ['A4', 'A3', 'A2', 'A1'];
 const ORIENTATIONS: readonly Orientation[] = ['landscape', 'portrait'];
-const MIN_YEAR = 1900;
-const MAX_YEAR = 2200;
+export const MIN_YEAR = 1900;
+export const MAX_YEAR = 2200;
 
 export function createDefaultDocument(year: number, now: Date = new Date()): CalendarDocument {
   return {
@@ -29,6 +49,9 @@ export function createDefaultDocument(year: number, now: Date = new Date()): Cal
     poster: { paper: 'A1', orientation: 'landscape', marginMm: 15 },
     layout: { cell: {}, gutterMm: 0 },
     theme: { preset: 'soft' },
+    categories: structuredClone(DEFAULT_CATEGORIES),
+    events: [],
+    sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' } },
     updatedAt: now.toISOString(),
   };
 }
@@ -63,8 +86,88 @@ const isIsoDate = (v: unknown): v is string => typeof v === 'string' && Number.i
 const isPaper = (v: unknown): v is Paper => PAPERS.includes(v as Paper);
 const isOrientation = (v: unknown): v is Orientation => ORIENTATIONS.includes(v as Orientation);
 
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+const isCommunity = (v: unknown): v is Community => COMMUNITIES.includes(v as Community);
+
+function isRealDate(value: unknown): value is IsoDate {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  return (m ?? 0) >= 1 && (m ?? 0) <= 12 && (d ?? 0) >= 1 && (d ?? 0) <= daysInMonth(y ?? 0, m ?? 0);
+}
+
+function parseCategories(value: unknown, fallback: Category[]): Category[] {
+  if (!Array.isArray(value)) return fallback;
+  const seen = new Set<string>();
+  const result: Category[] = [];
+  for (const c of value as unknown[]) {
+    if (!isObject(c) || typeof c.id !== 'string' || c.id === '' || seen.has(c.id)) continue;
+    const name = typeof c.name === 'string' ? c.name.trim() : '';
+    if (name === '' || typeof c.color !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(c.color)) continue;
+    seen.add(c.id);
+    result.push({ id: c.id, name, color: c.color });
+  }
+  if (!seen.has(FALLBACK_CATEGORY)) {
+    const fb = DEFAULT_CATEGORIES.find((c) => c.id === FALLBACK_CATEGORY);
+    if (fb) result.push({ ...fb });
+  }
+  return result;
+}
+
+function parseEvent(e: unknown, categoryIds: Set<string>): CalendarEvent | undefined {
+  if (!isObject(e) || typeof e.id !== 'string' || e.id === '' || typeof e.title !== 'string') return undefined;
+  const title = e.title.trim();
+  if (title === '') return undefined;
+  const categoryId = typeof e.categoryId === 'string' && categoryIds.has(e.categoryId) ? e.categoryId : FALLBACK_CATEGORY;
+  const base = { id: e.id, title, categoryId };
+  if (e.kind === 'day') return isRealDate(e.date) ? { ...base, kind: 'day', date: e.date } : undefined;
+  if (e.kind === 'range') {
+    if (!isRealDate(e.start) || !isRealDate(e.end) || e.end < e.start) return undefined;
+    return { ...base, kind: 'range', start: e.start, end: e.end };
+  }
+  if (e.kind === 'yearly') {
+    const { month, day, sinceYear } = e;
+    if (!Number.isInteger(month) || !Number.isInteger(day)) return undefined;
+    const m = month as number;
+    const d = day as number;
+    if (m < 1 || m > 12 || d < 1 || d > daysInMonth(2000, m)) return undefined;
+    const valid = Number.isInteger(sinceYear) && (sinceYear as number) >= MIN_YEAR && (sinceYear as number) <= MAX_YEAR;
+    return { ...base, kind: 'yearly', month: m, day: d, ...(valid ? { sinceYear: sinceYear as number } : {}) };
+  }
+  return undefined;
+}
+
+function parseEvents(value: unknown, categories: Category[]): CalendarEvent[] {
+  if (!Array.isArray(value)) return [];
+  const ids = new Set(categories.map((c) => c.id));
+  return (value as unknown[]).flatMap((e) => parseEvent(e, ids) ?? []);
+}
+
+function parseSources(input: Obj, fallback: Sources): Sources {
+  const sources = section(input, 'sources');
+  const school = section(sources, 'schoolHolidays');
+  return {
+    publicHolidays: isBoolean(sources.publicHolidays) ? sources.publicHolidays : fallback.publicHolidays,
+    schoolHolidays: {
+      enabled: isBoolean(school.enabled) ? school.enabled : fallback.schoolHolidays.enabled,
+      community: isCommunity(school.community) ? school.community : fallback.schoolHolidays.community,
+    },
+  };
+}
+
+/** Removes a category; its events fall back to 'event', which itself cannot be removed. */
+export function removeCategory(doc: CalendarDocument, categoryId: string): CalendarDocument {
+  if (categoryId === FALLBACK_CATEGORY) return doc;
+  const copy = structuredClone(doc);
+  copy.categories = copy.categories.filter((c) => c.id !== categoryId);
+  copy.events = copy.events.map((e) => (e.categoryId === categoryId ? { ...e, categoryId: FALLBACK_CATEGORY } : e));
+  return copy;
+}
+
 export function parseDocument(input: unknown): ParseResult {
   if (!isObject(input)) return { ok: false, error: 'Document must be an object' };
+  if (isFiniteNumber(input.version) && input.version > DOCUMENT_VERSION) {
+    return { ok: false, error: 'Document is from a newer version of YearWall' };
+  }
   const year = input.year;
   if (!Number.isInteger(year) || (year as number) < MIN_YEAR || (year as number) > MAX_YEAR) {
     return { ok: false, error: `Year must be an integer between ${MIN_YEAR} and ${MAX_YEAR}` };
@@ -80,6 +183,7 @@ export function parseDocument(input: unknown): ParseResult {
     if (isFiniteNumber(cellIn.widthMm) && cellIn.widthMm > 0) cell.widthMm = cellIn.widthMm;
     if (isFiniteNumber(cellIn.heightMm) && cellIn.heightMm > 0) cell.heightMm = cellIn.heightMm;
 
+    const categories = parseCategories(input.categories, d.categories);
     const doc: CalendarDocument = {
       version: DOCUMENT_VERSION,
       year: year as number,
@@ -95,6 +199,9 @@ export function parseDocument(input: unknown): ParseResult {
         gutterMm: read(layout, 'gutterMm', d.layout.gutterMm, isFiniteNumber, 'layout.gutterMm'),
       },
       theme: { preset: read(theme, 'preset', d.theme.preset, isString, 'theme.preset') },
+      categories,
+      events: parseEvents(input.events, categories),
+      sources: parseSources(input, d.sources),
       updatedAt: isIsoDate(input.updatedAt) ? input.updatedAt : d.updatedAt,
     };
     return { ok: true, doc };

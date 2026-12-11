@@ -106,4 +106,12 @@ describe('mountEditor', () => {
     expect(root.querySelectorAll('.editor')).toHaveLength(1);
     expect(root.querySelector('.editor__status')?.textContent).toBe('');
   });
+
+  it('keeps a half-filled Add form when another field is edited', () => {
+    const { q, type, onChange } = setup();
+    type(q<HTMLInputElement>('[name=eventTitle]'), 'Draft');
+    type(q<HTMLInputElement>('[name=title]'), 'New title');
+    expect(onChange).toHaveBeenCalled();
+    expect(q<HTMLInputElement>('[name=eventTitle]').value).toBe('Draft');
+  });
 });

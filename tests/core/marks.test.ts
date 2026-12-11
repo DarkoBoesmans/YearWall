@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { buildMarks } from '../../src/core/marks';
+import { createDefaultDocument, type CalendarDocument, type CalendarEvent } from '../../src/model/document';
+import type { SchoolHolidayData } from '../../src/sources/school-holidays';
+
+const fixture: SchoolHolidayData = {
+  source: 'test',
+  fetchedAt: '2026-01-01',
+  holidays: [
+    { community: 'BE-NL', start: '2027-07-01', end: '2027-07-31', name: 'Summer' },
+    { community: 'BE-NL', start: '2026-12-21', end: '2027-01-02', name: 'Christmas' },
+  ],
+};
+
+function docWith(events: CalendarEvent[], year = 2027): CalendarDocument {
+  const doc = createDefaultDocument(year);
+  doc.events = events;
+  doc.sources.schoolHolidays.enabled = false;
+  return doc;
+}
+
+describe('buildMarks', () => {
+  it('marks public holidays as dots', () => {
+    const marks = buildMarks(docWith([]), fixture).get('2027-07-21');
+    expect(marks).toEqual([
+      { source: 'public-holiday', label: 'Belgian National Day', color: '#8E6C8A', shape: 'dot', position: 'single' },
+    ]);
+  });
+
+  it('omits public holidays when disabled', () => {
+    const doc = docWith([]);
+    doc.sources.publicHolidays = false;
+    expect(buildMarks(doc, fixture).get('2027-07-21')).toBeUndefined();
+  });
+
+  it('moves a 29 Feb yearly event to 28 Feb in non-leap years and appends the age', () => {
+    const ev: CalendarEvent = { id: 'a', kind: 'yearly', title: 'Ana', categoryId: 'birthday', month: 2, day: 29, sinceYear: 1990 };
+    const marks = buildMarks(docWith([ev]), fixture);
+    expect(marks.get('2027-02-28')?.[0]).toMatchObject({ label: 'Ana (37)', shape: 'dot', color: '#C8553D', eventId: 'a' });
+    expect(marks.get('2027-02-29')).toBeUndefined();
+    const leap = buildMarks(docWith([ev], 2028), fixture);
+    expect(leap.get('2028-02-29')?.[0]?.label).toBe('Ana (38)');
+    expect(leap.get('2028-02-28')).toBeUndefined();
+  });
+
+  it('omits the count when N < 1', () => {
+    const ev: CalendarEvent = { id: 'a', kind: 'yearly', title: 'Ana', categoryId: 'birthday', month: 3, day: 1, sinceYear: 2027 };
+    expect(buildMarks(docWith([ev]), fixture).get('2027-03-01')?.[0]?.label).toBe('Ana');
+  });
+
+  it('clips a cross-year range to the year with middle edges', () => {
+    const ev: CalendarEvent = { id: 'r', kind: 'range', title: 'Ski', categoryId: 'vacation', start: '2026-12-24', end: '2027-01-06' };
+    const marks = buildMarks(docWith([ev]), fixture);
+    const days = [...marks.keys()].filter((d) => marks.get(d)?.some((m) => m.eventId === 'r'));
+    expect(days).toEqual(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06']);
+    const pos = days.map((d) => marks.get(d)?.find((m) => m.eventId === 'r')?.position);
+    expect(pos).toEqual(['middle', 'middle', 'middle', 'middle', 'middle', 'end']);
+  });
+
+  it('mirrors clipping at the year end and uses end/start for one-day remainders', () => {
+    const tail: CalendarEvent = { id: 't', kind: 'range', title: 'T', categoryId: 'vacation', start: '2027-12-29', end: '2028-01-03' };
+    const m1 = buildMarks(docWith([tail]), fixture);
+    expect(m1.get('2027-12-29')?.find((m) => m.eventId === 't')?.position).toBe('start');
+    expect(m1.get('2027-12-31')?.find((m) => m.eventId === 't')?.position).toBe('middle');
+    const oneEnd: CalendarEvent = { id: 'e', kind: 'range', title: 'E', categoryId: 'vacation', start: '2027-12-31', end: '2028-01-03' };
+    expect(buildMarks(docWith([oneEnd]), fixture).get('2027-12-31')?.find((m) => m.eventId === 'e')?.position).toBe('start');
+    const oneStart: CalendarEvent = { id: 's', kind: 'range', title: 'S', categoryId: 'vacation', start: '2026-12-20', end: '2027-01-01' };
+    expect(buildMarks(docWith([oneStart]), fixture).get('2027-01-01')?.find((m) => m.eventId === 's')?.position).toBe('end');
+  });
+
+  it('positions an in-year range start, middle, end', () => {
+    const ev: CalendarEvent = { id: 'r', kind: 'range', title: 'Trip', categoryId: 'vacation', start: '2027-05-10', end: '2027-05-12' };
+    const marks = buildMarks(docWith([ev]), fixture);
+    expect(['2027-05-10', '2027-05-11', '2027-05-12'].map((d) => marks.get(d)?.find((m) => m.eventId === 'r')?.position)).toEqual([
+      'start',
+      'middle',
+      'end',
+    ]);
+    expect(marks.get('2027-05-10')?.find((m) => m.eventId === 'r')?.shape).toBe('band');
+  });
+
+  it('uses single for a one-day range', () => {
+    const ev: CalendarEvent = { id: 'r', kind: 'range', title: 'X', categoryId: 'vacation', start: '2027-05-10', end: '2027-05-10' };
+    expect(buildMarks(docWith([ev]), fixture).get('2027-05-10')?.[0]?.position).toBe('single');
+  });
+
+  it('falls back to the event category color for unknown categories', () => {
+    const ev: CalendarEvent = { id: 'd', kind: 'day', title: 'D', categoryId: 'gone', date: '2027-05-10' };
+    expect(buildMarks(docWith([ev]), fixture).get('2027-05-10')?.[0]?.color).toBe('#6A994E');
+  });
+
+  it('adds school holidays as clipped bands', () => {
+    const doc = docWith([]);
+    doc.sources.schoolHolidays.enabled = true;
+    const marks = buildMarks(doc, fixture);
+    expect(marks.get('2027-07-01')).toEqual([
+      { source: 'school-holiday', label: 'Summer', color: '#E0A458', shape: 'band', position: 'start' },
+    ]);
+    expect(marks.get('2027-01-01')?.at(-1)).toMatchObject({ label: 'Christmas', position: 'middle' });
+    expect(marks.get('2027-01-02')?.at(-1)).toMatchObject({ position: 'end' });
+    expect(marks.get('2026-12-31')).toBeUndefined();
+  });
+
+  it('orders holiday, event dots, event bands, school holiday', () => {
+    const doc = docWith([
+      { id: 'v', kind: 'range', title: 'Vacation', categoryId: 'vacation', start: '2027-07-20', end: '2027-07-22' },
+      { id: 'b', kind: 'yearly', title: 'Bday', categoryId: 'birthday', month: 7, day: 21 },
+      { id: 'a', kind: 'day', title: 'Alpha', categoryId: 'event', date: '2027-07-21' },
+    ]);
+    doc.sources.schoolHolidays.enabled = true;
+    const marks = buildMarks(doc, fixture).get('2027-07-21') ?? [];
+    expect(marks.map((m) => `${m.source}:${m.shape}:${m.label}`)).toEqual([
+      'public-holiday:dot:Belgian National Day',
+      'event:dot:Alpha',
+      'event:dot:Bday',
+      'event:band:Vacation',
+      'school-holiday:band:Summer',
+    ]);
+  });
+});
