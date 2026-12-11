@@ -20,6 +20,10 @@ describe('nextZoom', () => {
     expect(nextZoom(200, 1)).toBe(200);
     expect(nextZoom(10, -1)).toBe(10);
   });
+  it('never raises the zoom when zooming out from below the minimum (small Fit)', () => {
+    expect(nextZoom(9, -1)).toBe(9);
+    expect(nextZoom(9, 1)).toBe(10);
+  });
 });
 
 describe('wheelZoom', () => {
@@ -30,6 +34,7 @@ describe('wheelZoom', () => {
   it('clamps', () => {
     expect(wheelZoom(190, -1000)).toBe(200);
     expect(wheelZoom(12, 1000)).toBe(10);
+    expect(wheelZoom(9, 100)).toBe(9);
   });
 });
 

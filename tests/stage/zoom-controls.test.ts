@@ -21,6 +21,14 @@ describe('mountZoomControls', () => {
     expect(btn('Actual size')?.textContent).toBe('100%');
   });
 
+  it('is a labelled group and announces the readout politely', () => {
+    const { stage } = setup();
+    const bar = stage.querySelector('.zoom-controls');
+    expect(bar?.getAttribute('role')).toBe('group');
+    expect(bar?.getAttribute('aria-label')).toBe('Zoom');
+    expect(stage.querySelector('.zoom-controls__readout')?.getAttribute('aria-live')).toBe('polite');
+  });
+
   it('calls the handlers', () => {
     const { handlers, btn } = setup();
     btn('Zoom out')?.click();

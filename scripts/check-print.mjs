@@ -1,4 +1,4 @@
-/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, window */
+/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage */
 // Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
 // Usage: npm run check:print   (starts its own Vite dev server; --bypass-lock lets it run next to another one)
 // One-time setup: npx playwright install chromium
@@ -233,6 +233,7 @@ try {
   // g) layout and zoom (phase 2b)
   await seed(v2);
   const setZoomSetting = async (value) => {
+    await page.waitForTimeout(300); // let a pending debounced zoom write settle (pagehide would flush it over `value`)
     await page.evaluate((v) => localStorage.setItem('yearwall:ui:zoom', v), value);
     await page.reload();
     await page.waitForSelector('.poster');
@@ -298,9 +299,9 @@ try {
     const fy = (py - before.top) / before.h;
     const dx = Math.abs(after.left + fx * after.w - px);
     const dy = Math.abs(after.top + fy * after.h - py);
-    check('ctrl+wheel zooms in', zoomedTo > 50, `50% -> ${zoomedTo}%`);
     check('ctrl+wheel keeps the cell under the pointer (+-8 px)', dx <= 8 && dy <= 8, `off by ${dx.toFixed(1)}, ${dy.toFixed(1)} px`);
   } else check('ctrl+wheel keeps the cell under the pointer (+-8 px)', false, 'no cell under the pointer');
+  check('ctrl+wheel zooms in', zoomedTo > 50, `50% -> ${zoomedTo}%`);
 
   // keyboard: typing 0 in a field must not change zoom
   await setZoomSetting('100');
@@ -322,11 +323,17 @@ try {
     const r = c.getBoundingClientRect();
     return { date: c.dataset.date, x: r.x + r.width / 2, y: r.y + r.height / 2 };
   });
+  const scrollOf = () => page.$eval('.sheet-stage', (e) => ({ left: e.scrollLeft, top: e.scrollTop }));
+  const scrollBefore = await scrollOf();
   await page.mouse.move(target.x, target.y);
   await page.mouse.down();
   await page.mouse.move(target.x - 30, target.y - 25, { steps: 8 });
   await page.mouse.up();
   await page.waitForTimeout(50);
+  const scrollAfter = await scrollOf();
+  const panX = scrollAfter.left - scrollBefore.left;
+  const panY = scrollAfter.top - scrollBefore.top;
+  check('a drag pans the stage by about the drag distance (30, 25 px +-4)', Math.abs(panX - 30) <= 4 && Math.abs(panY - 25) <= 4, `scrolled ${panX}, ${panY} px`);
   check('a drag does not fill the Add form date', (await page.inputValue(dateField)) === '', await page.inputValue(dateField));
   await page.mouse.click(target.x - 30, target.y - 25);
   const expected = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.year-grid__cell[data-date]')?.dataset.date, [target.x - 30, target.y - 25]);
@@ -335,13 +342,16 @@ try {
   // print after zooming to 200%, both orientations
   await setZoomSetting('200');
   check('zoom 200% reads 200%', (await readout()) === '200%');
+  await page.$eval('.sheet-stage', (e) => e.scrollTo(e.scrollWidth, e.scrollHeight));
   await page.emulateMedia({ media: 'print' });
   const printState = await page.evaluate(() => ({
+    posterAt: (({ left, top }) => ({ left, top }))(document.querySelector('.poster').getBoundingClientRect()),
     toolbarShown: getComputedStyle(document.querySelector('.zoom-controls')).display !== 'none',
     transform: getComputedStyle(document.querySelector('.poster')).transform,
   }));
   check('print after zoom 200%: toolbar hidden', !printState.toolbarShown);
   check('print after zoom 200%: poster has no transform', printState.transform === 'none', printState.transform);
+  check('print after zoom 200% and scrolled bottom-right: poster starts at ~0,0', Math.abs(printState.posterAt.left) <= 1 && Math.abs(printState.posterAt.top) <= 1, `${printState.posterAt.left}, ${printState.posterAt.top}`);
   await page.emulateMedia({ media: null });
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
     await page.selectOption('[name=orientation]', orientation);
@@ -364,8 +374,8 @@ try {
   await page.setViewportSize({ width: 800, height: 900 });
   for (const z of ['fit', '200']) {
     await setZoomSetting(z);
-    const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
-    check(`800 px wide, zoom ${z}: no horizontal page overflow`, o.sw <= o.iw, `scrollWidth ${o.sw}, innerWidth ${o.iw}`);
+    const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: document.documentElement.clientWidth }));
+    check(`800 px wide, zoom ${z}: no horizontal page overflow`, o.sw <= o.iw, `scrollWidth ${o.sw}, clientWidth ${o.iw}`);
   }
   await page.setViewportSize({ width: 1400, height: 900 });
   await setZoomSetting('fit');

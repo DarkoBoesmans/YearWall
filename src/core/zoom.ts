@@ -16,12 +16,14 @@ export function nextZoom(currentPercent: number, direction: 1 | -1): number {
     direction === 1
       ? ZOOM_STEPS.find((s) => s > currentPercent)
       : [...ZOOM_STEPS].reverse().find((s) => s < currentPercent);
-  return step ?? clampZoom(currentPercent);
+  const next = step ?? clampZoom(currentPercent);
+  return direction === -1 ? Math.min(currentPercent, next) : next; // below MIN_ZOOM, out never zooms in
 }
 
 /** Smooth zoom for wheel/pinch: scrolling up (negative deltaY) zooms in. */
 export function wheelZoom(currentPercent: number, deltaY: number): number {
-  return clampZoom(currentPercent * Math.exp(-deltaY * WHEEL_SENSITIVITY));
+  const next = clampZoom(currentPercent * Math.exp(-deltaY * WHEEL_SENSITIVITY));
+  return deltaY > 0 ? Math.min(currentPercent, next) : next; // below MIN_ZOOM, out never zooms in
 }
 
 /** Wheel deltaY in pixels: Firefox reports lines (1) or pages (2) for a notched mouse wheel. */

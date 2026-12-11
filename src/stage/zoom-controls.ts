@@ -23,11 +23,12 @@ function button(label: string, ariaLabel: string, onClick: () => void): HTMLButt
 export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers): ZoomControlsHandle {
   const bar = document.createElement('div');
   bar.className = 'zoom-controls';
-  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Zoom');
 
   const readout = document.createElement('span');
   readout.className = 'zoom-controls__readout';
+  readout.setAttribute('aria-live', 'polite');
 
   const fit = button('Fit', 'Fit to screen', handlers.fit);
   fit.setAttribute('aria-pressed', 'false');

@@ -13,7 +13,6 @@ import type { Storage } from './storage/storage';
 
 const SAVE_ERROR = "Couldn't save. Changes stay until you close this tab.";
 const CORRUPT_NOTICE = "Saved data couldn't be read; a backup was kept.";
-const STAGE_PADDING_PX = 16;
 const MM_PER_INCH = 25.4;
 const CSS_PX_PER_INCH = 96;
 
@@ -58,16 +57,28 @@ function readZoom(): ZoomSetting {
 }
 
 let writeTimer: number | undefined;
+function flushZoom(): void {
+  window.clearTimeout(writeTimer);
+  writeTimer = undefined;
+  try {
+    localStorage.setItem(ZOOM_KEY, zoom === 'fit' ? 'fit' : String(Math.round(zoom)));
+  } catch {
+    // zoom just won't persist
+  }
+}
 /** Debounced: a wheel gesture fires many events, only the settled value is stored. */
 function writeZoom(): void {
   window.clearTimeout(writeTimer);
-  writeTimer = window.setTimeout(() => {
-    try {
-      localStorage.setItem(ZOOM_KEY, zoom === 'fit' ? 'fit' : String(Math.round(zoom)));
-    } catch {
-      // zoom just won't persist
-    }
-  }, 200);
+  writeTimer = window.setTimeout(flushZoom, 200);
+}
+window.addEventListener('pagehide', () => {
+  if (writeTimer !== undefined) flushZoom();
+});
+
+/** Stage padding in px, read from CSS so it never drifts from the stylesheet. */
+function stagePadding(): { x: number; y: number } {
+  const css = getComputedStyle(stage);
+  return { x: parseFloat(css.paddingLeft) || 0, y: parseFloat(css.paddingTop) || 0 };
 }
 
 const zoomControls = mountZoomControls(stage, {
@@ -84,8 +95,9 @@ function applyZoom(): void {
   const pxPerMm = CSS_PX_PER_INCH / MM_PER_INCH;
   const w = parseFloat(poster.style.getPropertyValue('--page-w')) * pxPerMm;
   const h = parseFloat(poster.style.getPropertyValue('--page-h')) * pxPerMm;
-  const availW = Math.max(stage.clientWidth - STAGE_PADDING_PX * 2 - 1, 100);
-  const availH = Math.max(stage.clientHeight - STAGE_PADDING_PX * 2 - 1, 100);
+  const pad = stagePadding();
+  const availW = Math.max(stage.clientWidth - pad.x * 2 - 1, 100);
+  const availH = Math.max(stage.clientHeight - pad.y * 2 - 1, 100);
   const fitScale = Math.min(availW / w, availH / h, 1);
   scale = zoom === 'fit' ? fitScale : zoom / 100;
   poster.style.transformOrigin = 'top left';
@@ -103,11 +115,12 @@ function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
   writeZoom();
   applyZoom();
   const box = stage.getBoundingClientRect();
+  const pad = stagePadding();
   const focal = focalScroll({
     scrollLeft: stage.scrollLeft,
     scrollTop: stage.scrollTop,
-    pointerX: (pointer ? pointer.x - box.left : stage.clientWidth / 2) - STAGE_PADDING_PX,
-    pointerY: (pointer ? pointer.y - box.top : stage.clientHeight / 2) - STAGE_PADDING_PX,
+    pointerX: (pointer ? pointer.x - box.left : stage.clientWidth / 2) - pad.x,
+    pointerY: (pointer ? pointer.y - box.top : stage.clientHeight / 2) - pad.y,
     oldScale,
     newScale: scale,
   });
