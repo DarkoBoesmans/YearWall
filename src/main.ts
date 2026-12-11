@@ -3,6 +3,7 @@ import { todayIso } from './core/dates';
 import { mountEditor, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
+import { createYearFrom, pickPreviousYear } from './model/new-year';
 import { renderPoster } from './render/poster';
 import { LocalStorageAdapter } from './storage/local-storage';
 import type { Storage } from './storage/storage';
@@ -65,11 +66,23 @@ async function loadYear(year: number): Promise<CalendarDocument> {
   try {
     const loaded = await storage?.load(year);
     if (storage?.lastLoadWasCorrupt) setStatus(CORRUPT_NOTICE);
-    return loaded ?? createDefaultDocument(year);
+    return loaded ?? (await startFromPrevious(year));
   } catch {
     setStatus(SAVE_ERROR);
     return createDefaultDocument(year);
   }
+}
+
+/** New year without a stored document: carry over from the nearest earlier stored year. */
+async function startFromPrevious(year: number): Promise<CalendarDocument> {
+  try {
+    const earlier = pickPreviousYear((await storage?.listYears()) ?? [], year);
+    const previous = earlier === null ? null : await storage?.load(earlier);
+    if (previous) return createYearFrom(previous, year);
+  } catch {
+    // fall through to a fresh default document
+  }
+  return createDefaultDocument(year);
 }
 
 async function persist(next: CalendarDocument): Promise<void> {

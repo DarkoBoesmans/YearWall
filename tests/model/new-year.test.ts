@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
+import { createYearFrom, pickPreviousYear } from '../../src/model/new-year';
+
+const NOW = new Date('2026-12-10T10:00:00.000Z');
+const LATER = new Date('2027-01-02T08:00:00.000Z');
+
+function previous(title = '2026'): CalendarDocument {
+  const doc = createDefaultDocument(2026, NOW);
+  doc.title = title;
+  doc.sources.schoolHolidays.community = 'BE-FR';
+  doc.categories.push({ id: 'work', name: 'Work', color: '#112233' });
+  doc.events = [
+    { id: 'a', kind: 'yearly', title: 'Mum', categoryId: 'birthday', month: 5, day: 3, sinceYear: 1960 },
+    { id: 'b', kind: 'day', title: 'Dentist', categoryId: 'event', date: '2026-03-04' },
+    { id: 'c', kind: 'range', title: 'Spain', categoryId: 'vacation', start: '2026-07-01', end: '2026-07-14' },
+  ];
+  return doc;
+}
+
+describe('createYearFrom', () => {
+  it('rolls a year-only title, keeps yearly events, drops day and range events', () => {
+    const prev = previous();
+    const next = createYearFrom(prev, 2027, LATER);
+    expect(next.year).toBe(2027);
+    expect(next.title).toBe('2027');
+    expect(next.events).toEqual([prev.events[0]]);
+    expect(next.categories).toEqual(prev.categories);
+    expect(next.sources).toEqual(prev.sources);
+    expect(next.subtitle).toBe(prev.subtitle);
+    expect(next.poster).toEqual(prev.poster);
+    expect(next.layout).toEqual(prev.layout);
+    expect(next.theme).toEqual(prev.theme);
+    expect(next.version).toBe(prev.version);
+    expect(next.updatedAt).toBe(LATER.toISOString());
+  });
+
+  it('keeps a custom title as is', () => {
+    expect(createYearFrom(previous('Family 2026 plan'), 2027, LATER).title).toBe('Family 2026 plan');
+  });
+
+  it('shares no references with the previous document', () => {
+    const prev = previous();
+    const next = createYearFrom(prev, 2027, LATER);
+    next.categories.splice(0, 1);
+    next.sources.schoolHolidays.community = 'BE-DE';
+    next.events.splice(0, 1);
+    expect(prev.categories.map((c) => c.id)).toContain('birthday');
+    expect(prev.sources.schoolHolidays.community).toBe('BE-FR');
+    expect(prev.events).toHaveLength(3);
+  });
+});
+
+describe('pickPreviousYear', () => {
+  it('returns the largest year below the target', () => {
+    expect(pickPreviousYear([2024, 2026, 2025, 2028], 2027)).toBe(2026);
+  });
+
+  it('returns null when no earlier year exists', () => {
+    expect(pickPreviousYear([2028, 2027], 2027)).toBeNull();
+    expect(pickPreviousYear([], 2027)).toBeNull();
+  });
+});
