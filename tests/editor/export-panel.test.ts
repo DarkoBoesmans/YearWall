@@ -10,15 +10,27 @@ function setup() {
   const onChange = vi.fn<(u: DocUpdate) => void>();
   const onPrint = vi.fn();
   const onPrintSet = vi.fn();
-  mountEditor(root, doc, onChange, onPrint, onPrintSet);
+  const handle = mountEditor(root, doc, onChange, onPrint, onPrintSet);
   const section = root.querySelector<HTMLElement>('.export-panel');
   const last = () => onChange.mock.calls.reduce((d, [u]) => u(d), doc);
-  return { root, section, last, onPrint, onPrintSet };
+  return { root, section, last, onPrint, onPrintSet, handle };
 }
 
 describe('Print & export section', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
+  });
+
+  it('refresh resyncs the paper radios, bleed and crop marks', () => {
+    const { root, handle } = setup();
+    const next = createDefaultDocument(2027);
+    next.poster = { ...next.poster, paper: 'A2', bleed: { enabled: true, mm: 5 }, cropMarks: true };
+    handle.refresh(next);
+    expect(root.querySelector<HTMLInputElement>('input[name=paper]:checked')?.value).toBe('A2');
+    expect(root.querySelector<HTMLInputElement>('input[name=bleed]')?.checked).toBe(true);
+    expect(root.querySelector<HTMLInputElement>('input[name=bleedMm]')?.value).toBe('5');
+    expect(root.querySelector<HTMLInputElement>('input[name=bleedMm]')?.disabled).toBe(false);
+    expect(root.querySelector<HTMLInputElement>('input[name=cropMarks]')?.checked).toBe(true);
   });
 
   it('follows Theme and holds the moved controls in order', () => {

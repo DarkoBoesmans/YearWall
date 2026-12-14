@@ -131,6 +131,14 @@ export function mountBlocksPanel(doc: CalendarDocument, onChange: (update: DocUp
       position = next.layout.blocks.position;
       size = next.layout.blocks.size;
       lines = next.layout.blocks.lines;
+      positionGroup.value = position;
+      sizeGroup.value = size;
+      linesGroup.value = lines;
+      for (const kind of BLOCK_KINDS) {
+        const input = inputs.get(kind);
+        if (input) input.checked = next.layout.blocks.items.includes(kind);
+      }
+      syncDisabled();
       if (document.activeElement !== notes) notes.value = next.notes;
     },
   };

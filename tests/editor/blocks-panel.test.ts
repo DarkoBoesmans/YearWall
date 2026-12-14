@@ -96,6 +96,17 @@ describe('blocks panel', () => {
     expect(out?.layout.blocks.position).toBe('right');
   });
 
+  it('refresh resyncs the radios and checkboxes', () => {
+    const { root, handle } = setup();
+    const next = createDefaultDocument(2027);
+    next.layout.blocks = { items: ['todo'], position: 'bottom', size: 'l', lines: 'wide' };
+    handle.refresh(next);
+    const on = (name: string) => root.querySelector<HTMLInputElement>(`input[name=${name}]:checked`)?.value;
+    expect([on('position'), on('size'), on('lines')]).toEqual(['bottom', 'l', 'wide']);
+    expect(box(root, 'todo').checked).toBe(true);
+    expect(box(root, 'plan').checked).toBe(false);
+  });
+
   it('refresh does not clobber a focused textarea but updates it otherwise', () => {
     const { q, handle } = setup();
     const area = q<HTMLTextAreaElement>('textarea[name=notes]');

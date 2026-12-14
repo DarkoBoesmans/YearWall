@@ -6,7 +6,7 @@ import type { DocUpdate } from './editor';
 
 export interface ExportPanel {
   root: HTMLElement;
-  /** Takes over the latest document; the controls are only changed by the user, so they stay put. */
+  /** Takes over the latest document; a focused bleed field keeps what the user is typing. */
   refresh(doc: CalendarDocument): void;
 }
 
@@ -163,6 +163,11 @@ export function mountExportPanel(
     root,
     refresh(next) {
       poster = structuredClone(next.poster);
+      paper.value = poster.paper;
+      bleed.input.checked = poster.bleed.enabled;
+      bleedMm.disabled = !poster.bleed.enabled;
+      if (document.activeElement !== bleedMm) bleedMm.value = String(poster.bleed.mm);
+      crop.input.checked = poster.cropMarks;
     },
   };
 }
