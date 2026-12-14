@@ -40,6 +40,11 @@
     break-after: avoid;
   }
 
+  /* To-do items are screen-only; the empty checkbox rows stay. */
+  .todo__list {
+    display: none;
+  }
+
   /* Keep backgrounds (weekend tint) and borders in the PDF. */
   * {
     -webkit-print-color-adjust: exact;

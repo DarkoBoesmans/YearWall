@@ -214,3 +214,94 @@
   color: var(--color-accent);
   font-size: 0.85em;
 }
+
+/* To-do: interactive list on screen, empty checkbox rows on paper. */
+.todo {
+  position: relative;
+  height: 100%;
+}
+
+.todo__list {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.todo__item {
+  display: flex;
+  align-items: center;
+  gap: calc(2mm * var(--paper-scale));
+  height: var(--block-pitch);
+  box-sizing: border-box;
+  border-bottom: var(--line-width) solid var(--color-line);
+  font-size: calc(var(--block-pitch) * 0.5);
+  background: var(--color-paper);
+}
+
+.todo__item--done .todo__text {
+  text-decoration: line-through;
+  color: var(--color-ink-soft);
+}
+
+.todo__check {
+  flex: none;
+  width: calc(var(--block-pitch) * 0.55);
+  height: calc(var(--block-pitch) * 0.55);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.todo__date {
+  flex: none;
+  color: var(--color-ink-soft);
+}
+
+.todo__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.todo__delete {
+  flex: none;
+  width: var(--block-pitch);
+  height: var(--block-pitch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink-soft);
+  font: inherit;
+  cursor: pointer;
+}
+
+.todo__check:focus-visible,
+.todo__delete:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.todo__rows {
+  overflow: hidden;
+  height: 100%;
+}
+
+.todo__row {
+  display: flex;
+  align-items: center;
+  height: var(--block-pitch);
+  box-sizing: border-box;
+  border-bottom: var(--line-width) solid var(--color-line);
+}
+
+.todo__box {
+  width: calc(var(--block-pitch) * 0.45);
+  height: calc(var(--block-pitch) * 0.45);
+  box-sizing: border-box;
+  border: var(--line-width) solid var(--color-ink-soft);
+}

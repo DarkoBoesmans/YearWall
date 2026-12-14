@@ -9,6 +9,7 @@ import {
   type CalendarEvent,
 } from '../model/document';
 import { newId } from '../model/id';
+import { addTodo } from '../model/todos';
 import { choiceGroup } from './choice';
 import type { DocUpdate } from './editor';
 import {
@@ -18,7 +19,7 @@ import {
   type Community,
 } from '../sources/school-holidays';
 
-type Kind = 'birthday' | 'vacation' | 'event';
+type Kind = 'birthday' | 'vacation' | 'event' | 'todo';
 
 const NEW_CATEGORY_NAME = 'New category';
 const COMMUNITY_LABELS: Record<Community, string> = {
@@ -119,7 +120,7 @@ function entriesFor(doc: CalendarDocument): Entry[] {
   return entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 }
 
-/** Adds `.data-panel` to `root` (the editor form). Emits `DocUpdate`s touching only events, categories and sources. */
+/** Adds `.data-panel` to `root` (the editor form). Emits `DocUpdate`s touching only events, categories, sources and to-dos. */
 export function mountDataPanel(
   root: HTMLElement,
   doc: CalendarDocument,
@@ -143,6 +144,7 @@ export function mountDataPanel(
       { value: 'birthday', label: 'Birthday' },
       { value: 'vacation', label: 'Vacation' },
       { value: 'event', label: 'Event' },
+      { value: 'todo', label: 'To-do' },
     ],
     'event',
     () => syncType(),
@@ -197,6 +199,13 @@ export function mountDataPanel(
     if (problems.length > 0) return;
 
     const id = newId();
+    if (k === 'todo') {
+      const when = date.value;
+      title.value = '';
+      date.value = '';
+      emit((d) => addTodo(d, when, name, id));
+      return;
+    }
     let event: CalendarEvent;
     if (k === 'vacation') {
       event = { id, kind: 'range', title: name, categoryId: categoryFor('vacation'), start: from.value, end: to.value };

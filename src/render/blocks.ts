@@ -4,6 +4,7 @@ import type { IsoDate } from '../core/dates';
 import { FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
 import { MAX_SLOTS, type Adventure } from '../model/plan';
 import { QUARTERS } from '../model/habits';
+import { todayList } from '../model/todos';
 
 function el(tag: string, className: string, text?: string): HTMLElement {
   const node = document.createElement(tag);
@@ -105,8 +106,46 @@ function planBody(doc: CalendarDocument): HTMLElement {
   return body;
 }
 
+function todoBody(doc: CalendarDocument, today: IsoDate, lineCount: number): HTMLElement {
+  const body = el('div', 'todo');
+  const list = el('ul', 'todo__list');
+  for (const todo of todayList(doc.todos, today)) {
+    const item = el('li', `todo__item${todo.done ? ' todo__item--done' : ''}`);
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.className = 'todo__check';
+    box.checked = todo.done;
+    box.dataset['action'] = 'todo-toggle';
+    box.dataset['id'] = todo.id;
+    box.setAttribute('aria-label', todo.text);
+    item.append(box);
+    if (todo.date < today) {
+      const d = shortDate(todo.date);
+      item.append(el('span', 'todo__date', `${d.day} ${d.month}`));
+    }
+    item.append(el('span', 'todo__text', todo.text));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'todo__delete';
+    del.textContent = '\u00d7';
+    del.dataset['action'] = 'todo-delete';
+    del.dataset['id'] = todo.id;
+    del.setAttribute('aria-label', 'Delete to-do');
+    item.append(del);
+    list.append(item);
+  }
+  const rows = el('div', 'todo__rows');
+  for (let i = 0; i < lineCount; i++) {
+    const row = el('div', 'todo__row');
+    row.append(el('span', 'todo__box'));
+    rows.append(row);
+  }
+  body.append(list, rows);
+  return body;
+}
+
 /** The side blocks. For now bodies are ruled lines; notes text and the legend rows are filled in. */
-export function renderBlocks(doc: CalendarDocument, lineCount: number): HTMLElement {
+export function renderBlocks(doc: CalendarDocument, lineCount: number, today: IsoDate): HTMLElement {
   const { items, position } = doc.layout.blocks;
   const root = el('div', `poster__blocks poster__blocks--${position}`);
   for (const kind of items) {
@@ -115,6 +154,13 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number): HTMLElem
       const legend = legendBody(doc);
       block.append(el('h2', 'block__title', titleOf(kind, doc)));
       if (legend) block.append(legend);
+      root.append(block);
+      continue;
+    }
+    if (kind === 'todo') {
+      const body = el('div', 'block__body');
+      body.append(todoBody(doc, today, lineCount));
+      block.append(el('h2', 'block__title', titleOf(kind, doc)), body);
       root.append(block);
       continue;
     }

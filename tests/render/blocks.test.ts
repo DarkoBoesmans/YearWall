@@ -141,3 +141,24 @@ describe('year plan block', () => {
     expect(css).toMatch(/\.plan__slot-title[^{]*\{[^}]*text-overflow:\s*ellipsis/);
   });
 });
+
+describe('to-do block', () => {
+  const todoDoc = {
+    ...doc,
+    todos: [
+      { id: 'a', date: '2027-03-01', text: 'Old', done: false },
+      { id: 'b', date: '2027-03-04', text: 'Today', done: true },
+      { id: 'c', date: '2027-03-02', text: 'Gone', done: true },
+    ],
+    layout: { ...doc.layout, blocks: { ...doc.layout.blocks, items: ['todo' as const] } },
+  };
+  it('renders checkboxes with actions, earlier dates and empty print rows', () => {
+    const poster = renderPoster(todoDoc, '2027-03-04');
+    const boxes = [...poster.querySelectorAll<HTMLInputElement>('.todo__item input[data-action="todo-toggle"]')];
+    expect(boxes.map((b) => [b.dataset['id'], b.checked])).toEqual([['a', false], ['b', true]]);
+    expect(text(poster.querySelectorAll('.todo__date'))).toEqual(['1 Mar']);
+    expect(poster.querySelectorAll('.todo__item button[data-action="todo-delete"][aria-label="Delete to-do"]')).toHaveLength(2);
+    expect(poster.querySelectorAll('.todo__rows .todo__row').length).toBeGreaterThan(0);
+    expect(poster.querySelector('.todo__item--done')).not.toBeNull();
+  });
+});

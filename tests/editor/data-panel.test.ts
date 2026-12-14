@@ -280,4 +280,30 @@ describe('mountDataPanel', () => {
     handle.refresh({ ...next, events: [] });
     expect(root.textContent).toContain('Fresh');
   });
+
+  it('adds a to-do through an update that keeps a concurrent tick', () => {
+    const { q, set, clickButton, onChange, root } = setup();
+    const radio = root.querySelector<HTMLInputElement>('input[name=type][value=todo]');
+    radio?.click();
+    set(q('input[name=eventTitle]'), 'Call mum');
+    set(q('input[name=date]'), '2027-03-04');
+    expect(root.querySelector<HTMLElement>('select[name=category]')?.closest('label')?.hidden).toBe(true);
+    clickButton('Add');
+    const update = onChange.mock.calls[0]?.[0];
+    if (!update) throw new Error('no update');
+    const live = { ...createDefaultDocument(2027), todos: [{ id: 'old', date: '2027-03-01', text: 'Old', done: true }] };
+    const next = update(live);
+    expect(next.todos.map((t) => [t.text, t.done])).toEqual([['Old', true], ['Call mum', false]]);
+    expect(next.todos[1]?.date).toBe('2027-03-04');
+    expect(next.events).toEqual([]);
+  });
+
+  it('requires a title for a to-do', () => {
+    const { q, set, clickButton, onChange, root } = setup();
+    root.querySelector<HTMLInputElement>('input[name=type][value=todo]')?.click();
+    set(q('input[name=date]'), '2027-03-04');
+    clickButton('Add');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(q('.data-panel__error').textContent).toContain('Add a name.');
+  });
 });

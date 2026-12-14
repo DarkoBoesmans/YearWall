@@ -4,6 +4,7 @@ import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom
 import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
+import { removeTodo, toggleTodo } from './model/todos';
 import { createYearFrom, pickPreviousYear } from './model/new-year';
 import { renderPoster } from './render/poster';
 import { LocalStorageAdapter } from './storage/local-storage';
@@ -223,6 +224,19 @@ stage.addEventListener(
   },
   true,
 );
+/** Clicks on interactive poster bits (tick, delete). Runs as a DocUpdate, so it never overwrites newer edits. */
+stage.addEventListener('click', (e) => {
+  const target = e.target instanceof Element ? e.target.closest<HTMLElement>('.poster [data-action]') : null;
+  const id = target?.dataset['id'];
+  const action = target?.dataset['action'];
+  if (!target || !id || !action) return;
+  e.stopImmediatePropagation(); // not a click-a-day
+  e.preventDefault(); // the document decides the checkbox state, not the browser
+  if (action === 'todo-toggle') onChange((d) => toggleTodo(d, id));
+  else if (action === 'todo-delete') onChange((d) => removeTodo(d, id));
+  else return;
+  stage.querySelector<HTMLElement>(`.poster [data-action="${action}"][data-id="${CSS.escape(id)}"]`)?.focus();
+});
 stage.addEventListener('click', (e) => {
   const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date], .week-grid__cell[data-date]') : null;
   if (cell?.dataset['date']) editor?.focusDate(cell.dataset['date']);
