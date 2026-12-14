@@ -1,5 +1,6 @@
 /* Week grid: weeks flow as rows (portrait) or columns (landscape); the same track vars as .year-grid. */
 .week-grid {
+  --line-month: max(0.35mm, calc(0.8mm * var(--paper-scale)));
   display: grid;
   grid-template-columns: var(--label-col-w) repeat(var(--grid-cols), var(--cell-w));
   grid-template-rows: var(--label-row-h) repeat(var(--grid-rows), var(--cell-h));
@@ -46,7 +47,8 @@
   display: flex;
   align-items: baseline;
   gap: calc(1.2mm * var(--paper-scale));
-  padding: calc(0.8mm * var(--paper-scale)) calc(1.2mm * var(--paper-scale));
+  /* Padding always clears the month step line (top/left), so numbers never touch it. */
+  padding: calc(var(--line-month) + 0.4mm) calc(1.2mm * var(--paper-scale)) 0 calc(var(--line-month) + 0.4mm);
   overflow: hidden;
   border-right: var(--line-width) solid var(--color-line);
   border-bottom: var(--line-width) solid var(--color-line);
