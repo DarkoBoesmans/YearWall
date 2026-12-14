@@ -86,9 +86,9 @@
   left: 0;
   overflow: hidden;
   padding: 0 calc(var(--mark-label) * 0.55) calc(var(--mark-label) * 0.35);
-  font-size: var(--mark-label);
+  font-size: calc(var(--mark-label) * 0.9); /* ink, a touch smaller: readable on every stripe */
   line-height: 1;
-  color: var(--color-ink-soft);
+  color: var(--color-ink);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

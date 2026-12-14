@@ -170,7 +170,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
     label: 'Sunset',
     tint: '#e0533f',
     titleScale: 1.05,
-    months: ['#ba3b94', '#ba3b83', '#ba3b72', '#ba3b61', '#ba3b50', '#ba3b3f', '#ba473b', '#ba583b', '#b26538', '#a36b33', '#ba3b65', '#ba3b85'],
+    months: ['#ba3b94', '#ba3b83', '#ba3b72', '#ba3b61', '#ba3b50', '#ba3b3f', '#ba473b', '#ba583b', '#ad6236', '#a16a32', '#ba3b65', '#ba3b85'],
     vars: {
       '--color-paper': '#fdeee3',
       '--color-ink': '#3a1f2b',
@@ -190,7 +190,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
     label: 'Forest',
     tint: '#2f6b45',
     titleScale: 1,
-    months: ['#307e64', '#307e59', '#307e4f', '#328549', '#32853e', '#358532', '#427e30', '#517e30', '#617e30', '#6a762d', '#8d6f35', '#307e71'],
+    months: ['#2f7b62', '#2f7b57', '#2f7b4d', '#2f7d45', '#2f7d3a', '#327d2f', '#417b2f', '#4e792e', '#5b762d', '#68742c', '#866932', '#2f7a6e'],
     vars: {
       '--color-paper': '#e4ecdc',
       '--color-ink': '#12301f',
@@ -210,7 +210,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
     label: 'Retro',
     tint: '#c0841a',
     titleScale: 1.1,
-    months: ['#be5237', '#b66035', '#a66730', '#966c2c', '#8e7329', '#7e7325', '#257e78', '#29848e', '#2e809e', '#be4937', '#a66b30', '#be3740'],
+    months: ['#be5237', '#b25e34', '#a46630', '#966c2c', '#8d7229', '#7e7325', '#257e78', '#28808a', '#2d7d9b', '#be4937', '#a1682f', '#be3740'],
     vars: {
       '--color-paper': '#f4e8c8',
       '--color-ink': '#3b2a1a',

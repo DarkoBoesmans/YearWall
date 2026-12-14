@@ -138,13 +138,34 @@ describe('colour surfaces', () => {
   });
 
   for (const id of THEME_IDS) {
-    it(`${id}: month colours are at least 3:1 on the month surface`, () => {
+    it(`${id}: month colours are at least 3:1 on the month surface and the header band`, () => {
       const v = themeVars({ preset: id, overrides: {}, monthColors: true, surfaces: true });
       for (let m = 1; m <= 12; m++) {
         expect(contrastRatio(v[`--month-${m}`] ?? '', v['--surface-month'] ?? ''), `--month-${m}`).toBeGreaterThanOrEqual(3);
+        // The big period label sits on the header band.
+        expect(contrastRatio(v[`--month-${m}`] ?? '', v['--surface-header'] ?? ''), `--month-${m} on the header`).toBeGreaterThanOrEqual(3);
       }
       expect(contrastRatio(v['--color-ink'] ?? '', v['--surface-header'] ?? '')).toBeGreaterThanOrEqual(7);
       expect(contrastRatio(v['--color-ink-soft'] ?? '', v['--surface-month'] ?? '')).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
+describe('fill labels', () => {
+  const mix = (base: string, tint: string, amount: number): string => {
+    const a = parseInt(base.slice(1), 16);
+    const b = parseInt(tint.slice(1), 16);
+    const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount);
+    return `#${((channel(16) << 16) | (channel(8) << 8) | channel(0)).toString(16).padStart(6, '0')}`;
+  };
+  for (const id of THEME_IDS) {
+    it(`${id}: ink is at least 4.5:1 on every stripe the label can sit on`, () => {
+      const v = themeVars({ preset: id, overrides: {}, monthColors: false, surfaces: true });
+      const tint = Number.parseInt(v['--mark-tint'] ?? '28', 10) / 100;
+      for (const colour of [v['--color-accent'] ?? '', '#C8553D', '#3A7CA5', '#6A994E', '#8E6C8A']) {
+        const stripe = mix(v['--color-paper'] ?? '', colour, tint);
+        expect(contrastRatio(v['--color-ink'] ?? '', stripe), `${colour} stripe`).toBeGreaterThanOrEqual(4.5);
+      }
     });
   }
 });

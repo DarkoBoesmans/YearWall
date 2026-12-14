@@ -143,6 +143,10 @@ describe('fill stylesheet', () => {
     for (const m of css.matchAll(/(\d+)%\s*,\s*(?:transparent|var\(--color-paper\))/g)) expect(Number(m[1])).toBeLessThanOrEqual(28);
     expect(css).not.toMatch(/\.day-fill__stripe\s*\{[^}]*transparent/);
   });
+  it('prints the label in ink at a reduced size, so it reads on every stripe', () => {
+    expect(css).toMatch(/\.day-marks__label\s*\{[^}]*color:\s*var\(--color-ink\)/);
+    expect(css).toMatch(/\.day-marks__label\s*\{[^}]*font-size:\s*calc\(var\(--mark-label\) \* 0\.9\)/);
+  });
   it('gives adventure stripes an inset accent border of at least 0.3 mm', () => {
     expect(css).toMatch(/\.day-fill__stripe--adventure\s*\{[^}]*--adventure-edge:\s*max\(0\.3mm, calc\(0\.6mm \* var\(--paper-scale\)\)\)/);
   });
