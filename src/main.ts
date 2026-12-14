@@ -13,6 +13,7 @@ import { LocalStorageAdapter } from './storage/local-storage';
 import { isTyping } from './stage/is-typing';
 import { layoutKey } from './stage/layout-key';
 import { focusAfterDelete } from './stage/todo-focus';
+import { mountPaperReadout } from './stage/paper-readout';
 import { mountZoomControls } from './stage/zoom-controls';
 import type { Storage } from './storage/storage';
 
@@ -102,6 +103,8 @@ const zoomControls = mountZoomControls(stage, {
   actual: () => setZoom(100),
 });
 
+const paperReadout = mountPaperReadout(stage);
+
 /** Scales the poster (transform + margins keep the scroll area equal to the scaled size). */
 function applyZoom(): void {
   const poster = stage.querySelector<HTMLElement>('.poster');
@@ -156,6 +159,7 @@ function setFit(): void {
 
 function renderStage(): void {
   applyPageRule(doc);
+  paperReadout.update(doc);
   const { scrollLeft, scrollTop } = stage;
   const poster = renderPoster(doc, todayIso());
   const old = stage.querySelector('.poster');

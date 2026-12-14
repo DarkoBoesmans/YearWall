@@ -56,3 +56,18 @@
   min-width: 3.25rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* Paper readout: quiet text above the zoom toolbar's left edge; screen only (print hides stage children but the poster). */
+.sheet-stage__paper {
+  position: sticky;
+  flex: none;
+  left: 0;
+  bottom: var(--space-xs);
+  height: 0; /* zero height so it adds no scroll area, like the toolbar */
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  font-size: var(--text-s);
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}

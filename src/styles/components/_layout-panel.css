@@ -11,20 +11,6 @@
   accent-color: var(--color-ink);
 }
 
-.layout-panel__bleed {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  max-width: 10rem;
-}
-
-.layout-panel__bleed input:disabled {
-  color: var(--color-ink-muted);
-  background: transparent;
-  border-style: dashed;
-  cursor: not-allowed;
-}
-
 .blocks-panel__checks {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -35,13 +21,6 @@
   resize: vertical;
   font: inherit;
   min-height: 5rem;
-}
-
-.layout-panel__print-set {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
 }
 
 /* The hidden container used only while printing a set. */

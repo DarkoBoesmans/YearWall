@@ -7,6 +7,7 @@ import { mountThemePanel } from './theme-panel';
 import { mountDataPanel } from './data-panel';
 import type { SplitKind } from '../export/print-set';
 import { mountLayoutPanel } from './layout-panel';
+import { mountExportPanel } from './export-panel';
 
 function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -119,16 +120,6 @@ export function mountEditor(
     return node;
   };
 
-  const print = document.createElement('button');
-  print.type = 'button';
-  print.className = 'editor__button';
-  print.textContent = 'Print poster';
-  print.addEventListener('click', onPrint);
-
-  const printHint = document.createElement('p');
-  printHint.className = 'editor__note';
-  printHint.textContent = 'Best in Chrome or Edge \u2014 choose Save as PDF.';
-
   const status = document.createElement('p');
   status.className = 'editor__status';
   status.setAttribute('role', 'status');
@@ -151,15 +142,14 @@ export function mountEditor(
     field('Title', title),
     field('Subtitle', subtitle),
     sizes,
-    print,
-    printHint,
     status,
   );
-  const layoutPanel = mountLayoutPanel(doc, emit, onPrintSet);
+  const layoutPanel = mountLayoutPanel(doc, emit);
   const blocksPanel = mountBlocksPanel(doc, emit);
   const planPanel = mountPlanPanel(doc, emit);
   const themePanel = mountThemePanel(doc, emit);
-  form.append(heading, settings, layoutPanel.root, blocksPanel.root, planPanel.root, themePanel.root);
+  const exportPanel = mountExportPanel(doc, emit, onPrint, onPrintSet);
+  form.append(heading, settings, layoutPanel.root, blocksPanel.root, planPanel.root, themePanel.root, exportPanel.root);
   const dataPanel = mountDataPanel(form, doc, emit);
 
   updateHints();
@@ -177,6 +167,7 @@ export function mountEditor(
       blocksPanel.refresh(next);
       planPanel.refresh(next);
       themePanel.refresh(next);
+      exportPanel.refresh(next);
       dataPanel.refresh(next);
     },
   };
