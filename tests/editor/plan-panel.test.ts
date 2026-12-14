@@ -75,6 +75,18 @@ describe('plan panel', () => {
     expect(last().plan.adventures.items).toHaveLength(1);
   });
 
+  it('delete buttons are quiet and their label follows the title', () => {
+    const { q, type, addAdventure } = setup();
+    addAdventure();
+    const del = q<HTMLButtonElement>('.plan-panel__delete');
+    expect(del.classList.contains('editor__button--quiet')).toBe(true);
+    expect(del.getAttribute('aria-label')).toBe('Delete adventure');
+    type(q<HTMLInputElement>('input[name=adventure-title]'), 'Alps');
+    expect(del.getAttribute('aria-label')).toBe('Delete adventure Alps');
+    type(q<HTMLInputElement>('input[name=adventure-title]'), '');
+    expect(del.getAttribute('aria-label')).toBe('Delete adventure');
+  });
+
   it('disables Add at 12', () => {
     const { q, addAdventure } = setup();
     for (let i = 0; i < 12; i++) addAdventure();

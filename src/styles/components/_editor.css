@@ -92,6 +92,13 @@
   cursor: pointer;
 }
 
+/* Quiet secondary button, for Delete and Remove. */
+.editor__button--quiet {
+  color: var(--color-ink);
+  background: none;
+  border: 1px solid var(--color-ink-soft);
+}
+
 .editor__status {
   margin: 0;
   color: var(--color-error);

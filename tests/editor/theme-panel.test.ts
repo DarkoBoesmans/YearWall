@@ -74,6 +74,18 @@ describe('theme panel', () => {
     expect(q('.theme-panel__warning').textContent).toBe('Low contrast: text may be hard to read.');
   });
 
+  it('warns separately when the effective paper is dark', () => {
+    const { q, set } = setup();
+    expect(q('.theme-panel__warning--paper').hidden).toBe(true);
+    set(q<HTMLInputElement>('input[name=theme-paper]'), '#202020');
+    set(q<HTMLInputElement>('input[name=theme-ink]'), '#ffffff');
+    expect(q('.theme-panel__warning--paper').hidden).toBe(false);
+    expect(q('.theme-panel__warning--paper').textContent).toBe('Dark paper is hard to write on with markers.');
+    expect(q('.theme-panel__warning:not(.theme-panel__warning--paper)').hidden).toBe(true);
+    set(q<HTMLInputElement>('input[name=theme-paper]'), '#fdfcfa');
+    expect(q('.theme-panel__warning--paper').hidden).toBe(true);
+  });
+
   it('Reset to preset clears overrides', () => {
     const base = createDefaultDocument(2027);
     base.theme = { preset: 'sea', overrides: { ink: '#112233' }, monthColors: false };

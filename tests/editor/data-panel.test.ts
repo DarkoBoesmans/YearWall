@@ -298,6 +298,37 @@ describe('mountDataPanel', () => {
     expect(next.events).toEqual([]);
   });
 
+  it('rejects a to-do dated outside the year', () => {
+    const { q, set, clickButton, onChange, root } = setup();
+    root.querySelector<HTMLInputElement>('input[name=type][value=todo]')?.click();
+    set(q('input[name=eventTitle]'), 'Call mum');
+    set(q('input[name=date]'), '2026-03-04');
+    clickButton('Add');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(q('.data-panel__error').textContent).toBe('Pick a date in 2027.');
+  });
+
+  it('lists to-dos in a To-do section with date, text, Done and Delete', () => {
+    const base = {
+      ...createDefaultDocument(2027),
+      todos: [
+        { id: 'b', date: '2027-05-02', text: 'Later', done: false },
+        { id: 'a', date: '2027-03-01', text: 'First', done: true },
+      ],
+    };
+    const { root, onChange } = setup(base);
+    const rows = [...root.querySelectorAll('.data-panel__todo')];
+    expect(rows.map((r) => r.querySelector('.data-panel__item-title')?.textContent)).toEqual(['First', 'Later']);
+    expect(rows[0]?.querySelector('.editor__hint')?.textContent).toBe('2027-03-01');
+    const boxes = rows.map((r) => r.querySelector<HTMLInputElement>('input[type=checkbox]'));
+    expect(boxes.map((b) => b?.checked)).toEqual([true, false]);
+    expect(boxes[0]?.getAttribute('aria-label')).toBe('Done: First');
+    boxes[1]?.click();
+    rows[0]?.querySelector<HTMLButtonElement>('button')?.click();
+    const next = onChange.mock.calls.reduce((d, [u]) => u(d), base);
+    expect(next.todos).toEqual([{ id: 'b', date: '2027-05-02', text: 'Later', done: true }]);
+  });
+
   it('requires a title for a to-do', () => {
     const { q, set, clickButton, onChange, root } = setup();
     root.querySelector<HTMLInputElement>('input[name=type][value=todo]')?.click();

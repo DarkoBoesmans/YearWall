@@ -3,6 +3,7 @@ import type { DocUpdate } from './editor';
 import type { CalendarDocument } from '../model/document';
 import {
   contrastRatio,
+  luminance,
   MAX_SCALE,
   MIN_SCALE,
   PRESETS,
@@ -21,6 +22,9 @@ export interface ThemePanel {
 
 const WARNING = 'Low contrast: text may be hard to read.';
 const MIN_READABLE_CONTRAST = 4.5;
+const DARK_PAPER_WARNING = 'Dark paper is hard to write on with markers.';
+/** Relative luminance below which the paper counts as dark. */
+const DARK_PAPER_LUMINANCE = 0.6;
 
 const COLOUR_FIELDS = [
   { key: 'paper', label: 'Paper', variable: '--color-paper' },
@@ -118,10 +122,12 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
 
   const warning = el('p', 'theme-panel__warning', WARNING);
   warning.setAttribute('role', 'status');
+  const paperWarning = el('p', 'theme-panel__warning theme-panel__warning--paper', DARK_PAPER_WARNING);
+  paperWarning.setAttribute('role', 'status');
   const reset = el('button', 'editor__button theme-panel__reset', 'Reset to preset');
   reset.type = 'button';
   reset.addEventListener('click', () => emitTheme((t) => ({ ...t, overrides: {} })));
-  root.append(warning, reset);
+  root.append(warning, paperWarning, reset);
 
   /** Shows `theme` in the controls; the focused one is left alone. */
   function sync(): void {
@@ -136,6 +142,7 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
       output.textContent = `${percent} %`;
     }
     warning.hidden = contrastRatio(vars['--color-ink'] ?? '#000000', vars['--color-paper'] ?? '#ffffff') >= MIN_READABLE_CONTRAST;
+    paperWarning.hidden = luminance(vars['--color-paper'] ?? '#ffffff') >= DARK_PAPER_LUMINANCE;
     monthColors.checked = theme.monthColors;
     reset.disabled = Object.keys(theme.overrides).length === 0;
   }

@@ -9,7 +9,7 @@ import {
   type CalendarEvent,
 } from '../model/document';
 import { newId } from '../model/id';
-import { addTodo } from '../model/todos';
+import { addTodo, removeTodo, toggleTodo } from '../model/todos';
 import { choiceGroup } from './choice';
 import type { DocUpdate } from './editor';
 import {
@@ -50,8 +50,9 @@ function input(name: string, type: string, value = ''): HTMLInputElement {
   return node;
 }
 
-function button(label: string, ariaLabel?: string): HTMLButtonElement {
-  const node = el('button', 'editor__button data-panel__button', label);
+/** `quiet` is the secondary style used for Delete and Remove. */
+function button(label: string, ariaLabel?: string, quiet = false): HTMLButtonElement {
+  const node = el('button', `editor__button data-panel__button${quiet ? ' editor__button--quiet' : ''}`, label);
   node.type = 'button';
   if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
   return node;
@@ -193,7 +194,7 @@ export function mountDataPanel(
       else if (to.value < from.value) problems.push('"To" must be on or after "From".');
       else if (from.value > `${current.year}-12-31` || to.value < `${current.year}-01-01`) problems.push(inYear);
     } else if (date.value === '') problems.push('Pick a date.');
-    else if (k === 'event' && !date.value.startsWith(`${current.year}-`)) problems.push(inYear);
+    else if ((k === 'event' || k === 'todo') && !date.value.startsWith(`${current.year}-`)) problems.push(inYear);
     if (name === '') problems.push('Add a name.');
     errors.textContent = problems.join(' ');
     if (problems.length > 0) return;
@@ -204,6 +205,7 @@ export function mountDataPanel(
       title.value = '';
       date.value = '';
       emit((d) => addTodo(d, when, name, id));
+      renderTodos();
       return;
     }
     let event: CalendarEvent;
@@ -252,7 +254,7 @@ export function mountDataPanel(
         const item = el('li', 'data-panel__item');
         const text = el('span', 'data-panel__item-text');
         text.append(el('span', 'data-panel__item-title', event.title), el('span', 'editor__hint', when));
-        const del = button('Delete', `Delete ${event.title}`);
+        const del = button('Delete', `Delete ${event.title}`, true);
         const target = JSON.stringify(event);
         del.addEventListener('click', () => {
           // Match by content, not index (the live document may differ) and not id alone (ids can repeat).
@@ -263,6 +265,41 @@ export function mountDataPanel(
           renderList();
         });
         item.append(text, del);
+        return item;
+      }),
+    );
+  };
+
+  // --- To-do ---
+  const todos = section('To-do');
+  const todoEl = el('ul', 'data-panel__list');
+  const noTodos = el('p', 'editor__note', 'No to-dos yet.');
+  todos.body.append(todoEl, noTodos);
+
+  const renderTodos = () => {
+    const sorted = [...current.todos].sort((a, b) => a.date.localeCompare(b.date));
+    noTodos.hidden = sorted.length > 0;
+    todoEl.replaceChildren(
+      ...sorted.map((todo, i) => {
+        const item = el('li', 'data-panel__item data-panel__todo');
+        const text = el('span', 'data-panel__item-text');
+        text.append(el('span', 'data-panel__item-title', todo.text), el('span', 'editor__hint', todo.date));
+        const done = el('label', 'data-panel__check-row');
+        const box = input('todoDone', 'checkbox');
+        box.className = 'data-panel__check';
+        box.checked = todo.done;
+        box.setAttribute('aria-label', `Done: ${todo.text}`);
+        box.addEventListener('change', () => emit((d) => toggleTodo(d, todo.id)));
+        done.append(box, el('span', undefined, 'Done'));
+        const del = button('Delete', `Delete to-do ${todo.text}`, true);
+        del.addEventListener('click', () => {
+          emit((d) => removeTodo(d, todo.id));
+          renderTodos();
+          const next = sorted[i + 1] ?? sorted[i - 1];
+          const target = next ? [...todoEl.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find((b) => b.getAttribute('aria-label') === `Done: ${next.text}`) : undefined;
+          (target ?? title).focus();
+        });
+        item.append(text, done, del);
         return item;
       }),
     );
@@ -296,7 +333,7 @@ export function mountDataPanel(
         color.addEventListener('input', () => update({ color: color.value }));
         item.append(name, color);
         if (c.id !== FALLBACK_CATEGORY) {
-          const remove = button('Remove', `Remove category ${c.name}`);
+          const remove = button('Remove', `Remove category ${c.name}`, true);
           remove.addEventListener('click', () => {
             emit((d) => removeCategory(d, c.id));
             renderCategories();
@@ -358,11 +395,12 @@ export function mountDataPanel(
     attribution,
   );
 
-  panel.append(add.root, list.root, cats.root, holidays.root);
+  panel.append(add.root, list.root, todos.root, cats.root, holidays.root);
   root.querySelector('.data-panel')?.remove();
   root.append(panel);
   syncType();
   renderList();
+  renderTodos();
   renderCategories();
   syncHolidays();
 
@@ -373,6 +411,7 @@ export function mountDataPanel(
       current = next;
       syncCategorySelect();
       if (!holdsFocus(listEl)) renderList();
+      if (!holdsFocus(todoEl)) renderTodos();
       if (!holdsFocus(catList)) renderCategories();
       publicBox.checked = next.sources.publicHolidays;
       schoolBox.checked = next.sources.schoolHolidays.enabled;

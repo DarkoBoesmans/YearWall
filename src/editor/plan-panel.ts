@@ -91,15 +91,17 @@ export function mountPlanPanel(doc: CalendarDocument, onChange: (update: DocUpda
     const to = textInput('adventure-to', 'date', item.end ?? '');
     const error = el('p', 'data-panel__error plan-panel__error');
     error.setAttribute('role', 'alert');
-    const remove = el('button', 'editor__button data-panel__button plan-panel__delete', 'Delete');
+    const remove = el('button', 'editor__button editor__button--quiet data-panel__button plan-panel__delete', 'Delete');
     remove.type = 'button';
-    remove.setAttribute('aria-label', `Delete adventure ${item.title}`.trim());
+    const labelRemove = (name: string) => remove.setAttribute('aria-label', `Delete adventure ${name}`.trim());
+    labelRemove(item.title);
 
     const inYear = (value: string) => value.startsWith(`${current.year}-`);
     const outside = `Pick a date in ${current.year}.`;
     title.addEventListener('input', () => {
       const value = title.value;
       updateAdventure(item.id, (a) => ({ ...a, title: value }));
+      labelRemove(value.trim());
     });
     const onFrom = () => {
       if (from.value !== '' && !inYear(from.value)) {
