@@ -1,9 +1,14 @@
-import { daysInMonth, type IsoDate } from '../core/dates';
+import { parseBlocks, type Blocks } from '../core/blocks';
+import { daysInMonth, isRealDate, type IsoDate } from '../core/dates';
 import type { Orientation, Paper, SizeMm } from '../core/paper';
 import { isValidPeriod, type Period } from '../core/period';
 import { COMMUNITIES, type Community } from '../sources/school-holidays';
+import { defaultTheme, parseTheme, type Theme } from '../themes/theme';
+import { emptyHabitLog, parseHabitLog, type HabitLog } from './habits';
+import { defaultPlan, parsePlan, type YearPlan } from './plan';
+import { parseTodos, type Todo } from './todos';
 
-export const DOCUMENT_VERSION = 3;
+export const DOCUMENT_VERSION = 4;
 
 export type GridKind = 'months' | 'weeks';
 export interface Bleed { enabled: boolean; mm: number }
@@ -37,11 +42,15 @@ export interface CalendarDocument {
     bleed: Bleed;
     cropMarks: boolean;
   };
-  layout: { cell: Partial<SizeMm>; gutterMm: number; grid: GridKind };
-  theme: { preset: string };
+  layout: { cell: Partial<SizeMm>; gutterMm: number; grid: GridKind; blocks: Blocks };
+  theme: Theme;
   categories: Category[];
   events: CalendarEvent[];
   sources: Sources;
+  plan: YearPlan;
+  habitLog: HabitLog;
+  todos: Todo[];
+  notes: string;
   updatedAt: string;
 }
 
@@ -63,11 +72,15 @@ export function createDefaultDocument(year: number, now: Date = new Date()): Cal
       bleed: { enabled: false, mm: 3 },
       cropMarks: false,
     },
-    layout: { cell: {}, gutterMm: 0, grid: 'months' },
-    theme: { preset: 'soft' },
+    layout: { cell: {}, gutterMm: 0, grid: 'months', blocks: parseBlocks(undefined) },
+    theme: defaultTheme(),
     categories: structuredClone(DEFAULT_CATEGORIES),
     events: [],
     sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' } },
+    plan: defaultPlan(),
+    habitLog: emptyHabitLog(),
+    todos: [],
+    notes: '',
     updatedAt: now.toISOString(),
   };
 }
@@ -105,12 +118,6 @@ const isOrientation = (v: unknown): v is Orientation => ORIENTATIONS.includes(v 
 const isGrid = (v: unknown): v is GridKind => v === 'months' || v === 'weeks';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 const isCommunity = (v: unknown): v is Community => COMMUNITIES.includes(v as Community);
-
-function isRealDate(value: unknown): value is IsoDate {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [y, m, d] = value.split('-').map(Number);
-  return (m ?? 0) >= 1 && (m ?? 0) <= 12 && (d ?? 0) >= 1 && (d ?? 0) <= daysInMonth(y ?? 0, m ?? 0);
-}
 
 function parseBleed(value: unknown, fallback: Bleed): Bleed {
   if (!isObject(value)) return { ...fallback };
@@ -204,7 +211,6 @@ export function parseDocument(input: unknown): ParseResult {
     const d = createDefaultDocument(year as number);
     const poster = section(input, 'poster');
     const layout = section(input, 'layout');
-    const theme = section(input, 'theme');
     const cellIn = section(layout, 'cell');
 
     const cell: Partial<SizeMm> = {};
@@ -229,11 +235,16 @@ export function parseDocument(input: unknown): ParseResult {
         cell,
         gutterMm: read(layout, 'gutterMm', d.layout.gutterMm, isFiniteNumber, 'layout.gutterMm'),
         grid: isGrid(layout.grid) ? layout.grid : d.layout.grid,
+        blocks: parseBlocks(layout.blocks),
       },
-      theme: { preset: read(theme, 'preset', d.theme.preset, isString, 'theme.preset') },
+      theme: parseTheme(input.theme),
       categories,
       events: parseEvents(input.events, categories),
       sources: parseSources(input, d.sources),
+      plan: parsePlan(input.plan),
+      habitLog: parseHabitLog(input.habitLog),
+      todos: parseTodos(input.todos),
+      notes: isString(input.notes) ? input.notes : '',
       updatedAt: isIsoDate(input.updatedAt) ? input.updatedAt : d.updatedAt,
     };
     return { ok: true, doc };
