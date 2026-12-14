@@ -87,3 +87,22 @@
     height: var(--mark-dot-size);
   }
 }
+
+/* Compact cells (< 8 mm): no labels; the dot overlays the bottom band and bands stack upward from the cell bottom,
+   so the 30% cap clips the top band, never the bottom one. */
+.poster--compact .day-marks {
+  justify-content: flex-end;
+  gap: 0;
+  min-height: var(--mark-dot-size);
+}
+
+.poster--compact .day-marks__line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.poster--compact .day-marks__label {
+  display: none;
+}
