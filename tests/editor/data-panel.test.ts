@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountDataPanel } from '../../src/editor/data-panel';
+import type { DocUpdate } from '../../src/editor/editor';
 import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
+
+const bases = new WeakMap<object, CalendarDocument>();
 
 function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
   const root = document.createElement('form');
   document.body.append(root);
-  const onChange = vi.fn<(d: CalendarDocument) => void>();
+  const onChange = vi.fn<(u: DocUpdate) => void>();
+  bases.set(onChange, doc);
   const handle = mountDataPanel(root, doc, onChange);
   const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
   const set = (el: HTMLInputElement | HTMLSelectElement, value: string, event = 'input') => {
@@ -20,10 +24,11 @@ function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
   return { root, handle, onChange, q, set, clickButton };
 }
 
-const last = (fn: ReturnType<typeof vi.fn<(d: CalendarDocument) => void>>): CalendarDocument => {
-  const call = fn.mock.calls.at(-1);
-  if (!call) throw new Error('onChange was not called');
-  return call[0];
+/** Applies every emitted update in order to the document the panel was mounted with. */
+const last = (fn: ReturnType<typeof vi.fn<(u: DocUpdate) => void>>): CalendarDocument => {
+  const base = bases.get(fn);
+  if (fn.mock.calls.length === 0 || !base) throw new Error('onChange was not called');
+  return fn.mock.calls.reduce((d, [update]) => update(d), base);
 };
 
 describe('mountDataPanel', () => {
@@ -248,5 +253,31 @@ describe('mountDataPanel', () => {
     expect(enter.defaultPrevented).toBe(true);
     expect(last(onChange).events[0]).toMatchObject({ title: 'Party', date: '2027-06-01' });
     expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it('add emits an update that keeps fields it does not own', () => {
+    const { q, set, clickButton, onChange } = setup();
+    set(q('[name=eventTitle]'), 'Party');
+    set(q('[name=date]'), '2027-06-01');
+    clickButton('Add');
+    const [call] = onChange.mock.calls;
+    if (!call) throw new Error('no update');
+    const live = createDefaultDocument(2027);
+    live.title = 'Changed elsewhere';
+    const next = call[0](live);
+    expect(next.title).toBe('Changed elsewhere');
+    expect(next.events[0]).toMatchObject({ title: 'Party' });
+  });
+
+  it('refresh re-renders the list unless focus is inside it', () => {
+    const { handle, root } = setup();
+    const next = createDefaultDocument(2027);
+    next.events = [{ id: 'e1', kind: 'day', title: 'Fresh', categoryId: 'event', date: '2027-03-03' }];
+    handle.refresh(next);
+    expect(root.textContent).toContain('Fresh');
+    const del = [...root.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Delete Fresh');
+    del?.focus();
+    handle.refresh({ ...next, events: [] });
+    expect(root.textContent).toContain('Fresh');
   });
 });

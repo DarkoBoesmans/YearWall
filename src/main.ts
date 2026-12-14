@@ -1,7 +1,7 @@
 import './styles/main.css';
 import { todayIso } from './core/dates';
 import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
-import { mountEditor, type EditorHandle } from './editor/editor';
+import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { createYearFrom, pickPreviousYear } from './model/new-year';
@@ -188,7 +188,8 @@ function mount(): void {
   editor.setStatus(status);
 }
 
-function onChange(next: CalendarDocument): void {
+function onChange(update: DocUpdate): void {
+  const next = update(doc);
   if (next.year !== doc.year) {
     void switchYear(next.year);
     return;
@@ -196,6 +197,7 @@ function onChange(next: CalendarDocument): void {
   if (layoutKey(next) !== layoutKey(doc)) setFit(); // a layout change always re-fits
   doc = touch(next);
   renderStage();
+  editor?.refresh(doc);
   void persist(doc);
 }
 

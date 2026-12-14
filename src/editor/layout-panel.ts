@@ -8,14 +8,12 @@ import {
 } from '../core/period';
 import { MAX_BLEED_MM, type CalendarDocument, type GridKind } from '../model/document';
 import { choiceGroup } from './choice';
-
-export interface LayoutSlice {
-  poster: CalendarDocument['poster'];
-  layout: CalendarDocument['layout'];
-}
+import type { DocUpdate } from './editor';
 
 export interface LayoutPanel {
   root: HTMLElement;
+  /** Takes over the latest document; the controls are only changed by the user, so they stay put. */
+  refresh(doc: CalendarDocument): void;
 }
 
 const KINDS = Object.keys(PERIOD_KIND_LABELS) as PeriodKind[];
@@ -58,14 +56,29 @@ function checkbox(name: string, label: string, checked: boolean) {
   return { wrap, input };
 }
 
-/** Period, paper, orientation, grid, bleed and crop marks. Emits only the poster and layout slices. */
+/** Period, paper, orientation, grid, bleed and crop marks. Emits updates touching only those fields. */
 export function mountLayoutPanel(
   doc: CalendarDocument,
-  onChange: (slice: LayoutSlice) => void,
+  onChange: (update: DocUpdate) => void,
 ): LayoutPanel {
   let poster = structuredClone(doc.poster);
   let layout = structuredClone(doc.layout);
-  const emit = () => onChange({ poster: structuredClone(poster), layout: structuredClone(layout) });
+  // Local view of the owned fields; the emitted update writes only these into whatever document is current.
+  const emit = () => {
+    const owned = { poster: structuredClone(poster), grid: layout.grid };
+    onChange((d) => ({
+      ...d,
+      poster: {
+        ...d.poster,
+        paper: owned.poster.paper,
+        orientation: owned.poster.orientation,
+        period: owned.poster.period,
+        bleed: owned.poster.bleed,
+        cropMarks: owned.poster.cropMarks,
+      },
+      layout: { ...d.layout, grid: owned.grid },
+    }));
+  };
 
   const root = document.createElement('section');
   root.className = 'editor__section layout-panel';
@@ -216,5 +229,11 @@ export function mountLayoutPanel(
     bleedHint,
     crop.wrap,
   );
-  return { root };
+  return {
+    root,
+    refresh(next) {
+      poster = structuredClone(next.poster);
+      layout = structuredClone(next.layout);
+    },
+  };
 }

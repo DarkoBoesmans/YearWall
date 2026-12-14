@@ -10,6 +10,7 @@ import {
 } from '../model/document';
 import { newId } from '../model/id';
 import { choiceGroup } from './choice';
+import type { DocUpdate } from './editor';
 import {
   COMMUNITIES,
   hasSchoolHolidayData,
@@ -29,6 +30,8 @@ const COMMUNITY_LABELS: Record<Community, string> = {
 export interface DataPanelHandle {
   /** Prefills the Add form for a clicked day and focuses its title field. */
   focusDate(date: IsoDate): void;
+  /** Re-renders the lists from the latest document; a list holding focus is left alone. */
+  refresh(doc: CalendarDocument): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -91,7 +94,6 @@ function setOptions(node: HTMLSelectElement, options: ReadonlyArray<[string, str
 
 interface Entry {
   event: CalendarEvent;
-  index: number;
   sortKey: IsoDate;
   when: string;
 }
@@ -100,33 +102,34 @@ function entriesFor(doc: CalendarDocument): Entry[] {
   const yearStart = `${doc.year}-01-01`;
   const yearEnd = `${doc.year}-12-31`;
   const entries: Entry[] = [];
-  doc.events.forEach((event, index) => {
+  doc.events.forEach((event) => {
     if (event.kind === 'day') {
-      if (event.date.startsWith(`${doc.year}-`)) entries.push({ event, index, sortKey: event.date, when: event.date });
+      if (event.date.startsWith(`${doc.year}-`)) entries.push({ event, sortKey: event.date, when: event.date });
     } else if (event.kind === 'range') {
       if (event.start <= yearEnd && event.end >= yearStart) {
         const sortKey = event.start < yearStart ? yearStart : event.start;
-        entries.push({ event, index, sortKey, when: `${event.start} to ${event.end}` });
+        entries.push({ event, sortKey, when: `${event.start} to ${event.end}` });
       }
     } else {
       const day = Math.min(event.day, daysInMonth(doc.year, event.month));
       const date = toIsoDate(doc.year, event.month, day);
-      entries.push({ event, index, sortKey: date, when: date });
+      entries.push({ event, sortKey: date, when: date });
     }
   });
   return entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 }
 
-/** Adds `.data-panel` to `root` (the editor form). Emits full documents via `onChange`. */
+/** Adds `.data-panel` to `root` (the editor form). Emits `DocUpdate`s touching only events, categories and sources. */
 export function mountDataPanel(
   root: HTMLElement,
   doc: CalendarDocument,
-  onChange: (doc: CalendarDocument) => void,
+  onChange: (update: DocUpdate) => void,
 ): DataPanelHandle {
   let current = structuredClone(doc);
-  const emit = (next: CalendarDocument) => {
-    current = next;
-    onChange(structuredClone(next));
+  // `current` only feeds rendering and validation; emitted updates never read it.
+  const emit = (update: DocUpdate) => {
+    current = update(current);
+    onChange(update);
   };
 
   const panel = el('div', 'data-panel');
@@ -211,7 +214,7 @@ export function mountDataPanel(
     born.value = '';
     from.value = '';
     to.value = '';
-    emit({ ...current, events: [...current.events, event] });
+    emit((d) => ({ ...d, events: [...d.events, event] }));
     renderList();
   };
   addButton.addEventListener('click', submit);
@@ -236,13 +239,18 @@ export function mountDataPanel(
     const entries = entriesFor(current);
     empty.hidden = entries.length > 0;
     listEl.replaceChildren(
-      ...entries.map(({ event, index, when }) => {
+      ...entries.map(({ event, when }) => {
         const item = el('li', 'data-panel__item');
         const text = el('span', 'data-panel__item-text');
         text.append(el('span', 'data-panel__item-title', event.title), el('span', 'editor__hint', when));
         const del = button('Delete', `Delete ${event.title}`);
+        const target = JSON.stringify(event);
         del.addEventListener('click', () => {
-          emit({ ...current, events: current.events.filter((_, i) => i !== index) });
+          // Match by content, not index (the live document may differ) and not id alone (ids can repeat).
+          emit((d) => {
+            const at = d.events.findIndex((e) => JSON.stringify(e) === target);
+            return at < 0 ? d : { ...d, events: d.events.filter((_, i) => i !== at) };
+          });
           renderList();
         });
         item.append(text, del);
@@ -270,7 +278,7 @@ export function mountDataPanel(
         color.className = 'data-panel__color';
         color.setAttribute('aria-label', `Color of category ${c.name}`);
         const update = (patch: { name?: string; color?: string }) =>
-          emit({ ...current, categories: current.categories.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) });
+          emit((d) => ({ ...d, categories: d.categories.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) }));
         name.addEventListener('input', () => {
           if (name.value.trim() === '') return;
           update({ name: name.value.trim() });
@@ -281,7 +289,7 @@ export function mountDataPanel(
         if (c.id !== FALLBACK_CATEGORY) {
           const remove = button('Remove', `Remove category ${c.name}`);
           remove.addEventListener('click', () => {
-            emit(removeCategory(current, c.id));
+            emit((d) => removeCategory(d, c.id));
             renderCategories();
           });
           item.append(remove);
@@ -291,7 +299,8 @@ export function mountDataPanel(
     );
   };
   addCategory.addEventListener('click', () => {
-    emit({ ...current, categories: [...current.categories, { id: newId(), name: NEW_CATEGORY_NAME, color: EVENT_COLOR }] });
+    const created = { id: newId(), name: NEW_CATEGORY_NAME, color: EVENT_COLOR };
+    emit((d) => ({ ...d, categories: [...d.categories, created] }));
     renderCategories();
   });
 
@@ -323,13 +332,11 @@ export function mountDataPanel(
     noData.hidden = !enabled || hasSchoolHolidayData(current.year, c);
   };
   const emitSources = () => {
-    emit({
-      ...current,
-      sources: {
-        publicHolidays: publicBox.checked,
-        schoolHolidays: { enabled: schoolBox.checked, community: community.value as Community },
-      },
-    });
+    const sources = {
+      publicHolidays: publicBox.checked,
+      schoolHolidays: { enabled: schoolBox.checked, community: community.value as Community },
+    };
+    emit((d) => ({ ...d, sources }));
     syncHolidays();
   };
   publicBox.addEventListener('change', emitSources);
@@ -350,7 +357,19 @@ export function mountDataPanel(
   renderCategories();
   syncHolidays();
 
+  const holdsFocus = (node: HTMLElement) => node.contains(document.activeElement);
+
   return {
+    refresh(next) {
+      current = next;
+      syncCategorySelect();
+      if (!holdsFocus(listEl)) renderList();
+      if (!holdsFocus(catList)) renderCategories();
+      publicBox.checked = next.sources.publicHolidays;
+      schoolBox.checked = next.sources.schoolHolidays.enabled;
+      community.value = next.sources.schoolHolidays.community;
+      syncHolidays();
+    },
     focusDate(day) {
       if (kind() === 'vacation') {
         if (from.value === '' || to.value !== '') {

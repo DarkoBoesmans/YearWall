@@ -36,18 +36,23 @@ function mmOrUndefined(raw: string): number | undefined {
   return raw.trim() !== '' && Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+/** A change to the document that touches only the fields its emitter owns. main.ts applies it to the live document. */
+export type DocUpdate = (doc: CalendarDocument) => CalendarDocument;
+
 export interface EditorHandle {
   /** Shows a short message under the form; an empty string clears it. */
   setStatus(message: string): void;
   /** Prefills the Add form for this day and focuses its title field. */
   focusDate(date: IsoDate): void;
+  /** Shows the latest document (hints, lists) without replacing a focused element. */
+  refresh(doc: CalendarDocument): void;
 }
 
 /** Replaces any existing .editor in root with a form for `doc`. */
 export function mountEditor(
   root: HTMLElement,
   doc: CalendarDocument,
-  onChange: (doc: CalendarDocument) => void,
+  onChange: (update: DocUpdate) => void,
   onPrint: () => void,
 ): EditorHandle {
   let current = structuredClone(doc);
@@ -58,10 +63,11 @@ export function mountEditor(
     widthHint.textContent = `Max ${max.widthMm} mm`;
     heightHint.textContent = `Max ${max.heightMm} mm`;
   };
-  const emit = (next: CalendarDocument) => {
-    current = next;
+  // `current` only feeds the hints; emitted updates never read it.
+  const emit = (update: DocUpdate) => {
+    current = update(current);
     updateHints();
-    onChange(structuredClone(next));
+    onChange(update);
   };
 
   const form = document.createElement('form');
@@ -80,14 +86,20 @@ export function mountEditor(
     const n = Number(year.value);
     if (year.value.trim() === '' || !Number.isInteger(n) || n < MIN_YEAR || n > MAX_YEAR) return;
     if (n === current.year) return;
-    emit({ ...current, year: n });
+    emit((d) => ({ ...d, year: n }));
   });
 
   const title = input('title', 'text', doc.title);
-  title.addEventListener('input', () => emit({ ...current, title: title.value }));
+  title.addEventListener('input', () => {
+    const value = title.value;
+    emit((d) => ({ ...d, title: value }));
+  });
 
   const subtitle = input('subtitle', 'text', doc.subtitle);
-  subtitle.addEventListener('input', () => emit({ ...current, subtitle: subtitle.value }));
+  subtitle.addEventListener('input', () => {
+    const value = subtitle.value;
+    emit((d) => ({ ...d, subtitle: value }));
+  });
 
   const cellInput = (name: string, key: 'widthMm' | 'heightMm') => {
     const node = input(name, 'number', doc.layout.cell[key]?.toString() ?? '');
@@ -95,8 +107,8 @@ export function mountEditor(
     node.step = 'any';
     node.placeholder = 'Auto';
     node.addEventListener('input', () => {
-      const cell = { ...current.layout.cell, [key]: mmOrUndefined(node.value) };
-      emit({ ...current, layout: { ...current.layout, cell } });
+      const value = mmOrUndefined(node.value);
+      emit((d) => ({ ...d, layout: { ...d.layout, cell: { ...d.layout.cell, [key]: value } } }));
     });
     return node;
   };
@@ -137,26 +149,9 @@ export function mountEditor(
     printHint,
     status,
   );
-  // The panel owns paper, orientation, period, bleed, crop marks and the grid; merge only those into the current document.
-  const layoutPanel = mountLayoutPanel(doc, ({ poster, layout }) =>
-    emit({
-      ...current,
-      poster: {
-        ...current.poster,
-        paper: poster.paper,
-        orientation: poster.orientation,
-        period: poster.period,
-        bleed: poster.bleed,
-        cropMarks: poster.cropMarks,
-      },
-      layout: { ...current.layout, grid: layout.grid },
-    }),
-  );
+  const layoutPanel = mountLayoutPanel(doc, emit);
   form.append(heading, settings, layoutPanel.root);
-  // The panel owns events, categories and sources; merge only those into the editor's document.
-  const dataPanel = mountDataPanel(form, doc, (next) =>
-    emit({ ...current, categories: next.categories, events: next.events, sources: next.sources }),
-  );
+  const dataPanel = mountDataPanel(form, doc, emit);
 
   updateHints();
   root.querySelector('.editor')?.remove();
@@ -166,5 +161,11 @@ export function mountEditor(
       status.textContent = message;
     },
     focusDate: dataPanel.focusDate,
+    refresh(next) {
+      current = next;
+      updateHints();
+      layoutPanel.refresh(next);
+      dataPanel.refresh(next);
+    },
   };
 }

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountEditor } from '../../src/editor/editor';
+import type { DocUpdate } from '../../src/editor/editor';
 import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
 
 function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
   const root = document.createElement('div');
   document.body.append(root);
-  const onChange = vi.fn<(d: CalendarDocument) => void>();
+  const onChange = vi.fn<(u: DocUpdate) => void>();
   mountEditor(root, doc, onChange, vi.fn());
   const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
   const pick = (el: HTMLSelectElement, value: string) => {
@@ -13,11 +14,10 @@ function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
     el.dispatchEvent(new Event('change', { bubbles: true }));
   };
   const last = (): CalendarDocument => {
-    const call = onChange.mock.calls.at(-1);
-    if (!call) throw new Error('no change');
-    return call[0];
+    if (onChange.mock.calls.length === 0) throw new Error('no change');
+    return onChange.mock.calls.reduce((d, [update]) => update(d), doc);
   };
-  return { root, q, pick, last };
+  return { root, q, pick, last, onChange };
 }
 
 const texts = (el: HTMLElement) => [...el.querySelectorAll('option')].map((o) => o.textContent);
@@ -115,5 +115,17 @@ describe('layout panel', () => {
   it('keeps the utilities stylesheet rule that makes [hidden] win over component display rules', async () => {
     const { readFileSync } = await import('node:fs');
     expect(readFileSync('src/styles/utilities/_hidden.css', 'utf8')).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+  });
+
+  it('emits updates that keep fields it does not own', () => {
+    const { q, onChange } = setup();
+    q<HTMLInputElement>('[name=paper][value=A3]').click();
+    const [call] = onChange.mock.calls;
+    if (!call) throw new Error('no update');
+    const live = createDefaultDocument(2027);
+    live.title = 'Changed elsewhere';
+    const next = call[0](live);
+    expect(next.title).toBe('Changed elsewhere');
+    expect(next.poster.paper).toBe('A3');
   });
 });
