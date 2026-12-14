@@ -9,7 +9,7 @@ export interface ThemeOverrides {
   titleScale?: number;
   dayScale?: number;
 }
-export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors: boolean }
+export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors: boolean; surfaces: boolean }
 
 export const MIN_SCALE = 0.6;
 export const MAX_SCALE = 1.6;
@@ -17,7 +17,7 @@ export const MAX_SCALE = 1.6;
 const MIN_INK_CONTRAST = 1.5;
 
 export function defaultTheme(): Theme {
-  return { preset: 'soft', overrides: {}, monthColors: false };
+  return { preset: 'soft', overrides: {}, monthColors: false, surfaces: true };
 }
 
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -39,7 +39,7 @@ export function parseTheme(value: unknown): Theme {
     const v = raw[key];
     if (typeof v === 'number' && Number.isFinite(v)) overrides[key] = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v));
   }
-  return { preset, overrides, monthColors: input['monthColors'] === true };
+  return { preset, overrides, monthColors: input['monthColors'] === true, surfaces: input['surfaces'] !== false };
 }
 
 export type ThemeVarName =

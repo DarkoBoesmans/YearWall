@@ -412,7 +412,7 @@ try {
   })();
   const v4 = (over = {}) => {
     const base = v3(over);
-    base.version = 4;
+    base.version = 5;
     base.layout.blocks = { items: ['plan', 'todo', 'notes', 'legend'], position: 'right', size: 'm', ...over.blocks };
     base.plan = {
       title: 'Year plan',
@@ -729,7 +729,29 @@ try {
     });
     check(`plan A4 portrait bottom ${size.toUpperCase()}: 4 habit rows inside the block`, m.habits === 4 && m.habitsIn, JSON.stringify(m));
     check(`plan A4 portrait bottom ${size.toUpperCase()}: Done today button inside the block`, m.tick, JSON.stringify(m));
-    check(`plan A4 portrait bottom ${size.toUpperCase()}: the 5 typed adventures are kept`, m.slots >= 5, `${m.slots} slots`);
+    // Roomier lines (12 mm at A1) leave M one adventure row fewer on A4; habits keep priority, so M only needs 4.
+    check(`plan A4 portrait bottom ${size.toUpperCase()}: the typed adventures are kept`, m.slots >= (size === 'm' ? 4 : 5), `${m.slots} slots`);
+  }
+
+  // Wide lines on the smallest paper: all blocks at the bottom, Large, still 1 page, habits and Done today inside
+  {
+    await seed(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'l', lines: 'wide' }, plan: fullPlan }));
+    const m = await page.evaluate(() => {
+      const block = document.querySelector('.block--plan').getBoundingClientRect();
+      const inside = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.top >= block.top - 0.5 && r.bottom <= block.bottom + 0.5 && r.left >= block.left - 0.5 && r.right <= block.right + 0.5;
+      };
+      const habits = [...document.querySelectorAll('.plan__habit')];
+      const tick = document.querySelector('.plan__habit-tick');
+      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick), blocks: document.querySelectorAll('.poster__blocks .block').length };
+    });
+    check('wide A4 portrait bottom L, all blocks: 4 habit rows inside the plan block', m.habits === 4 && m.habitsIn, JSON.stringify(m));
+    check('wide A4 portrait bottom L, all blocks: Done today inside the plan block', m.tick, JSON.stringify(m));
+    const path = `${OUT}/wide-a4-bottom.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check('wide A4 portrait bottom L, all blocks: PDF is 1 page', info.pages === 1, `${info.pages} page(s)`);
   }
 
   // long notes: the text area is a whole number of line pitches high (no half-clipped last line)

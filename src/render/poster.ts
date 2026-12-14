@@ -190,7 +190,8 @@ export function renderPoster(
     const area = reservedMm(doc);
     body.style.setProperty('--blocks-w', `${area.reservedWidthMm}mm`);
     body.style.setProperty('--blocks-h', `${area.reservedHeightMm}mm`);
-    const { pitchMm, gapMm: blockGapMm, titleMm } = blockMetrics(scale);
+    const { pitchMm, gapMm: blockGapMm, titleMm } = blockMetrics(scale, doc.layout.blocks.lines);
+    body.style.setProperty('--block-pitch', `${Math.round(pitchMm * 1000) / 1000}mm`);
     const availableMm = doc.layout.blocks.position === 'right' ? page.heightMm - 2 * marginMm - chrome.headerMm : area.reservedHeightMm;
     const heightMm = doc.layout.blocks.position === 'right' ? availableMm : area.reservedHeightMm - blockGapMm;
     body.append(renderBlocks(doc, Math.ceil(availableMm / pitchMm), today, { heightMm, pitchMm, gapMm: blockGapMm, titleMm }));

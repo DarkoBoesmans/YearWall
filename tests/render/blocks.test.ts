@@ -151,7 +151,7 @@ describe('year plan layout', () => {
     d.plan.habits.items = { q1: 'Swim', q2: 'Run', q3: 'Read', q4: 'Cook' };
     d.plan.tracking = true;
     d.poster = { ...d.poster, paper: 'A4', orientation: 'portrait' };
-    d.layout = { ...d.layout, blocks: { items: ['plan', 'notes', 'legend'], position: 'bottom', size: 'm' } };
+    d.layout = { ...d.layout, blocks: { items: ['plan', 'notes', 'legend'], position: 'bottom', size: 'm', lines: 'normal' } };
     return d;
   };
 
@@ -160,7 +160,7 @@ describe('year plan layout', () => {
     expect(bottom.querySelector('.plan--columns')).not.toBeNull();
     expect(bottom.querySelectorAll('.plan__column')).toHaveLength(2);
     expect(bottom.querySelector('.plan__column:last-child .plan__habit')).not.toBeNull();
-    const right = renderPoster({ ...full(), layout: { ...full().layout, blocks: { items: ['plan'], position: 'right', size: 'm' } } }, '2027-03-04');
+    const right = renderPoster({ ...full(), layout: { ...full().layout, blocks: { items: ['plan'], position: 'right', size: 'm', lines: 'normal' } } }, '2027-03-04');
     expect(right.querySelector('.plan--columns')).toBeNull();
     expect(right.querySelectorAll('.plan__habit')).toHaveLength(4);
   });

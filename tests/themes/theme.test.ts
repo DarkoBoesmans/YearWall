@@ -31,19 +31,19 @@ describe('PRESETS', () => {
 
 describe('themeVars', () => {
   it('returns the preset values', () => {
-    expect(themeVars({ preset: 'sea', overrides: {}, monthColors: false })).toMatchObject(PRESETS.sea.vars);
+    expect(themeVars({ preset: 'sea', overrides: {}, monthColors: false, surfaces: true })).toMatchObject(PRESETS.sea.vars);
   });
 
   it('an ink override changes only --color-ink', () => {
-    const base = themeVars({ preset: 'soft', overrides: {}, monthColors: false });
-    const next = themeVars({ preset: 'soft', overrides: { ink: '#112233' }, monthColors: false });
+    const base = themeVars({ preset: 'soft', overrides: {}, monthColors: false, surfaces: true });
+    const next = themeVars({ preset: 'soft', overrides: { ink: '#112233' }, monthColors: false, surfaces: true });
     const changed = Object.keys(next).filter((k) => next[k] !== base[k]);
     expect(changed).toEqual(['--color-ink']);
     expect(next['--color-ink']).toBe('#112233');
   });
 
   it('maps paper, accent and weekend overrides', () => {
-    const v = themeVars({ preset: 'soft', overrides: { paper: '#ffffff', accent: '#00aa00', weekend: '#eeeeee' }, monthColors: false });
+    const v = themeVars({ preset: 'soft', overrides: { paper: '#ffffff', accent: '#00aa00', weekend: '#eeeeee' }, monthColors: false, surfaces: true });
     expect([v['--color-paper'], v['--color-accent'], v['--color-weekend']]).toEqual(['#ffffff', '#00aa00', '#eeeeee']);
   });
 });
@@ -51,7 +51,7 @@ describe('themeVars', () => {
 describe('month colours', () => {
   for (const id of THEME_IDS) {
     it(`${id}: twelve colours, each at least 3:1 on paper`, () => {
-      const v = themeVars({ preset: id, overrides: {}, monthColors: true });
+      const v = themeVars({ preset: id, overrides: {}, monthColors: true, surfaces: true });
       for (let m = 1; m <= 12; m++) {
         const colour = v[`--month-${m}`];
         expect(colour, `--month-${m}`).toMatch(/^#[0-9a-f]{6}$/);
@@ -61,7 +61,7 @@ describe('month colours', () => {
   }
 
   it('Ink months are greys', () => {
-    const v = themeVars({ preset: 'ink', overrides: {}, monthColors: true });
+    const v = themeVars({ preset: 'ink', overrides: {}, monthColors: true, surfaces: true });
     for (let m = 1; m <= 12; m++) {
       const c = (v[`--month-${m}`] ?? '').slice(1);
       expect(c).toMatch(/^[0-9a-f]{6}$/);

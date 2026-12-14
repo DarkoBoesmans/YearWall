@@ -41,7 +41,7 @@ describe('theme panel', () => {
 
   it('a preset switch clears overrides', () => {
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'soft', overrides: { ink: '#112233', titleScale: 1.3 }, monthColors: true };
+    base.theme = { preset: 'soft', overrides: { ink: '#112233', titleScale: 1.3 }, monthColors: true, surfaces: true };
     const { root, last } = setup(base);
     root.querySelector<HTMLInputElement>('input[name=theme-preset][value=ink]')?.click();
     const theme = last(base).theme;
@@ -88,16 +88,16 @@ describe('theme panel', () => {
 
   it('Reset to preset clears overrides', () => {
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'sea', overrides: { ink: '#112233' }, monthColors: false };
+    base.theme = { preset: 'sea', overrides: { ink: '#112233' }, monthColors: false, surfaces: true };
     const { q, last } = setup(base);
     q<HTMLButtonElement>('.theme-panel__reset').click();
-    expect(last(base).theme).toEqual({ preset: 'sea', overrides: {}, monthColors: false });
+    expect(last(base).theme).toEqual({ preset: 'sea', overrides: {}, monthColors: false, surfaces: true });
   });
 
   it('refresh shows the new document without replacing a focused input', () => {
     const { q, handle } = setup();
     const next = createDefaultDocument(2027);
-    next.theme = { preset: 'bold', overrides: {}, monthColors: false };
+    next.theme = { preset: 'bold', overrides: {}, monthColors: false, surfaces: true };
     handle.refresh(next);
     expect(q<HTMLInputElement>('input[name=theme-preset][value=bold]').checked).toBe(true);
     expect(q<HTMLInputElement>('input[name=theme-accent]').value).toBe('#e4572e');
@@ -121,7 +121,7 @@ describe('colour per month', () => {
   it('a preset switch keeps it and refresh shows it', () => {
     const { root, handle } = setup();
     const next = createDefaultDocument(2027);
-    next.theme = { preset: 'soft', overrides: {}, monthColors: true };
+    next.theme = { preset: 'soft', overrides: {}, monthColors: true, surfaces: true };
     handle.refresh(next);
     expect(root.querySelector<HTMLInputElement>('input[name=theme-month-colors]')?.checked).toBe(true);
   });
