@@ -65,8 +65,9 @@ export function mountEditor(
   const heightHint = hintNode();
   const updateHints = () => {
     const max = fittedCell(current);
-    widthHint.textContent = `Max ${max.widthMm} mm`;
-    heightHint.textContent = `Max ${max.heightMm} mm`;
+    const shown = (mm: number): number => Math.floor(mm * 10) / 10; // rounded down, so the shown value always fits
+    widthHint.textContent = `Max ${shown(max.widthMm)} mm`;
+    heightHint.textContent = `Max ${shown(max.heightMm)} mm`;
   };
   // `current` only feeds the hints; emitted updates never read it.
   const emit = (update: DocUpdate) => {

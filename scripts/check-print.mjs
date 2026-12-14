@@ -79,8 +79,13 @@ try {
     const label = `${orientation} 120-char ${kind} title`;
     await page.check(`[name=orientation][value=${orientation}]`);
     await page.fill(TITLE, title);
-    const t = await page.$eval('.poster__title', (e) => ({ s: e.scrollHeight, c: e.clientHeight }));
-    check(`${label} not clipped`, t.s <= t.c + 1, `scrollHeight ${t.s}, clientHeight ${t.c}`);
+    // text-box-trim shrinks the title box, so scrollHeight is no clip test any more: count the laid-out lines instead.
+    const t = await page.$eval('.poster__title', (e) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    check(`${label} not clipped`, t <= 2, `${t} line(s)`);
     await page.emulateMedia({ media: 'print' });
     const inside = await page.evaluate(() => {
       const p = document.querySelector('.poster').getBoundingClientRect();
@@ -498,12 +503,17 @@ try {
       const header = document.querySelector('.poster__header');
       const title = document.querySelector('.poster__title');
       const inTrim = (r) => r.l >= trim.l - 1 && r.r <= trim.r + 1 && r.t >= trim.t - 1 && r.b <= trim.b + 1;
+      const titleLines = (e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      };
       return {
         titleHit: hit(box('.poster__title'), label),
         subtitleHit: hit(box('.poster__subtitle'), label),
         inside: [label, box('.poster__title'), box('.poster__subtitle')].every(inTrim),
         headerOverflow: header.scrollWidth > header.clientWidth + 1 || header.scrollHeight > header.clientHeight + 1,
-        titleClipped: title.scrollHeight > title.clientHeight + 1,
+        titleClipped: titleLines(title) > 2,
       };
     });
     check(`${label}: title and subtitle clear of the period label`, !m.titleHit && !m.subtitleHit);
@@ -855,6 +865,38 @@ try {
   const kinds = await page.$$eval('.poster__blocks .block', (els) => els.map((e) => e.className.replace('block block--', '')));
   check('v3 seed migrates to the default blocks (plan, notes, legend, right)',
     kinds.join() === 'plan,notes,legend' && (await count('.poster__blocks--right')) === 1, kinds.join());
+
+  // equal white space (phase 4b): trim -> title cap top, grid left, content right, content bottom, all within 0.5 mm of the margin
+  for (const paper of ['A4', 'A1']) {
+    for (const orientation of ['portrait', 'landscape']) {
+      for (const [titleKind, title] of [['short', 'Year'], ['long', 'x'.repeat(120)]]) {
+        for (const position of ['right', 'bottom']) {
+          const label = `white space ${paper} ${orientation} ${titleKind} title, blocks ${position}`;
+          await seed({ ...v4({ poster: { paper, orientation }, blocks: { position, size: 'm' } }), title });
+          await page.emulateMedia({ media: 'print' });
+          const gaps = await page.evaluate(([pageMm]) => {
+            const box = (e) => e.getBoundingClientRect();
+            const trim = box(document.querySelector('.poster__trim'));
+            const grid = box(document.querySelector('.year-grid, .week-grid'));
+            const blocks = document.querySelector('.poster__blocks');
+            const b = blocks ? box(blocks) : grid;
+            const mmPerPx = pageMm / trim.width;
+            return {
+              top: (box(document.querySelector('.poster__title')).top - trim.top) * mmPerPx,
+              left: (grid.left - trim.left) * mmPerPx,
+              right: (trim.right - Math.max(grid.right, b.right)) * mmPerPx,
+              bottom: (trim.bottom - Math.max(grid.bottom, b.bottom)) * mmPerPx,
+            };
+          }, [sheetMm(paper, orientation)[0]]);
+          await page.emulateMedia({ media: null });
+          const off = Object.values(gaps).map((g) => Math.abs(g - 15));
+          check(label, off.every((o) => o <= 0.5), Object.entries(gaps).map(([k, g]) => `${k} ${g.toFixed(2)}`).join(', '));
+        }
+      }
+    }
+  }
+  await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
+  await page.screenshot({ path: `${OUT}/whitespace-a1-screen.png` });
 
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {

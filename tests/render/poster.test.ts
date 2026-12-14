@@ -4,7 +4,7 @@ import { createDefaultDocument } from '../../src/model/document';
 import { fitCells, pageSize } from '../../src/core/paper';
 import { buildWeekSegments } from '../../src/core/week-grid';
 import { paperScale } from '../../src/core/paper';
-import { chooseSegments, chromeMm, fittedCell, renderPoster } from '../../src/render/poster';
+import { chooseSegments, chromeMm, fittedCell, headerOf, renderPoster } from '../../src/render/poster';
 import { weekGridShape } from '../../src/render/week-grid';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
@@ -90,7 +90,7 @@ describe('renderPoster', () => {
   });
 
   it('marks cells shorter than 8 mm as compact', () => {
-    const small = { ...doc, poster: { ...doc.poster, paper: 'A4' as const, orientation: 'portrait' as const }, layout: { ...doc.layout, grid: 'months' as const } };
+    const small = { ...doc, poster: { ...doc.poster, paper: 'A4' as const, orientation: 'portrait' as const }, layout: { ...doc.layout, grid: 'months' as const, blocks: { ...doc.layout.blocks, position: 'bottom' as const, size: 'l' as const } } };
     expect(renderPoster(small, '2027-03-04').classList.contains('poster--compact')).toBe(true);
     expect(renderPoster(doc, '2027-03-04').classList.contains('poster--compact')).toBe(false);
   });
@@ -106,7 +106,7 @@ describe('renderPoster', () => {
       return fitCells({
         page: { widthMm, heightMm },
         marginMm: 15,
-        headerMm: 60,
+        headerMm: headerOf(portrait).headerMm,
         columns: 12,
         rows: 31,
         gutterMm: 0,
@@ -188,7 +188,7 @@ describe('renderPoster layouts', () => {
     const score = (k: number): number => {
       const segs = buildWeekSegments(q.year, q.poster.period, k);
       const { columns, rows } = weekGridShape(segs, 'landscape');
-      const chrome = chromeMm(paperScale('A1', 'landscape'));
+      const chrome = chromeMm(paperScale('A1', 'landscape'), headerOf(q).headerMm);
       const cell = fitCells({ page: pageSize('A1', 'landscape'), marginMm: q.poster.marginMm, columns, rows, gutterMm: q.layout.gutterMm, ...chrome, labelRowMm: chrome.labelRowMm * k });
       return Math.abs(Math.log(cell.widthMm / cell.heightMm / 1.2));
     };
@@ -232,11 +232,11 @@ describe('renderPoster paper scale', () => {
     expect(mm(on('A4', 'portrait'), '--paper-scale')).toBeCloseTo(0.354, 2);
   });
 
-  it('keeps A1 chrome unchanged and floors it on A4', () => {
+  it('derives the header from the title block and floors the chrome on A4', () => {
     const a1 = on('A1');
-    expect([mm(a1, '--header-h'), mm(a1, '--label-col-w'), mm(a1, '--label-row-h')]).toEqual([60, 20, 8]);
+    expect([mm(a1, '--header-h'), mm(a1, '--label-col-w'), mm(a1, '--label-row-h')]).toEqual([33.2, 20, 8]); // 20 + 7.2 + 6
     const a4 = on('A4');
-    expect(mm(a4, '--header-h')).toBe(22);
+    expect(mm(a4, '--header-h')).toBe(13.9); // 8 + 2.4 x 1.2 + 3
     expect(mm(a4, '--label-col-w')).toBe(7.1);
     expect(mm(a4, '--label-row-h')).toBe(4);
   });

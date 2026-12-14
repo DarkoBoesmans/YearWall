@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { periodLabelWidthMm, titleSizeMm } from '../../src/core/title';
+import { headerHeightMm, periodLabelWidthMm, titleLines, titleSizeMm } from '../../src/core/title';
 
 describe('titleSizeMm with a title scale', () => {
   const fits = (length: number, width: number, size: number) => length * size * 0.72 <= 2 * width * 0.9 + 1e-6;
@@ -56,5 +56,22 @@ describe('titleSizeMm scaling', () => {
     expect(titleSizeMm(10, 811, 0.707)).toBeCloseTo(14.1, 1);
     expect(titleSizeMm(10, 270, 0.354)).toBe(8);
     expect(titleSizeMm(500, 100, 0.354)).toBe(8);
+  });
+});
+
+describe('headerHeightMm', () => {
+  it('is title + subtitle + gap at A1', () => {
+    expect(headerHeightMm(30, 1, 1)).toBe(43.2); // 30 + 6 x 1.2 + 6
+    expect(headerHeightMm(20, 2, 1)).toBe(53.2);
+  });
+  it('keeps a 3 mm gap and a readable subtitle on A4', () => {
+    expect(headerHeightMm(8, 1, 0.28)).toBe(13.9); // 8 + 2.4 x 1.2 + 3
+  });
+  it('drops the subtitle when there is none', () => {
+    expect(headerHeightMm(20, 1, 1, false)).toBe(26);
+  });
+  it('estimates the line count', () => {
+    expect(titleLines(10, 20, 811)).toBe(1);
+    expect(titleLines(100, 20, 811)).toBe(2);
   });
 });

@@ -66,9 +66,9 @@ export function paperScale(paper: Paper, orientation: Orientation): number {
   return Math.min(widthMm, heightMm) / PORTRAIT_MM.A1.widthMm;
 }
 
-/** Round down to 0.1 mm, tolerating float error so exact values stay exact. */
-function floorTenth(value: number): number {
-  return Math.floor(value * 10 + 1e-9) / 10;
+/** Round down to 0.01 mm (31 cells add at most 0.3 mm of slack), tolerating float error so exact values stay exact. */
+function floorHundredth(value: number): number {
+  return Math.floor(value * 100 + 1e-7) / 100;
 }
 
 export function fitCells(input: FitInput): SizeMm {
@@ -76,8 +76,8 @@ export function fitCells(input: FitInput): SizeMm {
   const gridWidth = page.widthMm - 2 * marginMm - labelColumnMm - reservedWidthMm - (columns - 1) * gutterMm;
   const gridHeight = page.heightMm - 2 * marginMm - headerMm - labelRowMm - reservedHeightMm - (rows - 1) * gutterMm;
   return {
-    widthMm: floorTenth(gridWidth / columns),
-    heightMm: floorTenth(gridHeight / rows),
+    widthMm: floorHundredth(gridWidth / columns),
+    heightMm: floorHundredth(gridHeight / rows),
   };
 }
 

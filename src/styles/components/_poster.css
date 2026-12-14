@@ -30,18 +30,15 @@
   overflow: hidden;
 }
 
-/* Header budget at A1 (60mm = --header-h; everything scales with --paper-scale, header floor 22mm), border-box):
-   title 2 lines at most 2 x 20mm x 1.05 = 42.0mm (--title-size steps 20/14/10mm by length, see core/title.ts)
-   gap 2.0mm + subtitle 6mm x 1.2 = 7.2mm + bottom padding 4.0mm
-   total 55.2mm, leaving 4.8mm slack. Title must never flex-shrink. */
+/* Header height = --header-h, computed from the title block (core/title.ts headerHeightMm): title lines at
+   line-height 1.0, subtitle, and a gap below. Content starts at the top, so the title's cap top sits on the margin. */
 .poster__header {
   position: relative;
   height: var(--header-h);
   overflow: hidden;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: calc(4mm * var(--paper-scale));
-  padding-bottom: calc(4mm * var(--paper-scale));
 }
 
 /* Title + subtitle; beside the period label, which keeps its own width (see periodLabelWidthMm). */
@@ -50,7 +47,6 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: calc(2mm * var(--paper-scale));
 }
 
@@ -59,7 +55,10 @@
   font-weight: var(--title-weight);
   flex-shrink: 0;
   font-size: var(--title-size, 20mm);
-  line-height: 1.05;
+  line-height: 1;
+  /* Box starts at the cap top and ends at the baseline; the padding gives descenders room inside the clip. */
+  text-box: trim-both cap alphabetic;
+  padding-bottom: 0.2em;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -86,6 +85,15 @@
   font-weight: var(--title-weight);
   font-size: max(9mm, calc(26mm * var(--paper-scale)));
   line-height: 1;
+  text-box: trim-both cap alphabetic;
   white-space: nowrap;
   color: var(--month-color, var(--color-ink));
+}
+
+/* Without text-box-trim: pull the title up by the font's leading above the cap height (approximate). */
+@supports not (text-box: trim-both cap alphabetic) {
+  .poster__title,
+  .poster__period {
+    margin-top: -0.18em;
+  }
 }
