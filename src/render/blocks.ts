@@ -22,13 +22,17 @@ function titleOf(kind: BlockKind, doc: CalendarDocument): string {
 }
 
 /** The side blocks. For now every body is empty ruled lines; later tasks fill them. */
-export function renderBlocks(doc: CalendarDocument): HTMLElement {
+export function renderBlocks(doc: CalendarDocument, lineCount: number): HTMLElement {
   const { items, position } = doc.layout.blocks;
   const root = el('div', `poster__blocks poster__blocks--${position}`);
   for (const kind of items) {
     const block = el('section', `block block--${kind}`);
     const body = el('div', 'block__body');
-    body.append(el('div', 'block__lines'));
+    // Real elements, not a gradient: borders keep at least one device pixel at any zoom.
+    const lines = el('div', 'block__lines');
+    const count = kind === 'legend' ? 3 : lineCount;
+    for (let i = 0; i < count; i++) lines.append(el('div', 'block__line'));
+    body.append(lines);
     block.append(el('h2', 'block__title', titleOf(kind, doc)), body);
     root.append(block);
   }

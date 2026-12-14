@@ -173,7 +173,9 @@ export function renderPoster(
     const area = reservedMm(doc);
     body.style.setProperty('--blocks-w', `${area.reservedWidthMm}mm`);
     body.style.setProperty('--blocks-h', `${area.reservedHeightMm}mm`);
-    body.append(renderBlocks(doc));
+    const pitchMm = Math.max(6, 9 * scale);
+    const availableMm = doc.layout.blocks.position === 'right' ? page.heightMm - 2 * marginMm - chrome.headerMm : area.reservedHeightMm;
+    body.append(renderBlocks(doc, Math.ceil(availableMm / pitchMm)));
   }
   trim.append(header, body);
   if (doc.poster.bleed.enabled) poster.append(el('div', 'poster__bleed'));
