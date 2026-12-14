@@ -109,6 +109,7 @@ One JSON document **per year** (unit of storage, import and export). Conceptuall
 
 - **Year, half, third, quarter:** months × days 1–31. Landscape: months as rows. Portrait: months as columns.
 - **Month:** classic week grid, 7 columns, weeks start on Monday — big cells to write in.
+- **Week grid** (alternative to month rows for year, half, third, quarter): one week per line, Mon–Sun. Months flow into each other, so there are no empty days at month ends. A heavier stepped line marks each month boundary. Days outside the period (before its start, after its end) are blank. Portrait: weeks as rows. Landscape: weeks as columns. A month period always uses the week grid.
 - Each cell: day number + weekday initial (month view: weekday headers instead). Weekends shaded. Non-existent days (e.g. 30 Feb) visibly blank.
 - Holidays, school holidays, events and iCal items as light color marks/bands per category, so the poster stays writable.
 - Adventures get a distinct, bolder marker.
@@ -172,8 +173,8 @@ Tests: Vitest for `core`, `model`, `sources` and server routes. ESLint + Prettie
 
 1. Year grid, A1 landscape, local storage, print to PDF.
 2. Data entry: birthdays, vacations, events, categories; Belgian holidays; school holidays.
-3. Side blocks, year plan, themes.
-4. All periods × paper sizes × orientations; bleed and crop marks.
+3. Layouts, periods, paper sizes, bleed and crop marks.
+4. Side blocks, year plan, themes.
 5. iCal sources, PNG export, JSON import/export, display mode.
 6. Home server: storage, SSE live sync, iCal proxy, Docker.
 7. GitHub Pages deploy.
