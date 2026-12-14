@@ -8,6 +8,7 @@ import { createYearFrom, pickPreviousYear } from './model/new-year';
 import { renderPoster } from './render/poster';
 import { LocalStorageAdapter } from './storage/local-storage';
 import { isTyping } from './stage/is-typing';
+import { layoutKey } from './stage/layout-key';
 import { mountZoomControls } from './stage/zoom-controls';
 import type { Storage } from './storage/storage';
 
@@ -102,6 +103,11 @@ function applyZoom(): void {
   scale = zoom === 'fit' ? fitScale : zoom / 100;
   poster.style.transformOrigin = 'top left';
   poster.style.transform = `scale(${scale})`;
+  // Centre when smaller than the stage; margin 0 when larger, so the top-left stays reachable.
+  const spareX = Math.max(0, (availW - w * scale) / 2);
+  const spareY = Math.max(0, (availH - h * scale) / 2);
+  poster.style.marginLeft = `${spareX}px`;
+  poster.style.marginTop = `${spareY}px`;
   poster.style.marginBottom = `${h * scale - h}px`;
   poster.style.marginRight = `${w * scale - w}px`;
   stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 2 || h * scale > availH + 2);
@@ -126,6 +132,11 @@ function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
   });
   stage.scrollLeft = focal.scrollLeft;
   stage.scrollTop = focal.scrollTop;
+}
+
+function setFit(): void {
+  zoom = 'fit';
+  writeZoom();
 }
 
 function renderStage(): void {
@@ -182,6 +193,7 @@ function onChange(next: CalendarDocument): void {
     void switchYear(next.year);
     return;
   }
+  if (layoutKey(next) !== layoutKey(doc)) setFit(); // a layout change always re-fits
   doc = touch(next);
   renderStage();
   void persist(doc);

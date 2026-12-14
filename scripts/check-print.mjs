@@ -250,6 +250,17 @@ try {
 
   await setZoomSetting('fit');
   check('default zoom is Fit (aria-pressed)', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
+  await page.check('[name=orientation][value=portrait]');
+  const gaps = await page.evaluate(() => {
+    const st = document.querySelector('.sheet-stage');
+    const pos = document.querySelector('.poster').getBoundingClientRect();
+    const sb = st.getBoundingClientRect();
+    return { left: pos.left - sb.left, right: sb.left + st.clientWidth - pos.right };
+  });
+  check('portrait poster is centred in the stage (gaps within 2 px)', Math.abs(gaps.left - gaps.right) <= 2, `${gaps.left.toFixed(1)} / ${gaps.right.toFixed(1)}`);
+  await btn('Actual size').click();
+  await page.check('[name=orientation][value=landscape]');
+  check('changing orientation at 100% returns to Fit', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
   const fitPercent = await percent();
   await btn('Zoom in').click();
   const afterIn = await percent();
