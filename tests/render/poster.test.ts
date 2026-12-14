@@ -112,6 +112,7 @@ describe('renderPoster', () => {
         gutterMm: 0,
         labelColumnMm: 20,
         labelRowMm: 8,
+        reservedWidthMm: 156.6, // default blocks: right, medium: (594 - 30) x 0.26 + 10 gap
       });
     };
 

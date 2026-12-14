@@ -33,6 +33,12 @@ describe('fitCells', () => {
     expect(f.heightMm).toBe(41.3);
   });
 
+  it('shrinks the cells by the reserved block space', () => {
+    const f = fitCells({ ...base, reservedWidthMm: 220.8, reservedHeightMm: 100 });
+    expect(f.widthMm).toBeLessThan(fitCells(base).widthMm);
+    expect(f.heightMm).toBeLessThan(fitCells(base).heightMm);
+  });
+
   it('counts gutters columns-1 and rows-1 times', () => {
     const f = fitCells({ ...base, gutterMm: 1 });
     // (841-30-20-30*1)/31 = 24.54 ; (594-30-60-8-11*1)/12 = 40.41

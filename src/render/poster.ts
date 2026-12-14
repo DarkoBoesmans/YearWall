@@ -4,6 +4,8 @@ import { periodLabelWidthMm, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodOptionLabel } from '../core/period';
+import { blockArea } from '../core/blocks';
+import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
 import { segmentCandidates, type WeekGrid } from '../core/week-grid';
@@ -40,6 +42,14 @@ function el(tag: string, className: string, text?: string): HTMLElement {
 /** Cell aspect (width / height) the segment count aims for: a little wider than tall, so day numbers and marks have room. */
 const TARGET_ASPECT = 1.2;
 
+/** Space the side blocks take from the grid (mm), so cells are fitted to the real grid area. */
+function reservedMm(doc: CalendarDocument): { reservedWidthMm: number; reservedHeightMm: number } {
+  const { paper, orientation, marginMm } = doc.poster;
+  const scale = paperScale(paper, orientation);
+  const area = blockArea(doc.layout.blocks, pageSize(paper, orientation), marginMm, chromeMm(scale).headerMm, scale);
+  return { reservedWidthMm: area.widthMm, reservedHeightMm: area.heightMm };
+}
+
 /** Fitted cell for week segments: portrait repeats the label column per segment, landscape the label row. */
 function fitWeekCell(doc: CalendarDocument, segments: WeekGrid[]): SizeMm {
   const { paper, orientation, marginMm } = doc.poster;
@@ -53,6 +63,7 @@ function fitWeekCell(doc: CalendarDocument, segments: WeekGrid[]): SizeMm {
     rows,
     gutterMm: doc.layout.gutterMm,
     ...chrome,
+    ...reservedMm(doc),
     labelColumnMm: portrait ? chrome.labelColumnMm * segments.length : chrome.labelColumnMm,
     labelRowMm: portrait ? chrome.labelRowMm : chrome.labelRowMm * segments.length,
   });
@@ -100,6 +111,7 @@ export function fittedCell(doc: CalendarDocument): SizeMm {
     rows,
     gutterMm: doc.layout.gutterMm,
     ...chromeMm(paperScale(paper, orientation)),
+    ...reservedMm(doc),
   });
 }
 
@@ -148,13 +160,21 @@ export function renderPoster(
   headline.append(el('h1', 'poster__title', doc.title), el('p', 'poster__subtitle', doc.subtitle));
   header.append(headline);
 
-  const body = usesWeeks(doc)
+  const grid = usesWeeks(doc)
     ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today)
     : renderMonthRows(monthRowsGrid(doc), doc.year, today, marks);
 
   if (periodLabel !== '') header.append(el('p', 'poster__period', periodLabel));
 
   const trim = el('div', 'poster__trim');
+  const body = el('div', `poster__body poster__body--${doc.layout.blocks.position}`);
+  body.append(grid);
+  if (doc.layout.blocks.items.length > 0) {
+    const area = reservedMm(doc);
+    body.style.setProperty('--blocks-w', `${area.reservedWidthMm}mm`);
+    body.style.setProperty('--blocks-h', `${area.reservedHeightMm}mm`);
+    body.append(renderBlocks(doc));
+  }
   trim.append(header, body);
   if (doc.poster.bleed.enabled) poster.append(el('div', 'poster__bleed'));
   poster.append(trim);

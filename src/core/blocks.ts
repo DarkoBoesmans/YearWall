@@ -1,3 +1,4 @@
+import type { SizeMm } from './paper';
 export const BLOCK_KINDS = ['plan', 'todo', 'notes', 'legend'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type BlockPosition = 'right' | 'bottom';
@@ -15,4 +16,21 @@ export function parseBlocks(value: unknown): Blocks {
   const position = input['position'] === 'right' || input['position'] === 'bottom' ? input['position'] : DEFAULT_BLOCKS.position;
   const size = input['size'] === 's' || input['size'] === 'm' || input['size'] === 'l' ? input['size'] : DEFAULT_BLOCKS.size;
   return { items, position, size };
+}
+
+const FRACTION: Record<BlockSize, number> = { s: 0.2, m: 0.26, l: 0.32 };
+const floorTenth = (value: number): number => Math.floor(value * 10 + 1e-6) / 10;
+
+/**
+ * Space reserved for the blocks next to (right) or under (bottom) the grid, gap included.
+ * A fraction of the content box (page minus margins; for bottom also minus the header). Zero without items.
+ */
+export function blockArea(blocks: Blocks, page: SizeMm, marginMm: number, headerMm: number, scale: number): SizeMm {
+  if (blocks.items.length === 0) return { widthMm: 0, heightMm: 0 };
+  const gap = Math.max(4, 10 * scale);
+  const fraction = FRACTION[blocks.size];
+  if (blocks.position === 'right') {
+    return { widthMm: floorTenth((page.widthMm - 2 * marginMm) * fraction + gap), heightMm: 0 };
+  }
+  return { widthMm: 0, heightMm: floorTenth((page.heightMm - 2 * marginMm - headerMm) * fraction + gap) };
 }

@@ -5,6 +5,7 @@
 @import './elements/_base.css';
 @import './objects/_layout.css';
 @import './components/_poster.css';
+@import './components/_blocks.css';
 @import './components/_year-grid.css';
 @import './components/_week-grid.css';
 @import './components/_marks.css';

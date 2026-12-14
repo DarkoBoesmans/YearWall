@@ -1,0 +1,100 @@
+/* Side blocks: a calm header in the display font over lightly ruled writing lines.
+   The grid keeps its size; the block area is the space fitCells left free (var --blocks-w / --blocks-h, gap included). */
+.poster__body {
+  display: flex;
+  --block-gap: max(4mm, calc(10mm * var(--paper-scale)));
+  --block-pitch: max(6mm, calc(9mm * var(--paper-scale)));
+}
+
+.poster__body--right {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.poster__body--bottom {
+  flex-direction: column;
+}
+
+.poster__body > .year-grid,
+.poster__body > .week-grid {
+  flex: none;
+}
+
+.poster__blocks {
+  display: flex;
+  gap: var(--block-gap);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.poster__blocks--right {
+  flex: none;
+  flex-direction: column;
+  width: calc(var(--blocks-w) - var(--block-gap));
+  margin-left: var(--block-gap);
+}
+
+.poster__blocks--bottom {
+  flex: none;
+  flex-direction: row;
+  height: calc(var(--blocks-h) - var(--block-gap));
+  margin-top: var(--block-gap);
+}
+
+.block {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.block--plan {
+  flex-grow: 2;
+}
+
+/* The legend sizes to its content: three ruled lines. */
+.block--legend {
+  flex: 0 0 auto;
+}
+
+.poster__blocks--bottom .block--legend {
+  flex: 0.6 1 0;
+}
+
+.block__title {
+  flex: none;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: max(3.6mm, calc(8mm * var(--paper-scale)));
+  line-height: 1.2;
+  padding-bottom: calc(1mm * var(--paper-scale));
+  border-bottom: var(--line-width) solid var(--color-ink-soft);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.block__body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.block__lines {
+  height: 100%;
+  min-height: calc(3 * var(--block-pitch));
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--block-pitch) - var(--line-width)),
+    var(--color-line) calc(var(--block-pitch) - var(--line-width)),
+    var(--color-line) var(--block-pitch)
+  );
+}
+
+.block--legend .block__lines {
+  height: calc(3 * var(--block-pitch));
+}
