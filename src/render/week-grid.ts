@@ -22,6 +22,11 @@ export function weekGridModel(doc: CalendarDocument): WeekGrid {
   return buildWeekGrid(periodRange(doc.year, doc.poster.period));
 }
 
+/** A month poster is a classic calendar (weekdays across) in both orientations. */
+export function weekOrientation(doc: CalendarDocument): Orientation {
+  return doc.poster.period.kind === 'month' ? 'portrait' : doc.poster.orientation;
+}
+
 /** Cell columns and rows once weeks are laid out for this orientation. */
 export function weekGridShape(grid: WeekGrid, orientation: Orientation): { columns: number; rows: number } {
   return orientation === 'portrait'

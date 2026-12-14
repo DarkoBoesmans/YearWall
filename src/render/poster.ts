@@ -3,8 +3,9 @@ import { clampCells, fitCells, pageSize, type SizeMm } from '../core/paper';
 import { titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
+import { MONTH_NAMES } from '../core/period';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
-import { renderWeekGrid, weekGridModel, weekGridShape } from './week-grid';
+import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from './week-grid';
 
 const HEADER_MM = 60;
 const LABEL_COLUMN_MM = 20;
@@ -22,7 +23,7 @@ function el(tag: string, className: string, text?: string): HTMLElement {
 }
 
 function shapeOf(doc: CalendarDocument): { columns: number; rows: number } {
-  if (usesWeeks(doc)) return weekGridShape(weekGridModel(doc), doc.poster.orientation);
+  if (usesWeeks(doc)) return weekGridShape(weekGridModel(doc), weekOrientation(doc));
   const grid = monthRowsGrid(doc);
   return { columns: grid.columnLabels.length, rows: grid.rowLabels.length };
 }
@@ -75,8 +76,12 @@ export function renderPoster(
   header.append(el('h1', 'poster__title', doc.title), el('p', 'poster__subtitle', doc.subtitle));
 
   const body = usesWeeks(doc)
-    ? renderWeekGrid(weekGridModel(doc), orientation, marks, today)
+    ? renderWeekGrid(weekGridModel(doc), weekOrientation(doc), marks, today)
     : renderMonthRows(monthRowsGrid(doc), today, marks);
+
+  if (doc.poster.period.kind === 'month') {
+    header.append(el('p', 'poster__period', MONTH_NAMES[doc.poster.period.index - 1] ?? ''));
+  }
 
   poster.append(header, body);
   return poster;

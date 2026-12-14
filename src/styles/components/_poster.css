@@ -13,6 +13,7 @@
    gap 2.0mm + subtitle 6mm x 1.2 = 7.2mm + bottom padding 4.0mm
    total 55.2mm, leaving 4.8mm slack. Title must never flex-shrink. */
 .poster__header {
+  position: relative;
   height: var(--header-h);
   overflow: hidden;
   display: flex;
@@ -45,4 +46,15 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Month posters: the month name sits bottom-right of the header, outside the title/subtitle budget. */
+.poster__period {
+  position: absolute;
+  right: 0;
+  bottom: 2mm;
+  font-family: var(--font-display);
+  font-size: 26mm;
+  line-height: 1;
+  color: var(--color-ink);
 }

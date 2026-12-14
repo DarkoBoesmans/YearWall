@@ -152,9 +152,13 @@ describe('renderPoster layouts', () => {
   it('always uses the week grid for a month period', () => {
     const may = { ...doc, poster: { ...doc.poster, period: { kind: 'month' as const, index: 5 } } };
     const poster = renderPoster(may, '2027-03-04');
-    expect(poster.querySelector('.week-grid--landscape')).not.toBeNull();
+    expect(poster.querySelector('.week-grid--portrait')).not.toBeNull();
     expect(poster.querySelectorAll('[data-date]')).toHaveLength(31);
-    expect(poster.style.getPropertyValue('--grid-rows')).toBe('7');
+    expect(poster.style.getPropertyValue('--grid-cols')).toBe('7');
+    expect(poster.style.getPropertyValue('--grid-rows')).toBe('6');
+    expect(poster.querySelector('.poster__period')?.textContent).toBe('May');
+    expect(parseFloat(poster.style.getPropertyValue('--cell-w'))).toBeGreaterThan(80);
+    expect(renderPoster(doc, '2027-03-04').querySelector('.poster__period')).toBeNull();
   });
 
   it('month rows show only the period months', () => {

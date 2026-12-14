@@ -55,6 +55,7 @@
     inset var(--edge-left, 0) 0 0 0 var(--color-ink);
 }
 
+/* --edge-right and --edge-bottom are intentionally not drawn: only top/left, so a boundary is never a double line. */
 .week-grid__cell--edge-top {
   --edge-top: var(--line-month);
 }
