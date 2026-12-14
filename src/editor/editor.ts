@@ -5,6 +5,7 @@ import { mountBlocksPanel } from './blocks-panel';
 import { mountPlanPanel } from './plan-panel';
 import { mountThemePanel } from './theme-panel';
 import { mountDataPanel } from './data-panel';
+import type { SplitKind } from '../export/print-set';
 import { mountLayoutPanel } from './layout-panel';
 
 function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
@@ -57,6 +58,7 @@ export function mountEditor(
   doc: CalendarDocument,
   onChange: (update: DocUpdate) => void,
   onPrint: () => void,
+  onPrintSet: (split: SplitKind) => void = () => {},
 ): EditorHandle {
   let current = structuredClone(doc);
   const widthHint = hintNode();
@@ -152,7 +154,7 @@ export function mountEditor(
     printHint,
     status,
   );
-  const layoutPanel = mountLayoutPanel(doc, emit);
+  const layoutPanel = mountLayoutPanel(doc, emit, onPrintSet);
   const blocksPanel = mountBlocksPanel(doc, emit);
   const planPanel = mountPlanPanel(doc, emit);
   const themePanel = mountThemePanel(doc, emit);

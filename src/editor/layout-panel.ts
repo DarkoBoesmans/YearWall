@@ -6,6 +6,7 @@ import {
   type Period,
   type PeriodKind,
 } from '../core/period';
+import { SPLIT_LABELS, periodsFor, type SplitKind } from '../export/print-set';
 import { MAX_BLEED_MM, type CalendarDocument, type GridKind } from '../model/document';
 import { choiceGroup } from './choice';
 import type { DocUpdate } from './editor';
@@ -60,6 +61,7 @@ function checkbox(name: string, label: string, checked: boolean) {
 export function mountLayoutPanel(
   doc: CalendarDocument,
   onChange: (update: DocUpdate) => void,
+  onPrintSet: (split: SplitKind) => void = () => {},
 ): LayoutPanel {
   let poster = structuredClone(doc.poster);
   let layout = structuredClone(doc.layout);
@@ -216,6 +218,35 @@ export function mountLayoutPanel(
     emit();
   });
 
+  let split: SplitKind = 'month';
+  const printSetButton = document.createElement('button');
+  printSetButton.type = 'button';
+  printSetButton.className = 'editor__button';
+  const syncPrintSet = () => {
+    printSetButton.textContent = `Print set (${periodsFor(split).length} pages)`;
+  };
+  syncPrintSet();
+  printSetButton.addEventListener('click', () => onPrintSet(split));
+  const splitGroup = choiceGroup<SplitKind>(
+    'split',
+    'Split',
+    (Object.keys(SPLIT_LABELS) as SplitKind[]).map((k) => ({ value: k, label: SPLIT_LABELS[k] })),
+    split,
+    (value) => {
+      split = value;
+      syncPrintSet();
+    },
+  );
+  const printSetHint = document.createElement('p');
+  printSetHint.className = 'editor__note';
+  printSetHint.textContent = 'One PDF with one page per period, to print everything at once.';
+  const printSetBox = document.createElement('div');
+  printSetBox.className = 'layout-panel__print-set';
+  const printSetHeading = document.createElement('h4');
+  printSetHeading.className = 'editor__label';
+  printSetHeading.textContent = 'Print set';
+  printSetBox.append(printSetHeading, splitGroup.root, printSetButton, printSetHint);
+
   root.append(
     heading,
     field('Period', kind),
@@ -228,6 +259,7 @@ export function mountLayoutPanel(
     bleedRow,
     bleedHint,
     crop.wrap,
+    printSetBox,
   );
   return {
     root,

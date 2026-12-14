@@ -36,3 +36,15 @@
   font: inherit;
   min-height: 5rem;
 }
+
+.layout-panel__print-set {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* The hidden container used only while printing a set. */
+.print-set {
+  display: none;
+}

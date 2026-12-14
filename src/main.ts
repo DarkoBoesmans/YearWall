@@ -3,6 +3,7 @@ import { todayIso } from './core/dates';
 import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
 import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
+import { printSet } from './export/print-set';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { quarterOf, toggleHabitDay } from './model/habits';
 import { removeTodo, toggleTodo } from './model/todos';
@@ -186,7 +187,7 @@ async function persist(next: CalendarDocument): Promise<void> {
 }
 
 function mount(): void {
-  editor = mountEditor(app, doc, onChange, () => printPoster(doc));
+  editor = mountEditor(app, doc, onChange, () => printPoster(doc), (split) => printSet(doc, split, todayIso()));
   editor.setStatus(status);
 }
 

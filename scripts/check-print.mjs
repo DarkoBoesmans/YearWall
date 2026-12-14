@@ -1,4 +1,4 @@
-/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone */
+/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone, window, Event */
 // Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
 // Usage: npm run check:print   (starts its own Vite dev server; --bypass-lock lets it run next to another one)
 // One-time setup: npx playwright install chromium
@@ -556,6 +556,30 @@ try {
   await shoot(v3({ poster: { paper: 'A4', orientation: 'landscape' } }), 'a4-year.png');
   await shoot(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }), 'a4-weeks.png');
   await shotPage.close();
+
+  // i) print set: one PDF, one page per period. window.print is stubbed (it cannot make a PDF here),
+  // so the set stays in the DOM with .is-printing-set on, exactly as during a real print.
+  const printSetCase = async (label, doc, split, pages, expected, tag) => {
+    await seed(doc);
+    await page.evaluate(() => {
+      window.__prints = 0;
+      window.print = () => { window.__prints += 1; };
+    });
+    await page.check(`[name=split][value=${split}]`);
+    await page.click(`button:has-text("Print set (${pages} pages)")`);
+    check(`${label}: print called once, ${pages} posters in the set`,
+      (await page.evaluate(() => window.__prints)) === 1 && (await count('.print-set .poster')) === pages);
+    const path = `${OUT}/printset-${tag}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check(`${label}: PDF has exactly ${pages} pages, ${expected[0]} x ${expected[1]} mm`,
+      info.pages === pages && Math.abs(info.wMm - expected[0]) <= 0.5 && Math.abs(info.hMm - expected[1]) <= 0.5,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    check(`${label}: set removed after printing`, (await count('.print-set')) === 0 && (await count('html.is-printing-set')) === 0);
+  };
+  await printSetCase('print set 12 months A1 landscape', v3({ poster: { paper: 'A1', orientation: 'landscape' } }), 'month', 12, sheetMm('A1', 'landscape'), 'months');
+  await printSetCase('print set 4 quarters bleed 3 + crop marks', v3({ poster: { paper: 'A1', orientation: 'landscape', bleed: { enabled: true, mm: 3 }, cropMarks: true } }), 'quarter', 4, sheetMm('A1', 'landscape', 3, true), 'quarters');
 
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {

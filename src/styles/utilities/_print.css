@@ -63,4 +63,29 @@
   .week-grid__cell--today.week-grid__cell--weekend {
     background: var(--color-weekend);
   }
+
+  /* Print set: lift the one-page cap, show only the posters, one per page. */
+  .is-printing-set,
+  .is-printing-set body {
+    height: auto;
+    overflow: visible;
+  }
+
+  .is-printing-set #app {
+    display: none;
+  }
+
+  .is-printing-set .print-set {
+    display: block;
+  }
+
+  .print-set .poster {
+    break-after: page;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .print-set .poster:last-child {
+    break-after: auto;
+  }
 }

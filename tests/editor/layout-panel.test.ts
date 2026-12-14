@@ -129,3 +129,25 @@ describe('layout panel', () => {
     expect(next.poster.paper).toBe('A3');
   });
 });
+
+describe('layout panel print set', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('offers a split choice and a button whose label follows it', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const onPrintSet = vi.fn();
+    mountEditor(root, createDefaultDocument(2027), vi.fn(), vi.fn(), onPrintSet);
+    const button = root.querySelector<HTMLButtonElement>('.layout-panel__print-set button');
+    expect(button?.textContent).toBe('Print set (12 pages)');
+    const labels = [...root.querySelectorAll('.layout-panel__print-set .choice__option')].map((n) => n.textContent?.trim());
+    expect(labels).toEqual(['Months', 'Quarters', 'Thirds', 'Halves']);
+    const quarters = root.querySelector<HTMLInputElement>('[name=split][value=quarter]');
+    quarters?.click();
+    expect(button?.textContent).toBe('Print set (4 pages)');
+    button?.click();
+    expect(onPrintSet).toHaveBeenCalledWith('quarter');
+  });
+});
