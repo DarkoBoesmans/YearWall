@@ -1006,6 +1006,14 @@ try {
       const weekday = single.find((c) => !c.classList.contains('year-grid__cell--weekend'));
       return { weekend: weekend ? colour(weekend) : null, weekday: weekday ? colour(weekday) : null };
     });
+    if (media === null) {
+      const box = await page.evaluate(() => {
+        const c = [...document.querySelectorAll('.year-grid__cell--weekend[data-date]')].find((e) => e.querySelector('.day-fill__stripe'));
+        const r = c?.getBoundingClientRect();
+        return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
+      });
+      if (box) await page.screenshot({ path: `${OUT}/fill-weekend-a1.png`, clip: { x: Math.max(0, box.x - box.w * 4), y: Math.max(0, box.y - box.h * 0.5), width: box.w * 9, height: box.h * 2 } });
+    }
     await page.emulateMedia({ media: null });
     check(`weekend under a fill (${label}): the stripe is shaded differently from a weekday stripe`, stripeColours.weekend !== null && stripeColours.weekday !== null && stripeColours.weekend !== stripeColours.weekday, JSON.stringify(stripeColours));
   }
