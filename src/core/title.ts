@@ -14,3 +14,14 @@ export function titleSizeMm(length: number, textWidthMm: number, scale = 1): num
   }
   return sizes[sizes.length - 1] as number;
 }
+
+/** Period label font size (mm); keep in step with `.poster__period` in components/_poster.css. */
+function periodFontMm(scale: number): number {
+  return Math.max(9, 26 * scale);
+}
+
+/** Width (mm) to reserve for the period label beside the title, including the gap; 0 for no label. */
+export function periodLabelWidthMm(label: string, scale = 1): number {
+  if (label === '') return 0;
+  return Math.round((label.length * periodFontMm(scale) * CHAR_EM + 4 * scale) * 10) / 10;
+}

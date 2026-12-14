@@ -75,6 +75,23 @@ describe('renderPoster', () => {
     expect(size({ ...long, poster: { ...long.poster, orientation: 'portrait' } })).toBe('10mm');
   });
 
+  it('reserves room for the period label when sizing the title', () => {
+    const base = { ...createDefaultDocument(2027), title: 'W'.repeat(100) };
+    const q = { ...base, poster: { ...base.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
+    const size = (d: typeof base) => Number.parseFloat(renderPoster(d, '2027-03-04').style.getPropertyValue('--title-size'));
+    expect(size(q)).toBeLessThan(size(base));
+    const header = renderPoster(q, '2027-03-04').querySelector('.poster__header');
+    expect(header?.querySelector('.poster__headline .poster__title')).not.toBeNull();
+    expect(header?.querySelector('.poster__headline .poster__subtitle')).not.toBeNull();
+    expect(header?.querySelector(':scope > .poster__period')).not.toBeNull();
+  });
+
+  it('marks cells shorter than 8 mm as compact', () => {
+    const small = { ...doc, poster: { ...doc.poster, paper: 'A4' as const, orientation: 'portrait' as const }, layout: { ...doc.layout, grid: 'weeks' as const } };
+    expect(renderPoster(small, '2027-03-04').classList.contains('poster--compact')).toBe(true);
+    expect(renderPoster(doc, '2027-03-04').classList.contains('poster--compact')).toBe(false);
+  });
+
   describe('portrait', () => {
     const portrait = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
     const labels = (p: HTMLElement, kind: 'row' | 'column') =>
