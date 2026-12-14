@@ -214,3 +214,30 @@ describe('month colours', () => {
     expect(renderMonthRows(monthRowsGrid(doc), 2027, '2027-03-04', none).querySelectorAll('[style*="--month-color"]')).toHaveLength(0);
   });
 });
+
+describe('segments of unequal length', () => {
+  const segments = buildWeekSegments(2026, { kind: 'year' }, 3);
+  const longest = Math.max(...segments.map((s) => s.lines.length));
+
+  it('the segments really differ in length', () => {
+    expect(new Set(segments.map((s) => s.lines.length)).size).toBeGreaterThan(1);
+  });
+
+  it('landscape: every segment lays out on the longest column count, rows stay aligned', () => {
+    const root = renderWeekGrid(segments, 'landscape', none, '2026-03-04');
+    for (const el of root.querySelectorAll<HTMLElement>('.week-grid__segment')) {
+      expect(el.style.getPropertyValue('--grid-cols')).toBe(String(longest));
+      expect(el.style.getPropertyValue('--grid-rows')).toBe('7');
+      // corner + longest rails, then per weekday a label + longest cells (real or blank).
+      expect(el.children).toHaveLength(1 + longest + 7 * (1 + longest));
+    }
+  });
+
+  it('portrait: every segment declares the longest row count', () => {
+    const root = renderWeekGrid(segments, 'portrait', none, '2026-03-04');
+    for (const el of root.querySelectorAll<HTMLElement>('.week-grid__segment')) {
+      expect(el.style.getPropertyValue('--grid-rows')).toBe(String(longest));
+      expect(el.style.getPropertyValue('--grid-cols')).toBe('7');
+    }
+  });
+});

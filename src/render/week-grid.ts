@@ -120,12 +120,22 @@ function renderSegment(
   marks: Map<IsoDate, DayMark[]>,
   today: IsoDate,
   monthColors: boolean,
+  longest: number,
 ): HTMLElement {
   const segment = el('div', 'week-grid__segment');
   if (index > 0) segment.classList.add('week-grid__segment--next');
   const lineCount = grid.lines.length;
-  segment.style.setProperty('--grid-cols', String(orientation === 'portrait' ? 7 : lineCount));
-  segment.style.setProperty('--grid-rows', String(orientation === 'portrait' ? lineCount : 7));
+  // Every segment uses the longest one's line count, so all share the grid's width (landscape) or height (portrait).
+  segment.style.setProperty('--grid-cols', String(orientation === 'portrait' ? 7 : longest));
+  segment.style.setProperty('--grid-rows', String(orientation === 'portrait' ? longest : 7));
+  // Landscape fills row by row, so a shorter segment pads each row with blanks to keep the rows aligned.
+  const pad = (): void => {
+    for (let i = lineCount; i < longest; i++) {
+      const blank = el('div', 'week-grid__blank');
+      blank.setAttribute('aria-hidden', 'true');
+      segment.append(blank);
+    }
+  };
   const corner = el('div', 'week-grid__corner');
   corner.setAttribute('aria-hidden', 'true');
   segment.append(corner);
@@ -145,12 +155,14 @@ function renderSegment(
     });
   } else {
     grid.lines.forEach((_, line) => segment.append(renderRail(grid, line, monthColors)));
+    pad();
     for (let d = 0; d < 7; d++) {
       segment.append(renderWeekday(d));
       grid.lines.forEach((_, line) => {
         const c = cell(line, d);
         if (c) segment.append(c);
       });
+      pad();
     }
   }
   return segment;
@@ -168,6 +180,7 @@ export function renderWeekGrid(
   monthColors = false,
 ): HTMLElement {
   const root = el('div', `week-grid week-grid--${orientation}`);
-  segments.forEach((grid, i) => root.append(renderSegment(grid, i, orientation, marks, today, monthColors)));
+  const longest = Math.max(0, ...segments.map((g) => g.lines.length));
+  segments.forEach((grid, i) => root.append(renderSegment(grid, i, orientation, marks, today, monthColors, longest)));
   return root;
 }

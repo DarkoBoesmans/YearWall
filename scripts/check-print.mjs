@@ -414,13 +414,18 @@ try {
       const t = trim.getBoundingClientRect();
       const g = document.querySelector('.year-grid, .week-grid').getBoundingClientRect();
       const inside = g.left >= t.left - 1 && g.top >= t.top - 1 && g.right <= t.right + 1 && g.bottom <= t.bottom + 1;
+      const cellsInside = [...document.querySelectorAll('.week-grid__cell, .year-grid__cell')].every((c) => {
+        const r = c.getBoundingClientRect();
+        return r.left >= g.left - 1 && r.top >= g.top - 1 && r.right <= g.right + 1 && r.bottom <= g.bottom + 1;
+      });
       const noOverflow = trim.scrollWidth <= trim.clientWidth + 1 && trim.scrollHeight <= trim.clientHeight + 1;
-      return { inside, noOverflow, g: [g.left, g.top, g.right, g.bottom].map(Math.round), t: [t.left, t.top, t.right, t.bottom].map(Math.round) };
+      return { inside, cellsInside, noOverflow, g: [g.left, g.top, g.right, g.bottom].map(Math.round), t: [t.left, t.top, t.right, t.bottom].map(Math.round) };
     });
   const matrixCase = async (label, doc, expected, tag) => {
     await seed(doc);
     const fit = await fitsTrim();
     check(`${label}: grid inside trim, no overflow`, fit.inside && fit.noOverflow, `grid ${fit.g} trim ${fit.t}`);
+    check(`${label}: every cell lies inside the grid box`, fit.cellsInside);
     const path = `${OUT}/matrix-${tag}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
     const info = pdfInfo(path);
