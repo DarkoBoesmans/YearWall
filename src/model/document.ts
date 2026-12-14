@@ -186,6 +186,11 @@ export function removeCategory(doc: CalendarDocument, categoryId: string): Calen
   return copy;
 }
 
+/** A validated period copied field by field, so stray keys never reach the document. */
+function rebuildPeriod(period: Period): Period {
+  return period.kind === 'year' ? { kind: 'year' } : ({ kind: period.kind, index: period.index } as Period);
+}
+
 export function parseDocument(input: unknown): ParseResult {
   if (!isObject(input)) return { ok: false, error: 'Document must be an object' };
   if (isFiniteNumber(input.version) && input.version > DOCUMENT_VERSION) {
@@ -216,7 +221,7 @@ export function parseDocument(input: unknown): ParseResult {
         paper: read(poster, 'paper', d.poster.paper, isPaper, 'poster.paper'),
         orientation: read(poster, 'orientation', d.poster.orientation, isOrientation, 'poster.orientation'),
         marginMm: read(poster, 'marginMm', d.poster.marginMm, isFiniteNumber, 'poster.marginMm'),
-        period: isValidPeriod(poster.period) ? { ...poster.period } : d.poster.period,
+        period: isValidPeriod(poster.period) ? rebuildPeriod(poster.period) : d.poster.period,
         bleed: parseBleed(poster.bleed, d.poster.bleed),
         cropMarks: isBoolean(poster.cropMarks) ? poster.cropMarks : d.poster.cropMarks,
       },

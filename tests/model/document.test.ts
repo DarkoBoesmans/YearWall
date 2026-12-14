@@ -285,6 +285,13 @@ describe('migration v2 -> v3 and v3 fields', () => {
     expect(parseDocument(doc)).toEqual({ ok: true, doc });
   });
 
+  it('rebuilds the period from validated fields only', () => {
+    const r = parseDocument({ year: 2027, poster: { period: { kind: 'year', index: 7, junk: true } } });
+    expect(r.ok && r.doc.poster.period).toEqual({ kind: 'year' });
+    const q = parseDocument({ year: 2027, poster: { period: { kind: 'quarter', index: 2, junk: true } } });
+    expect(q.ok && Object.keys(q.doc.poster.period)).toEqual(['kind', 'index']);
+  });
+
   it('falls back to defaults for invalid optional values', () => {
     const r = parseDocument({
       year: 2027,
