@@ -1,4 +1,4 @@
-import type { IsoDate } from '../core/dates';
+import { daysInMonth, type IsoDate } from '../core/dates';
 import { buildMonthGrid, type GridCell, type YearGrid } from '../core/grid';
 import type { DayMark } from '../core/marks';
 import { periodMonths } from '../core/period';
@@ -12,7 +12,7 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
-function renderCell(cell: GridCell, today: IsoDate, marks: DayMark[] | undefined): HTMLElement {
+function renderCell(cell: GridCell, year: number, today: IsoDate, marks: DayMark[] | undefined): HTMLElement {
   const node = el('div', 'year-grid__cell');
   if (cell.date === null) {
     node.classList.add('year-grid__cell--empty');
@@ -24,7 +24,7 @@ function renderCell(cell: GridCell, today: IsoDate, marks: DayMark[] | undefined
   node.append(el('span', 'year-grid__day', String(cell.day)), el('span', 'year-grid__weekday', cell.weekdayInitial));
   if (marks && marks.length > 0) {
     node.title = marks.map((m) => m.label).join(', ');
-    node.append(renderMarks(marks));
+    node.append(renderMarks(marks, 2, { lineStart: cell.day === 1, lineEnd: cell.day === daysInMonth(year, cell.month) }));
   }
   return node;
 }
@@ -34,7 +34,7 @@ export function monthRowsGrid(doc: CalendarDocument): YearGrid {
   return buildMonthGrid(doc.year, periodMonths(doc.poster.period), doc.poster.orientation);
 }
 
-export function renderMonthRows(grid: YearGrid, today: IsoDate, marks: Map<IsoDate, DayMark[]>): HTMLElement {
+export function renderMonthRows(grid: YearGrid, year: number, today: IsoDate, marks: Map<IsoDate, DayMark[]>): HTMLElement {
   const yearGrid = el('div', 'year-grid');
   const corner = el('div', 'year-grid__corner');
   corner.setAttribute('aria-hidden', 'true');
@@ -42,7 +42,7 @@ export function renderMonthRows(grid: YearGrid, today: IsoDate, marks: Map<IsoDa
   for (const label of grid.columnLabels) yearGrid.append(el('div', 'year-grid__label year-grid__label--column', label));
   grid.rows.forEach((row, i) => {
     yearGrid.append(el('div', 'year-grid__label year-grid__label--row', grid.rowLabels[i] ?? ''));
-    for (const c of row) yearGrid.append(renderCell(c, today, c.date === null ? undefined : marks.get(c.date)));
+    for (const c of row) yearGrid.append(renderCell(c, year, today, c.date === null ? undefined : marks.get(c.date)));
   });
   return yearGrid;
 }

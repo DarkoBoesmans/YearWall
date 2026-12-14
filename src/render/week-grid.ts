@@ -42,6 +42,7 @@ function renderCell(
   orientation: Orientation,
   today: IsoDate,
   marks: Map<IsoDate, DayMark[]>,
+  weekday: number,
 ): HTMLElement {
   const node = el('div', 'week-grid__cell');
   if (cell.isWeekend) node.classList.add('week-grid__cell--weekend');
@@ -59,7 +60,7 @@ function renderCell(
   const dayMarks = marks.get(cell.date);
   if (dayMarks && dayMarks.length > 0) {
     node.title = dayMarks.map((m) => m.label).join(', ');
-    node.append(renderMarks(dayMarks));
+    node.append(renderMarks(dayMarks, 2, { lineStart: weekday === 0, lineEnd: weekday === 6 }));
   }
   return node;
 }
@@ -91,7 +92,7 @@ export function renderWeekGrid(
   root.append(corner);
   const cell = (line: number, day: number): HTMLElement | null => {
     const c = grid.lines[line]?.[day];
-    return c ? renderCell(c, orientation, today, marks) : null;
+    return c ? renderCell(c, orientation, today, marks, day) : null;
   };
 
   if (orientation === 'portrait') {

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { DayMark } from '../../src/core/marks';
 import { buildWeekGrid } from '../../src/core/week-grid';
+import { createDefaultDocument } from '../../src/model/document';
+import { wrapBandPosition } from '../../src/render/marks';
+import { monthRowsGrid, renderMonthRows } from '../../src/render/month-rows';
 import { renderWeekGrid } from '../../src/render/week-grid';
 
 const grid = buildWeekGrid({ start: '2027-02-01', end: '2027-03-31' });
@@ -54,5 +58,65 @@ describe('renderWeekGrid landscape edges', () => {
     const mar1 = root.querySelector('[data-date="2027-03-01"]');
     expect(mar1?.classList.contains('week-grid__cell--edge-left')).toBe(true);
     expect(mar1?.classList.contains('week-grid__cell--edge-top')).toBe(false);
+  });
+});
+
+describe('band wrapping on lines', () => {
+  const band = (position: 'start' | 'middle' | 'end' | 'single'): DayMark => ({
+    source: 'event',
+    label: 'Trip',
+    color: '#445566',
+    shape: 'band',
+    position,
+  });
+  const bandOf = (root: HTMLElement, date: string) =>
+    root.querySelector(`[data-date="${date}"] .day-marks__band`)?.className ?? '';
+
+  it('wrapBandPosition maps positions at line edges', () => {
+    expect(wrapBandPosition('middle', true, false)).toBe('start');
+    expect(wrapBandPosition('middle', false, true)).toBe('end');
+    expect(wrapBandPosition('middle', true, true)).toBe('single');
+    expect(wrapBandPosition('middle', false, false)).toBe('middle');
+    expect(wrapBandPosition('end', true, false)).toBe('single');
+    expect(wrapBandPosition('start', false, true)).toBe('single');
+    expect(wrapBandPosition('single', true, true)).toBe('single');
+    expect(wrapBandPosition('start', true, false)).toBe('start');
+    expect(wrapBandPosition('end', false, true)).toBe('end');
+  });
+
+  it('week grid: a range crossing Sunday ends there and restarts on Monday', () => {
+    // 2027-02-03 (Wed) .. 2027-02-10 (Wed); Sun 7th, Mon 8th.
+    const marks = new Map<string, DayMark[]>([
+      ['2027-02-03', [band('start')]],
+      ['2027-02-06', [band('middle')]],
+      ['2027-02-07', [band('middle')]],
+      ['2027-02-08', [band('middle')]],
+      ['2027-02-10', [band('end')]],
+      ['2027-02-14', [band('single')]],
+    ]);
+    const root = renderWeekGrid(grid, 'portrait', marks, '2027-03-04');
+    expect(bandOf(root, '2027-02-03')).toContain('--start');
+    expect(bandOf(root, '2027-02-06')).toContain('--middle');
+    expect(bandOf(root, '2027-02-07')).toContain('--end');
+    expect(bandOf(root, '2027-02-08')).toContain('--start');
+    expect(bandOf(root, '2027-02-10')).toContain('--end');
+    expect(bandOf(root, '2027-02-14')).toContain('--single');
+  });
+
+  it('week grid landscape wraps the same way', () => {
+    const marks = new Map<string, DayMark[]>([['2027-02-07', [band('middle')]], ['2027-02-08', [band('middle')]]]);
+    const root = renderWeekGrid(grid, 'landscape', marks, '2027-03-04');
+    expect(bandOf(root, '2027-02-07')).toContain('--end');
+    expect(bandOf(root, '2027-02-08')).toContain('--start');
+  });
+
+  it('month rows: a range crossing a month boundary ends on the last day and restarts on the 1st', () => {
+    const doc = createDefaultDocument(2027);
+    const mid = band('middle');
+    const marks = new Map<string, DayMark[]>([['2027-01-31', [mid]], ['2027-02-01', [mid]], ['2027-02-02', [mid]]]);
+    const root = renderMonthRows(monthRowsGrid(doc), 2027, '2027-03-04', marks);
+    expect(bandOf(root, '2027-01-31')).toContain('--end');
+    expect(bandOf(root, '2027-02-01')).toContain('--start');
+    expect(bandOf(root, '2027-02-02')).toContain('--middle');
   });
 });

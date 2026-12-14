@@ -10,8 +10,26 @@ function mark(tag: string, className: string, color: string, text?: string): HTM
   return node;
 }
 
+export interface LineEdges {
+  lineStart: boolean;
+  lineEnd: boolean;
+}
+
+/** A band breaks at the end of a line (week or month) and restarts on the next one. */
+export function wrapBandPosition(position: DayMark['position'], lineStart: boolean, lineEnd: boolean): DayMark['position'] {
+  if (position === 'single') return 'single';
+  const continuesBack = position === 'middle' || position === 'end';
+  const continuesOn = position === 'middle' || position === 'start';
+  const hasBefore = continuesBack && !lineStart;
+  const hasAfter = continuesOn && !lineEnd;
+  if (hasBefore && hasAfter) return 'middle';
+  if (hasBefore) return 'end';
+  if (hasAfter) return 'start';
+  return 'single';
+}
+
 /** Marks for one day cell: thin band stripes plus one line of dots with labels. */
-export function renderMarks(marks: DayMark[], maxVisible = 2): HTMLElement {
+export function renderMarks(marks: DayMark[], maxVisible = 2, edges?: LineEdges): HTMLElement {
   const root = document.createElement('div');
   root.className = 'day-marks';
   const labels = marks.map((m) => m.label).join(', ');
@@ -33,6 +51,6 @@ export function renderMarks(marks: DayMark[], maxVisible = 2): HTMLElement {
     if (hidden > 0) line.append(mark('span', 'day-marks__more', 'currentColor', `+${hidden}`));
     root.append(line);
   }
-  for (const b of visibleBands) root.append(mark('div', `day-marks__band day-marks__band--${b.position}`, b.color));
+  for (const b of visibleBands) root.append(mark('div', `day-marks__band day-marks__band--${edges ? wrapBandPosition(b.position, edges.lineStart, edges.lineEnd) : b.position}`, b.color));
   return root;
 }

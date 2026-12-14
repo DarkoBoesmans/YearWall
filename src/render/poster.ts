@@ -77,7 +77,7 @@ export function renderPoster(
 
   const body = usesWeeks(doc)
     ? renderWeekGrid(weekGridModel(doc), weekOrientation(doc), marks, today)
-    : renderMonthRows(monthRowsGrid(doc), today, marks);
+    : renderMonthRows(monthRowsGrid(doc), doc.year, today, marks);
 
   if (doc.poster.period.kind === 'month') {
     header.append(el('p', 'poster__period', MONTH_NAMES[doc.poster.period.index - 1] ?? ''));
