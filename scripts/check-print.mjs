@@ -733,6 +733,37 @@ try {
     check(`notes ${paper} ${orientation} ${position}: text height is a whole number of lines`, Math.abs(lines.ratio - Math.round(lines.ratio)) < 0.02 && Math.round(lines.ratio) >= 1, JSON.stringify(lines));
   }
 
+  // short bottom blocks: habits and Done today stay inside the plan block
+  for (const [paper, orientation] of [['A4', 'landscape'], ['A4', 'portrait']]) {
+    await seed(v4({ poster: { paper, orientation }, blocks: { position: 'bottom', size: 's' }, plan: fullPlan }));
+    const m = await page.evaluate(() => {
+      const block = document.querySelector('.block--plan').getBoundingClientRect();
+      const inside = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.top >= block.top - 0.5 && r.bottom <= block.bottom + 0.5 && r.left >= block.left - 0.5 && r.right <= block.right + 0.5;
+      };
+      const habits = [...document.querySelectorAll('.plan__habit')];
+      const tick = document.querySelector('.plan__habit-tick');
+      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick) };
+    });
+    check(`plan ${paper} ${orientation} bottom S: 4 habit rows and Done today inside the block`, m.habits === 4 && m.habitsIn && m.tick, JSON.stringify(m));
+  }
+
+  // dragging the to-do list's scrollbar does not pan the stage (100 % zoom, A1 so the stage is pannable)
+  await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' }, todos: longTodos }));
+  await page.keyboard.press('1');
+  await page.locator('.todo__list').scrollIntoViewIfNeeded();
+  const listBox = await page.locator('.todo__list').boundingBox();
+  const panBefore = await page.evaluate(() => [document.querySelector('.sheet-stage').scrollLeft, document.querySelector('.sheet-stage').scrollTop]);
+  if (listBox) {
+    await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + 80, { steps: 5 });
+    await page.mouse.up();
+  }
+  const panAfter = await page.evaluate(() => [document.querySelector('.sheet-stage').scrollLeft, document.querySelector('.sheet-stage').scrollTop]);
+  check('dragging inside the to-do list (text area) does not pan the stage', listBox !== null && panBefore.join() === panAfter.join(), `${panBefore} -> ${panAfter}`);
+
   // Fit: the zoom toolbar never covers the poster
   for (const [paper, orientation] of [['A4', 'portrait'], ['A4', 'landscape'], ['A1', 'landscape']]) {
     await seed(v4({ poster: { paper, orientation } }));

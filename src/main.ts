@@ -273,7 +273,9 @@ stage.addEventListener('click', (e) => {
 stage.addEventListener('pointerdown', (e) => {
   const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls');
   const onScrollbar = e.target === stage && (e.offsetX >= stage.clientWidth || e.offsetY >= stage.clientHeight);
-  if (e.button !== 0 || e.pointerType === 'touch' || onToolbar || onScrollbar || !stage.classList.contains('sheet-stage--pannable')) return;
+  // The to-do list scrolls on its own: dragging inside it (its scrollbar included) must not pan the stage.
+  const onTodoList = e.target instanceof Element && e.target.closest('.todo__list') !== null;
+  if (e.button !== 0 || e.pointerType === 'touch' || onToolbar || onScrollbar || onTodoList || !stage.classList.contains('sheet-stage--pannable')) return;
   const start = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop };
   let moved = false;
   const onMove = (m: PointerEvent): void => {

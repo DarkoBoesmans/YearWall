@@ -4,7 +4,7 @@ import { periodLabelWidthMm, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodOptionLabel } from '../core/period';
-import { blockArea } from '../core/blocks';
+import { blockArea, blockMetrics } from '../core/blocks';
 import { dayScaleOf, themeVars, titleScaleOf } from '../themes/theme';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
@@ -180,11 +180,8 @@ export function renderPoster(
     const area = reservedMm(doc);
     body.style.setProperty('--blocks-w', `${area.reservedWidthMm}mm`);
     body.style.setProperty('--blocks-h', `${area.reservedHeightMm}mm`);
-    const pitchMm = Math.max(6, 9 * scale);
+    const { pitchMm, gapMm: blockGapMm, titleMm } = blockMetrics(scale);
     const availableMm = doc.layout.blocks.position === 'right' ? page.heightMm - 2 * marginMm - chrome.headerMm : area.reservedHeightMm;
-    const blockGapMm = Math.max(4, 10 * scale);
-    // Title row: font-size x line-height 1.2 + padding + rule (see .block__title).
-    const titleMm = 1.2 * Math.max(3.6, 8 * scale) + scale + 0.4;
     const heightMm = doc.layout.blocks.position === 'right' ? availableMm : area.reservedHeightMm - blockGapMm;
     body.append(renderBlocks(doc, Math.ceil(availableMm / pitchMm), today, { heightMm, pitchMm, gapMm: blockGapMm, titleMm }));
   }

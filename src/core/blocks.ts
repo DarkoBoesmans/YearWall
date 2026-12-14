@@ -18,6 +18,19 @@ export function parseBlocks(value: unknown): Blocks {
   return { items, position, size };
 }
 
+/** Block row sizes (mm) shared by the renderer and the area floor, so they cannot drift. Keep in step with _blocks.css. */
+export function blockMetrics(scale: number): { pitchMm: number; gapMm: number; titleMm: number } {
+  return {
+    pitchMm: Math.max(6, 9 * scale),
+    gapMm: Math.max(4, 10 * scale),
+    // Title row: font-size x line-height 1.2 + padding + rule (see .block__title).
+    titleMm: 1.2 * Math.max(3.6, 8 * scale) + scale + 0.4,
+  };
+}
+
+/** Rows the Year plan's habits column needs: its label, Q1-Q4 and one spare row. */
+export const PLAN_MIN_ROWS = 6;
+
 const FRACTION: Record<BlockSize, number> = { s: 0.2, m: 0.26, l: 0.32 };
 const floorTenth = (value: number): number => Math.floor(value * 10 + 1e-6) / 10;
 
@@ -27,10 +40,13 @@ const floorTenth = (value: number): number => Math.floor(value * 10 + 1e-6) / 10
  */
 export function blockArea(blocks: Blocks, page: SizeMm, marginMm: number, headerMm: number, scale: number): SizeMm {
   if (blocks.items.length === 0) return { widthMm: 0, heightMm: 0 };
-  const gap = Math.max(4, 10 * scale);
+  const { gapMm: gap, pitchMm, titleMm } = blockMetrics(scale);
   const fraction = FRACTION[blocks.size];
   if (blocks.position === 'right') {
     return { widthMm: floorTenth((page.widthMm - 2 * marginMm) * fraction + gap), heightMm: 0 };
   }
-  return { widthMm: 0, heightMm: floorTenth((page.heightMm - 2 * marginMm - headerMm) * fraction + gap) };
+  const fractional = (page.heightMm - 2 * marginMm - headerMm) * fraction;
+  // The plan block must always have room for its habits: the cells shrink instead.
+  const floor = blocks.items.includes('plan') ? titleMm + PLAN_MIN_ROWS * pitchMm : 0;
+  return { widthMm: 0, heightMm: floorTenth(Math.max(fractional, floor) + gap) };
 }

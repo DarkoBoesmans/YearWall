@@ -43,6 +43,12 @@ describe('planRows', () => {
     expect(planRows(plan, 3 + 4, 2)).toBe(4);
   });
 
+  it('two columns: adventure rows never take rows from the habits column, whatever the budget', () => {
+    const plan = defaultPlan();
+    plan.adventures.items = typed(12);
+    for (let rows = 0; rows <= 14; rows++) expect(planRows(plan, rows, 2)).toBeLessThanOrEqual(Math.max(0, rows - 3));
+  });
+
   it('never goes negative or above the slot cap', () => {
     const plan = defaultPlan();
     plan.adventures.slots = 12;
