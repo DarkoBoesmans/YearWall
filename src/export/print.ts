@@ -1,10 +1,11 @@
-import { pageSize } from '../core/paper';
+import { sheetSize } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
 
 const STYLE_ID = 'yearwall-page';
 
 export function pageRule(doc: CalendarDocument): string {
-  const { widthMm, heightMm } = pageSize(doc.poster.paper, doc.poster.orientation);
+  const { paper, orientation, bleed, cropMarks } = doc.poster;
+  const { widthMm, heightMm } = sheetSize(paper, orientation, bleed, cropMarks).sheet;
   return `@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }`;
 }
 

@@ -1,9 +1,10 @@
 import type { IsoDate } from '../core/dates';
-import { clampCells, fitCells, pageSize, paperScale, type SizeMm } from '../core/paper';
+import { clampCells, fitCells, pageSize, paperScale, sheetSize, type SizeMm } from '../core/paper';
 import { titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { MONTH_NAMES } from '../core/period';
+import { renderCropMarks } from './crop-marks';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
 import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from './week-grid';
 
@@ -65,10 +66,15 @@ export function renderPoster(
   const chrome = chromeMm(scale);
   const cell = clampCells(doc.layout.cell, fittedCell(doc));
 
-  const poster = el('div', 'poster');
+  const { sheet, trimOffsetMm } = sheetSize(paper, orientation, doc.poster.bleed, doc.poster.cropMarks);
+
+  const poster = el('div', doc.poster.bleed.enabled ? 'poster poster--bleed' : 'poster');
   const vars: Record<string, string> = {
     '--page-w': `${page.widthMm}mm`,
     '--page-h': `${page.heightMm}mm`,
+    '--sheet-w': `${sheet.widthMm}mm`,
+    '--sheet-h': `${sheet.heightMm}mm`,
+    '--trim-offset': `${trimOffsetMm}mm`,
     '--cell-w': `${cell.widthMm}mm`,
     '--cell-h': `${cell.heightMm}mm`,
     '--margin': `${marginMm}mm`,
@@ -95,6 +101,9 @@ export function renderPoster(
     header.append(el('p', 'poster__period', MONTH_NAMES[doc.poster.period.index - 1] ?? ''));
   }
 
-  poster.append(header, body);
+  const trim = el('div', 'poster__trim');
+  trim.append(header, body);
+  poster.append(trim);
+  if (doc.poster.cropMarks) poster.append(renderCropMarks(page, trimOffsetMm));
   return poster;
 }

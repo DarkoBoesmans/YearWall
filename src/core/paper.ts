@@ -31,6 +31,24 @@ export function pageSize(paper: Paper, orientation: Orientation): SizeMm {
     : { widthMm: heightMm, heightMm: widthMm };
 }
 
+const CROP_MARK_AREA_MM = 7;
+
+/** The printed sheet: the page plus bleed and/or room for crop marks on every side. */
+export function sheetSize(
+  paper: Paper,
+  orientation: Orientation,
+  bleed: { enabled: boolean; mm: number },
+  cropMarks: boolean,
+): { sheet: SizeMm; trimOffsetMm: number } {
+  const page = pageSize(paper, orientation);
+  let trimOffsetMm = bleed.enabled ? bleed.mm : 0;
+  if (cropMarks) trimOffsetMm = Math.max(trimOffsetMm, CROP_MARK_AREA_MM);
+  return {
+    sheet: { widthMm: page.widthMm + 2 * trimOffsetMm, heightMm: page.heightMm + 2 * trimOffsetMm },
+    trimOffsetMm,
+  };
+}
+
 /** Poster design is in mm at A1; other papers scale with the short side (A1 = 1). */
 export function paperScale(paper: Paper, orientation: Orientation): number {
   const { widthMm, heightMm } = pageSize(paper, orientation);

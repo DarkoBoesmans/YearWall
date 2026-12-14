@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampCells, fitCells, pageSize } from '../../src/core/paper';
+import { clampCells, fitCells, pageSize, sheetSize } from '../../src/core/paper';
 
 const a1 = { widthMm: 841, heightMm: 594 };
 
@@ -78,5 +78,33 @@ describe('clampCells', () => {
   it('keeps smaller values and fills missing ones', () => {
     expect(clampCells({ widthMm: 20 }, f)).toEqual({ widthMm: 20, heightMm: 41.3 });
     expect(clampCells({}, f)).toEqual(f);
+  });
+});
+
+describe('sheetSize', () => {
+  const off = { enabled: false, mm: 3 };
+  const on = { enabled: true, mm: 3 };
+
+  it('equals the page without bleed or crop marks', () => {
+    expect(sheetSize('A1', 'landscape', off, false)).toEqual({ sheet: a1, trimOffsetMm: 0 });
+  });
+
+  it('adds the bleed on every side', () => {
+    expect(sheetSize('A1', 'landscape', on, false)).toEqual({
+      sheet: { widthMm: 847, heightMm: 600 },
+      trimOffsetMm: 3,
+    });
+  });
+
+  it('crop marks without bleed need 7 mm per side', () => {
+    expect(sheetSize('A1', 'landscape', off, true)).toEqual({
+      sheet: { widthMm: 855, heightMm: 608 },
+      trimOffsetMm: 7,
+    });
+  });
+
+  it('crop marks with a small bleed still use 7 mm, a large bleed wins', () => {
+    expect(sheetSize('A3', 'landscape', on, true).trimOffsetMm).toBe(7);
+    expect(sheetSize('A3', 'landscape', { enabled: true, mm: 10 }, true).trimOffsetMm).toBe(10);
   });
 });

@@ -1,0 +1,11 @@
+/* Crop marks sit in the sheet's bleed / mark area, outside the trim. Positions are set inline in mm. */
+.crop-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.crop-marks__line {
+  position: absolute;
+  background: #000;
+}

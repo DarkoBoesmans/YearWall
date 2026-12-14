@@ -1,11 +1,28 @@
+/* The poster is the printed sheet (trim + bleed / crop-mark area); .poster__trim is the finished page inside it. */
 .poster {
+  position: relative;
+  width: var(--sheet-w, var(--page-w));
+  height: var(--sheet-h, var(--page-h));
+  background: #fff;
+  color: var(--color-ink);
+  overflow: hidden;
+  transform-origin: top left;
+}
+
+/* Bleed on: the paper colour runs to the sheet edge. */
+.poster--bleed {
+  background: var(--color-paper);
+}
+
+.poster__trim {
+  position: absolute;
+  left: var(--trim-offset, 0mm);
+  top: var(--trim-offset, 0mm);
   width: var(--page-w);
   height: var(--page-h);
   padding: var(--margin);
   background: var(--color-paper);
-  color: var(--color-ink);
   overflow: hidden;
-  transform-origin: top left;
 }
 
 /* Header budget at A1 (60mm = --header-h; everything scales with --paper-scale, header floor 22mm), border-box):

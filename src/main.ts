@@ -93,8 +93,8 @@ function applyZoom(): void {
   const poster = stage.querySelector<HTMLElement>('.poster');
   if (!poster) return;
   const pxPerMm = CSS_PX_PER_INCH / MM_PER_INCH;
-  const w = parseFloat(poster.style.getPropertyValue('--page-w')) * pxPerMm;
-  const h = parseFloat(poster.style.getPropertyValue('--page-h')) * pxPerMm;
+  const w = parseFloat(poster.style.getPropertyValue('--sheet-w')) * pxPerMm;
+  const h = parseFloat(poster.style.getPropertyValue('--sheet-h')) * pxPerMm;
   const pad = stagePadding();
   const availW = Math.max(stage.clientWidth - pad.x * 2 - 1, 100);
   const availH = Math.max(stage.clientHeight - pad.y * 2 - 1, 100);
