@@ -9,7 +9,7 @@ export interface ChoiceGroup<T extends string> {
   disabled: boolean;
 }
 
-/** A segmented radio group for choices of two or three options. Longer lists belong in a select. */
+/** A segmented radio group for two to four short options. Longer lists belong in a select. */
 export function choiceGroup<T extends string>(
   name: string,
   legend: string,

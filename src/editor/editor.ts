@@ -137,7 +137,21 @@ export function mountEditor(
     printHint,
     status,
   );
-  const layoutPanel = mountLayoutPanel(doc, (slice) => emit({ ...current, poster: slice.poster, layout: { ...current.layout, grid: slice.layout.grid } }));
+  // The panel owns paper, orientation, period, bleed, crop marks and the grid; merge only those into the current document.
+  const layoutPanel = mountLayoutPanel(doc, ({ poster, layout }) =>
+    emit({
+      ...current,
+      poster: {
+        ...current.poster,
+        paper: poster.paper,
+        orientation: poster.orientation,
+        period: poster.period,
+        bleed: poster.bleed,
+        cropMarks: poster.cropMarks,
+      },
+      layout: { ...current.layout, grid: layout.grid },
+    }),
+  );
   form.append(heading, settings, layoutPanel.root);
   // The panel owns events, categories and sources; merge only those into the editor's document.
   const dataPanel = mountDataPanel(form, doc, (next) =>

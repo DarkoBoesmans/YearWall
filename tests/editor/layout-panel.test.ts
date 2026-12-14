@@ -82,6 +82,28 @@ describe('layout panel', () => {
     expect(last().poster.cropMarks).toBe(true);
   });
 
+  it('clamps a bleed outside 0-10 mm on change and shows the clamped value', () => {
+    const { q, last } = setup();
+    q<HTMLInputElement>('[name=bleed]').click();
+    const mm = q<HTMLInputElement>('[name=bleedMm]');
+    for (const [typed, clamped] of [['25', 10], ['-3', 0]] as const) {
+      mm.value = typed;
+      mm.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(mm.value).toBe(String(clamped));
+      expect(last().poster.bleed.mm).toBe(clamped);
+    }
+  });
+
+  it('keeps title and subtitle typed earlier when the layout changes', () => {
+    const { q, last } = setup();
+    const title = q<HTMLInputElement>('[name=title]');
+    title.value = 'Kept';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    q<HTMLInputElement>('[name=paper][value=A3]').click();
+    expect(last().title).toBe('Kept');
+    expect(last().poster.paper).toBe('A3');
+  });
+
   it('refreshes the max cell hints when the layout changes', () => {
     const { root, q } = setup();
     const hint = () => root.querySelector('.editor__hint')?.textContent;
@@ -90,8 +112,8 @@ describe('layout panel', () => {
     expect(hint()).not.toBe(before);
   });
 
-  it('keeps the base stylesheet rule that makes [hidden] win over component display rules', async () => {
+  it('keeps the utilities stylesheet rule that makes [hidden] win over component display rules', async () => {
     const { readFileSync } = await import('node:fs');
-    expect(readFileSync('src/styles/elements/_base.css', 'utf8')).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+    expect(readFileSync('src/styles/utilities/_hidden.css', 'utf8')).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   });
 });

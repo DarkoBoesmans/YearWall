@@ -180,11 +180,21 @@ export function mountLayoutPanel(
     poster = { ...poster, bleed: { ...poster.bleed, enabled: bleed.input.checked } };
     emit();
   });
+  const setBleedMm = (n: number) => {
+    poster = { ...poster, bleed: { ...poster.bleed, mm: n } };
+    emit();
+  };
+  // While typing, only in-range numbers apply; on change/blur anything else is clamped and shown.
   bleedMm.addEventListener('input', () => {
     const n = Number(bleedMm.value);
     if (bleedMm.value.trim() === '' || !Number.isFinite(n) || n < 0 || n > MAX_BLEED_MM) return;
-    poster = { ...poster, bleed: { ...poster.bleed, mm: n } };
-    emit();
+    setBleedMm(n);
+  });
+  bleedMm.addEventListener('change', () => {
+    const n = Number(bleedMm.value);
+    const clamped = bleedMm.value.trim() === '' || !Number.isFinite(n) ? poster.bleed.mm : Math.min(MAX_BLEED_MM, Math.max(0, n));
+    bleedMm.value = String(clamped);
+    if (clamped !== poster.bleed.mm) setBleedMm(clamped);
   });
 
   const crop = checkbox('cropMarks', 'Crop marks', poster.cropMarks);
