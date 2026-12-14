@@ -210,7 +210,7 @@ stage.addEventListener(
   true,
 );
 stage.addEventListener('click', (e) => {
-  const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date]') : null;
+  const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date], .week-grid__cell[data-date]') : null;
   if (cell?.dataset['date']) editor?.focusDate(cell.dataset['date']);
 });
 

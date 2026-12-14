@@ -137,3 +137,28 @@ describe('renderPoster', () => {
     });
   });
 });
+
+describe('renderPoster layouts', () => {
+  const portrait = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
+
+  it('uses the week grid for layout.grid weeks', () => {
+    const poster = renderPoster({ ...portrait, layout: { ...portrait.layout, grid: 'weeks' } }, '2027-03-04');
+    expect(poster.querySelector('.year-grid')).toBeNull();
+    expect(poster.querySelector('.week-grid--portrait')).not.toBeNull();
+    expect(poster.style.getPropertyValue('--grid-cols')).toBe('7');
+    expect(poster.style.getPropertyValue('--grid-rows')).toBe('53');
+  });
+
+  it('always uses the week grid for a month period', () => {
+    const may = { ...doc, poster: { ...doc.poster, period: { kind: 'month' as const, index: 5 } } };
+    const poster = renderPoster(may, '2027-03-04');
+    expect(poster.querySelector('.week-grid--landscape')).not.toBeNull();
+    expect(poster.querySelectorAll('[data-date]')).toHaveLength(31);
+    expect(poster.style.getPropertyValue('--grid-rows')).toBe('7');
+  });
+
+  it('month rows show only the period months', () => {
+    const q1 = { ...doc, poster: { ...doc.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
+    expect(renderPoster(q1, '2027-03-04').querySelectorAll('.year-grid__cell')).toHaveLength(3 * 31);
+  });
+});
