@@ -58,9 +58,9 @@ try {
   // a) screenshots
   await page.fill(TITLE, 'Persist me');
   await page.screenshot({ path: `${OUT}/yearwall-landscape.png` });
-  await page.selectOption('[name=orientation]', 'portrait');
+  await page.check(`[name=orientation][value=portrait]`);
   await page.screenshot({ path: `${OUT}/yearwall-portrait.png` });
-  await page.selectOption('[name=orientation]', 'landscape');
+  await page.check(`[name=orientation][value=landscape]`);
 
   // b) persistence
   await page.reload();
@@ -77,7 +77,7 @@ try {
   ];
   for (const [orientation, kind, title, w, h] of longTitles) {
     const label = `${orientation} 120-char ${kind} title`;
-    await page.selectOption('[name=orientation]', orientation);
+    await page.check(`[name=orientation][value=${orientation}]`);
     await page.fill(TITLE, title);
     const t = await page.$eval('.poster__title', (e) => ({ s: e.scrollHeight, c: e.clientHeight }));
     check(`${label} not clipped`, t.s <= t.c + 1, `scrollHeight ${t.s}, clientHeight ${t.c}`);
@@ -98,7 +98,7 @@ try {
       `${lt.pages} page(s), ${lt.wMm.toFixed(1)} x ${lt.hMm.toFixed(1)} mm`,
     );
   }
-  await page.selectOption('[name=orientation]', 'landscape');
+  await page.check(`[name=orientation][value=landscape]`);
   await page.fill(TITLE, 'Persist me');
 
   // d) print emulation
@@ -129,7 +129,7 @@ try {
 
   // e) PDFs straight after an orientation change, without clicking Print (window.print is a no-op headless)
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
-    await page.selectOption('[name=orientation]', orientation);
+    await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
     const info = pdfInfo(path);
@@ -206,7 +206,7 @@ try {
     })));
   await page.emulateMedia({ media: null });
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
-    await page.selectOption('[name=orientation]', orientation);
+    await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-data-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
     const info = pdfInfo(path);
@@ -354,14 +354,14 @@ try {
   check('print after zoom 200% and scrolled bottom-right: poster starts at ~0,0', Math.abs(printState.posterAt.left) <= 1 && Math.abs(printState.posterAt.top) <= 1, `${printState.posterAt.left}, ${printState.posterAt.top}`);
   await page.emulateMedia({ media: null });
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
-    await page.selectOption('[name=orientation]', orientation);
+    await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-zoomed-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
     const info = pdfInfo(path);
     check(`zoomed 200% ${orientation} PDF is 1 page, ${w} x ${h} mm`, info.pages === 1 && Math.abs(info.wMm - w) <= 1 && Math.abs(info.hMm - h) <= 1,
       `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
   }
-  await page.selectOption('[name=orientation]', 'landscape');
+  await page.check(`[name=orientation][value=landscape]`);
 
   // zoom survives a reload
   await btn('Actual size').click();

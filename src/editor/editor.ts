@@ -3,6 +3,7 @@ import type { IsoDate } from '../core/dates';
 import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountDataPanel } from './data-panel';
+import { choiceGroup } from './choice';
 
 function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -89,21 +90,15 @@ export function mountEditor(
   const subtitle = input('subtitle', 'text', doc.subtitle);
   subtitle.addEventListener('input', () => emit({ ...current, subtitle: subtitle.value }));
 
-  const orientation = document.createElement('select');
-  orientation.name = 'orientation';
-  orientation.className = 'editor__input';
-  for (const [value, label] of [
-    ['landscape', 'Landscape'],
-    ['portrait', 'Portrait'],
-  ] as const) {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = label;
-    orientation.append(option);
-  }
-  orientation.value = doc.poster.orientation;
-  orientation.addEventListener('change', () =>
-    emit({ ...current, poster: { ...current.poster, orientation: orientation.value as Orientation } }),
+  const orientation = choiceGroup<Orientation>(
+    'orientation',
+    'Orientation',
+    [
+      { value: 'landscape', label: 'Landscape' },
+      { value: 'portrait', label: 'Portrait' },
+    ],
+    doc.poster.orientation,
+    (value) => emit({ ...current, poster: { ...current.poster, orientation: value } }),
   );
 
   const cellInput = (name: string, key: 'widthMm' | 'heightMm') => {
@@ -149,7 +144,7 @@ export function mountEditor(
     field('Year', year),
     field('Title', title),
     field('Subtitle', subtitle),
-    field('Orientation', orientation),
+    orientation.root,
     sizes,
     print,
     printHint,

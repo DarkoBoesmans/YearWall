@@ -4,6 +4,7 @@ import { createDefaultDocument, type CalendarDocument } from '../../src/model/do
 
 function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
   const root = document.createElement('div');
+  document.body.append(root);
   const onChange = vi.fn<(d: CalendarDocument) => void>();
   const onPrint = vi.fn();
   const editor = mountEditor(root, doc, onChange, onPrint);
@@ -53,8 +54,8 @@ describe('mountEditor', () => {
   });
 
   it('updates orientation', () => {
-    const { q, type, onChange } = setup();
-    type(q<HTMLSelectElement>('[name=orientation]'), 'portrait');
+    const { q, onChange } = setup();
+    q<HTMLInputElement>('[name=orientation][value=portrait]').click();
     expect(last(onChange).poster.orientation).toBe('portrait');
   });
 
@@ -74,12 +75,12 @@ describe('mountEditor', () => {
   });
 
   it('shows the maximum cell size and updates it when the orientation changes', () => {
-    const { q, type, root } = setup();
+    const { q, root } = setup();
     const hints = () => [...root.querySelectorAll('.editor__hint')].map((n) => n.textContent);
     const before = hints();
     expect(before).toHaveLength(2);
     expect(before.every((t) => /^Max \d+(\.\d)? mm$/.test(t ?? ''))).toBe(true);
-    type(q<HTMLSelectElement>('[name=orientation]'), 'portrait');
+    q<HTMLInputElement>('[name=orientation][value=portrait]').click();
     expect(hints()).not.toEqual(before);
   });
 

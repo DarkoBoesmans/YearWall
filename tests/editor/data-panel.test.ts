@@ -33,7 +33,7 @@ describe('mountDataPanel', () => {
 
   it('adds a birthday as a yearly event with sinceYear', () => {
     const { q, set, clickButton, onChange } = setup();
-    set(q('[name=type]'), 'birthday', 'change');
+    q<HTMLInputElement>('[name=type][value=birthday]').click();
     set(q('[name=eventTitle]'), 'Ana');
     set(q('[name=date]'), '1990-02-14');
     clickButton('Add');
@@ -43,14 +43,14 @@ describe('mountDataPanel', () => {
 
   it('prefers Born in over the date year, and omits sinceYear for a future date', () => {
     const a = setup();
-    a.set(a.q('[name=type]'), 'birthday', 'change');
+    a.q<HTMLInputElement>('[name=type][value=birthday]').click();
     a.set(a.q('[name=eventTitle]'), 'Bo');
     a.set(a.q('[name=date]'), '2027-03-01');
     a.set(a.q('[name=bornIn]'), '2000');
     a.clickButton('Add');
     expect(last(a.onChange).events[0]).toMatchObject({ sinceYear: 2000 });
     const b = setup();
-    b.set(b.q('[name=type]'), 'birthday', 'change');
+    b.q<HTMLInputElement>('[name=type][value=birthday]').click();
     b.set(b.q('[name=eventTitle]'), 'Cy');
     b.set(b.q('[name=date]'), '2027-03-01');
     b.clickButton('Add');
@@ -59,7 +59,7 @@ describe('mountDataPanel', () => {
 
   it('adds a vacation range and rejects To before From', () => {
     const { q, set, clickButton, onChange, root } = setup();
-    set(q('[name=type]'), 'vacation', 'change');
+    q<HTMLInputElement>('[name=type][value=vacation]').click();
     set(q('[name=eventTitle]'), 'Spain');
     set(q('[name=from]'), '2027-07-10');
     set(q('[name=to]'), '2027-07-01');
@@ -164,8 +164,8 @@ describe('mountDataPanel', () => {
   });
 
   it('emits school holiday settings', () => {
-    const { q, set, onChange } = setup();
-    set(q('[name=community]'), 'BE-FR', 'change');
+    const { q, onChange } = setup();
+    q<HTMLInputElement>('[name=community][value=BE-FR]').click();
     expect(last(onChange).sources.schoolHolidays).toEqual({ enabled: true, community: 'BE-FR' });
     const box = q<HTMLInputElement>('[name=schoolHolidays]');
     box.checked = false;
@@ -182,8 +182,8 @@ describe('mountDataPanel', () => {
   });
 
   it('focusDate on Vacation fills From, then To', () => {
-    const { q, set, handle } = setup();
-    set(q('[name=type]'), 'vacation', 'change');
+    const { q, handle } = setup();
+    q<HTMLInputElement>('[name=type][value=vacation]').click();
     handle.focusDate('2027-07-01');
     handle.focusDate('2027-07-10');
     expect(q<HTMLInputElement>('[name=from]').value).toBe('2027-07-01');
@@ -207,7 +207,7 @@ describe('mountDataPanel', () => {
 
   it('rejects a Vacation range that misses the viewed year but accepts one that overlaps', () => {
     const { q, set, clickButton, onChange, root } = setup();
-    set(q('[name=type]'), 'vacation', 'change');
+    q<HTMLInputElement>('[name=type][value=vacation]').click();
     set(q('[name=eventTitle]'), 'Away');
     set(q('[name=from]'), '2025-07-01');
     set(q('[name=to]'), '2025-07-10');
@@ -224,12 +224,12 @@ describe('mountDataPanel', () => {
     const doc = createDefaultDocument(2027);
     doc.categories = doc.categories.filter((c) => c.id === 'event');
     const { q, set, clickButton, onChange } = setup(doc);
-    set(q('[name=type]'), 'birthday', 'change');
+    q<HTMLInputElement>('[name=type][value=birthday]').click();
     set(q('[name=eventTitle]'), 'Ana');
     set(q('[name=date]'), '2027-02-14');
     clickButton('Add');
     expect(last(onChange).events[0]?.categoryId).toBe('event');
-    set(q('[name=type]'), 'vacation', 'change');
+    q<HTMLInputElement>('[name=type][value=vacation]').click();
     set(q('[name=eventTitle]'), 'Away');
     set(q('[name=from]'), '2027-07-01');
     set(q('[name=to]'), '2027-07-02');
