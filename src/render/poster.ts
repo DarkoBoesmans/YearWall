@@ -1,5 +1,5 @@
 import type { IsoDate } from '../core/dates';
-import { clampCells, fitCells, pageSize, type SizeMm } from '../core/paper';
+import { clampCells, fitCells, pageSize, paperScale, type SizeMm } from '../core/paper';
 import { titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
@@ -10,6 +10,17 @@ import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from '.
 const HEADER_MM = 60;
 const LABEL_COLUMN_MM = 20;
 const LABEL_ROW_MM = 8;
+
+const tenth = (value: number): number => Math.round(value * 10) / 10;
+
+/** Header, label rail and label row (mm): A1 sizes scaled to the paper, with floors for A4. */
+export function chromeMm(scale: number): { headerMm: number; labelColumnMm: number; labelRowMm: number } {
+  return {
+    headerMm: tenth(Math.max(22, HEADER_MM * scale)),
+    labelColumnMm: tenth(Math.max(7, LABEL_COLUMN_MM * scale)),
+    labelRowMm: tenth(Math.max(4, LABEL_ROW_MM * scale)),
+  };
+}
 
 function usesWeeks(doc: CalendarDocument): boolean {
   return doc.layout.grid === 'weeks' || doc.poster.period.kind === 'month';
@@ -35,12 +46,10 @@ export function fittedCell(doc: CalendarDocument): SizeMm {
   return fitCells({
     page: pageSize(paper, orientation),
     marginMm,
-    headerMm: HEADER_MM,
     columns,
     rows,
     gutterMm: doc.layout.gutterMm,
-    labelColumnMm: LABEL_COLUMN_MM,
-    labelRowMm: LABEL_ROW_MM,
+    ...chromeMm(paperScale(paper, orientation)),
   });
 }
 
@@ -52,6 +61,8 @@ export function renderPoster(
   const { paper, orientation, marginMm } = doc.poster;
   const page = pageSize(paper, orientation);
   const { columns, rows } = shapeOf(doc);
+  const scale = paperScale(paper, orientation);
+  const chrome = chromeMm(scale);
   const cell = clampCells(doc.layout.cell, fittedCell(doc));
 
   const poster = el('div', 'poster');
@@ -62,10 +73,11 @@ export function renderPoster(
     '--cell-h': `${cell.heightMm}mm`,
     '--margin': `${marginMm}mm`,
     '--gutter': `${doc.layout.gutterMm}mm`,
-    '--title-size': `${titleSizeMm(doc.title.length, page.widthMm - 2 * marginMm)}mm`,
-    '--header-h': `${HEADER_MM}mm`,
-    '--label-col-w': `${LABEL_COLUMN_MM}mm`,
-    '--label-row-h': `${LABEL_ROW_MM}mm`,
+    '--paper-scale': String(Math.round(scale * 1000) / 1000),
+    '--title-size': `${titleSizeMm(doc.title.length, page.widthMm - 2 * marginMm, scale)}mm`,
+    '--header-h': `${chrome.headerMm}mm`,
+    '--label-col-w': `${chrome.labelColumnMm}mm`,
+    '--label-row-h': `${chrome.labelRowMm}mm`,
     '--grid-cols': String(columns),
     '--grid-rows': String(rows),
   };

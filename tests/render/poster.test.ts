@@ -166,3 +166,40 @@ describe('renderPoster layouts', () => {
     expect(renderPoster(q1, '2027-03-04').querySelectorAll('.year-grid__cell')).toHaveLength(3 * 31);
   });
 });
+
+describe('renderPoster paper scale', () => {
+  const on = (paper: 'A4' | 'A3' | 'A2' | 'A1', orientation: 'landscape' | 'portrait' = 'landscape') =>
+    renderPoster({ ...doc, poster: { ...doc.poster, paper, orientation } }, '2027-03-04');
+  const mm = (poster: HTMLElement, name: string) => parseFloat(poster.style.getPropertyValue(name));
+
+  it('sets --paper-scale from the short side (A1 = 1)', () => {
+    expect(mm(on('A1'), '--paper-scale')).toBe(1);
+    expect(mm(on('A2'), '--paper-scale')).toBeCloseTo(0.707, 2);
+    expect(mm(on('A3'), '--paper-scale')).toBeCloseTo(0.5, 2);
+    expect(mm(on('A4'), '--paper-scale')).toBeCloseTo(0.354, 2);
+    expect(mm(on('A4', 'portrait'), '--paper-scale')).toBeCloseTo(0.354, 2);
+  });
+
+  it('keeps A1 chrome unchanged and floors it on A4', () => {
+    const a1 = on('A1');
+    expect([mm(a1, '--header-h'), mm(a1, '--label-col-w'), mm(a1, '--label-row-h')]).toEqual([60, 20, 8]);
+    const a4 = on('A4');
+    expect(mm(a4, '--header-h')).toBe(22);
+    expect(mm(a4, '--label-col-w')).toBe(7.1);
+    expect(mm(a4, '--label-row-h')).toBe(4);
+  });
+
+  it('never sets a title below 8 mm, even for a long title on A4 portrait', () => {
+    const long = renderPoster(
+      { ...doc, title: 'x'.repeat(120), poster: { ...doc.poster, paper: 'A4', orientation: 'portrait' } },
+      '2027-03-04',
+    );
+    expect(mm(long, '--title-size')).toBeGreaterThanOrEqual(8);
+    expect(mm(on('A4'), '--title-size')).toBeGreaterThanOrEqual(8);
+  });
+
+  it('gives A4 cells that fit the page', () => {
+    const a4 = on('A4');
+    expect(mm(a4, '--cell-w') * 31 + mm(a4, '--label-col-w')).toBeLessThanOrEqual(297 - 2 * doc.poster.marginMm);
+  });
+});

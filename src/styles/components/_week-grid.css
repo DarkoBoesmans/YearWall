@@ -18,7 +18,7 @@
 /* Weekday initials: header row (portrait) or left column (landscape). */
 .week-grid__label {
   justify-content: center;
-  font-size: 4.2mm;
+  font-size: max(2.2mm, calc(4.2mm * var(--paper-scale)));
   letter-spacing: 0.04em;
   color: var(--color-ink-soft);
 }
@@ -29,23 +29,24 @@
 
 .week-grid__rail {
   align-items: flex-start;
-  padding: 1mm 2mm 0;
+  padding: calc(1mm * var(--paper-scale)) calc(2mm * var(--paper-scale)) 0;
 }
 
 /* Month name sits on the week its 1st falls in. */
 .week-grid__rail-label {
   font-family: var(--font-display);
-  font-size: 5.6mm;
+  font-size: max(2.4mm, calc(5.6mm * var(--paper-scale)));
   line-height: 1;
   color: var(--color-ink);
 }
 
 .week-grid__cell {
   position: relative;
+  container-type: inline-size;
   display: flex;
   align-items: baseline;
-  gap: 1.2mm;
-  padding: 0.8mm 1.2mm;
+  gap: calc(1.2mm * var(--paper-scale));
+  padding: calc(0.8mm * var(--paper-scale)) calc(1.2mm * var(--paper-scale));
   overflow: hidden;
   border-right: var(--line-width) solid var(--color-line);
   border-bottom: var(--line-width) solid var(--color-line);
@@ -65,17 +66,24 @@
 }
 
 .week-grid__day {
-  font-size: clamp(3.4mm, calc(min(var(--cell-w), var(--cell-h)) * 0.28), 14mm);
+  font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * 0.28), 14mm);
   line-height: 1;
   color: var(--color-ink);
 }
 
 .week-grid__month {
-  font-size: clamp(2.6mm, calc(min(var(--cell-w), var(--cell-h)) * 0.09), 5mm);
+  font-size: clamp(1.8mm, calc(min(var(--cell-w), var(--cell-h)) * 0.09), 5mm);
   line-height: 1;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-ink-soft);
+}
+
+/* Narrow cells (landscape weeks): the rail already names the month, so drop the small tag. */
+@container (max-width: 9mm) {
+  .week-grid__month {
+    display: none;
+  }
 }
 
 .week-grid__cell--weekend {

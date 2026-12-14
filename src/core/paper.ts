@@ -31,6 +31,12 @@ export function pageSize(paper: Paper, orientation: Orientation): SizeMm {
     : { widthMm: heightMm, heightMm: widthMm };
 }
 
+/** Poster design is in mm at A1; other papers scale with the short side (A1 = 1). */
+export function paperScale(paper: Paper, orientation: Orientation): number {
+  const { widthMm, heightMm } = pageSize(paper, orientation);
+  return Math.min(widthMm, heightMm) / PORTRAIT_MM.A1.widthMm;
+}
+
 /** Round down to 0.1 mm, tolerating float error so exact values stay exact. */
 function floorTenth(value: number): number {
   return Math.floor(value * 10 + 1e-9) / 10;

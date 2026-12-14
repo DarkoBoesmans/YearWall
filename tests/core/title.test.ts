@@ -22,3 +22,11 @@ describe('titleSizeMm', () => {
     expect(titleSizeMm(500, 564)).toBe(10);
   });
 });
+
+describe('titleSizeMm scaling', () => {
+  it('scales the steps with the paper and floors at 8 mm', () => {
+    expect(titleSizeMm(10, 811, 0.707)).toBeCloseTo(14.1, 1);
+    expect(titleSizeMm(10, 270, 0.354)).toBe(8);
+    expect(titleSizeMm(500, 100, 0.354)).toBe(8);
+  });
+});
