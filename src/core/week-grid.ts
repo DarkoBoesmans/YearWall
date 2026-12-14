@@ -1,4 +1,5 @@
-import { type IsoDate, toIsoDate, weekdayIndex } from './dates';
+import { daysInMonth, type IsoDate, toIsoDate, weekdayIndex } from './dates';
+import { type Period, periodMonths } from './period';
 
 export interface WeekCellEdges {
   top: boolean;
@@ -14,11 +15,14 @@ export interface WeekCell {
   isWeekend: boolean;
   isMonthStart: boolean;
   edges: WeekCellEdges;
+  /** True where the neighbour is an outside (blank) cell or does not exist (grid edge). */
+  outer: WeekCellEdges;
 }
 
 export interface WeekGrid {
   lines: WeekCell[][];
-  monthStarts: { month: number; line: number }[];
+  /** One label per month, on the line holding most of its days (the earlier line on a tie). */
+  monthLabels: { month: number; line: number }[];
 }
 
 const DAY_MS = 86_400_000;
@@ -58,15 +62,25 @@ export function buildWeekGrid(range: { start: IsoDate; end: IsoDate }): WeekGrid
     return a !== undefined && b !== undefined && a.date !== null && b.date !== null && a.month !== b.month;
   };
 
+  const outside = (i: number, inRow: boolean): boolean => {
+    if (!inRow) return true;
+    const a = slots[i];
+    return a === undefined || a.date === null;
+  };
+
   const lines: WeekCell[][] = [];
-  const monthStarts: { month: number; line: number }[] = [];
+  const dayCounts = new Map<number, number[]>();
   slots.forEach((slot, i) => {
     const line = Math.floor(i / 7);
     const col = i % 7;
     if (col === 0) lines.push([]);
     const inRange = slot.date !== null;
     const isMonthStart = inRange && slot.day === 1;
-    if (isMonthStart) monthStarts.push({ month: slot.month, line });
+    if (inRange) {
+      const counts = dayCounts.get(slot.month) ?? Array.from({ length: lineCount }, () => 0);
+      counts[line] = (counts[line] ?? 0) + 1;
+      dayCounts.set(slot.month, counts);
+    }
     lines[line]?.push({
       date: slot.date,
       day: slot.day,
@@ -79,8 +93,39 @@ export function buildWeekGrid(range: { start: IsoDate; end: IsoDate }): WeekGrid
         left: col > 0 && differs(i, i - 1),
         right: col < 6 && differs(i, i + 1),
       },
+      outer: {
+        top: outside(i - 7, i - 7 >= 0),
+        bottom: outside(i + 7, i + 7 < slots.length),
+        left: outside(i - 1, col > 0),
+        right: outside(i + 1, col < 6),
+      },
     });
   });
 
-  return { lines, monthStarts };
+  const monthLabels = [...dayCounts.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([month, counts]) => ({ month, line: counts.indexOf(Math.max(...counts)) }));
+
+  return { lines, monthLabels };
+}
+
+/** Divisors of the month count, at most 6: the possible segment counts. */
+export function segmentCandidates(monthCount: number): number[] {
+  return Array.from({ length: Math.min(6, monthCount) }, (_, i) => i + 1).filter((k) => monthCount % k === 0);
+}
+
+/**
+ * Splits the period's months into k equal consecutive groups, each its own week grid.
+ * A week crossing a group boundary appears in both, blank outside its own group.
+ */
+export function buildWeekSegments(year: number, period: Period, k: number): WeekGrid[] {
+  const months = periodMonths(period);
+  const size = Math.max(1, Math.floor(months.length / Math.max(1, k)));
+  const groups: number[][] = [];
+  for (let i = 0; i < months.length; i += size) groups.push(months.slice(i, i + size));
+  return groups.map((group) => {
+    const first = group[0] ?? 1;
+    const last = group[group.length - 1] ?? first;
+    return buildWeekGrid({ start: toIsoDate(year, first, 1), end: toIsoDate(year, last, daysInMonth(year, last)) });
+  });
 }

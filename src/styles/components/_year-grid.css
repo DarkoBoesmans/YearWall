@@ -34,6 +34,15 @@
   border-bottom: var(--line-width) solid var(--color-line);
 }
 
+/* Beside a non-existent day (30 Feb) the cell draws its own top/left line. */
+.year-grid__cell--outer-top {
+  border-top: var(--line-width) solid var(--color-line);
+}
+
+.year-grid__cell--outer-left {
+  border-left: var(--line-width) solid var(--color-line);
+}
+
 .year-grid__day {
   font-size: max(2.2mm, calc(3.4mm * var(--paper-scale)));
   line-height: 1;

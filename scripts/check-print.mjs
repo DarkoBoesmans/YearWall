@@ -484,8 +484,10 @@ try {
     check(`${label}: nothing overflows the trim or header${paper === 'A1' ? ', title not clipped' : ''}`, m.inside && !m.headerOverflow && (paper !== 'A1' || !m.titleClipped), JSON.stringify(m));
   }
 
-  // compact cells (A4 portrait weeks): holiday dot and school-holiday band both stay visible
-  await seed(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }));
+  // compact cells (A4 portrait weeks, cell height set to 7 mm; segments make the fitted cell taller than 8 mm): holiday dot and school-holiday band both stay visible
+  const compactDoc = v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' });
+  compactDoc.layout.cell = { heightMm: 7 };
+  await seed(compactDoc);
   check('A4 portrait weeks: poster is compact', await page.locator('.poster--compact').count() === 1);
   const weekCell = (date) => `.week-grid__cell[data-date="${date}"]`;
   for (const [m, d] of [[1, 1], [4, 6], [7, 21], [8, 15], [12, 25]]) {

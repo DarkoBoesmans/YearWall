@@ -3,9 +3,10 @@ import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, t
 import { periodLabelWidthMm, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
-import { periodOptionLabel } from '../core/period';
+import { periodMonths, periodOptionLabel } from '../core/period';
 import { renderCropMarks } from './crop-marks';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
+import { segmentCandidates, type WeekGrid } from '../core/week-grid';
 import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from './week-grid';
 
 const HEADER_MM = 60;
@@ -36,14 +37,60 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
+/** Cell aspect (width / height) the segment count aims for: a little wider than tall, so day numbers and marks have room. */
+const TARGET_ASPECT = 1.2;
+
+/** Fitted cell for week segments: portrait repeats the label column per segment, landscape the label row. */
+function fitWeekCell(doc: CalendarDocument, segments: WeekGrid[]): SizeMm {
+  const { paper, orientation, marginMm } = doc.poster;
+  const { columns, rows } = weekGridShape(segments, weekOrientation(doc));
+  const chrome = chromeMm(paperScale(paper, orientation));
+  const portrait = weekOrientation(doc) === 'portrait';
+  return fitCells({
+    page: pageSize(paper, orientation),
+    marginMm,
+    columns,
+    rows,
+    gutterMm: doc.layout.gutterMm,
+    ...chrome,
+    labelColumnMm: portrait ? chrome.labelColumnMm * segments.length : chrome.labelColumnMm,
+    labelRowMm: portrait ? chrome.labelRowMm : chrome.labelRowMm * segments.length,
+  });
+}
+
+/**
+ * How many equal groups of months the week grid is split into: the divisor of the
+ * month count (at most 6) whose fitted cell aspect is closest to 1.2. A month is never split.
+ */
+export function chooseSegments(doc: CalendarDocument): number {
+  if (doc.poster.period.kind === 'month') return 1;
+  let best = 1;
+  let bestScore = Infinity;
+  for (const k of segmentCandidates(periodMonths(doc.poster.period).length)) {
+    const cell = fitWeekCell(doc, weekGridModel(doc, k));
+    if (cell.widthMm <= 0 || cell.heightMm <= 0) continue;
+    const score = Math.abs(Math.log(cell.widthMm / cell.heightMm / TARGET_ASPECT));
+    if (score < bestScore - 1e-9) {
+      best = k;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function weekSegments(doc: CalendarDocument): WeekGrid[] {
+  return weekGridModel(doc, chooseSegments(doc));
+}
+
 function shapeOf(doc: CalendarDocument): { columns: number; rows: number } {
-  if (usesWeeks(doc)) return weekGridShape(weekGridModel(doc), weekOrientation(doc));
+  if (usesWeeks(doc)) return weekGridShape(weekSegments(doc), weekOrientation(doc));
   const grid = monthRowsGrid(doc);
   return { columns: grid.columnLabels.length, rows: grid.rowLabels.length };
 }
 
 /** Largest cell size that keeps the grid on the page for this document. */
 export function fittedCell(doc: CalendarDocument): SizeMm {
+  if (usesWeeks(doc)) return fitWeekCell(doc, weekSegments(doc));
   const { paper, orientation, marginMm } = doc.poster;
   const { columns, rows } = shapeOf(doc);
   return fitCells({
@@ -102,7 +149,7 @@ export function renderPoster(
   header.append(headline);
 
   const body = usesWeeks(doc)
-    ? renderWeekGrid(weekGridModel(doc), weekOrientation(doc), marks, today)
+    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today)
     : renderMonthRows(monthRowsGrid(doc), doc.year, today, marks);
 
   if (periodLabel !== '') header.append(el('p', 'poster__period', periodLabel));
