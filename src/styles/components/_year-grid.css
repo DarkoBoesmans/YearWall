@@ -83,3 +83,29 @@
 .sheet-stage .year-grid__cell[data-date] {
   cursor: pointer;
 }
+
+/* Colour per month: the month label (row or column) and a 1 mm strip beside its row. */
+.year-grid__label--month {
+  position: relative;
+  color: var(--month-color);
+}
+
+.year-grid__label--month::after {
+  content: '';
+  position: absolute;
+  background: var(--month-color);
+}
+
+.year-grid__label--row.year-grid__label--month::after {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1mm;
+}
+
+.year-grid__label--column.year-grid__label--month::after {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1mm;
+}

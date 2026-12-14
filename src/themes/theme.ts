@@ -56,6 +56,8 @@ export interface Preset {
   vars: ThemeVars;
   /** The preset's own headline scale; the titleScale override multiplies it. */
   titleScale: number;
+  /** Twelve muted colours, January first; used when the theme has Colour per month on. */
+  months: readonly string[];
 }
 
 const SERIF = "Georgia, 'Iowan Old Style', 'Times New Roman', serif";
@@ -66,6 +68,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
   soft: {
     label: 'Soft',
     titleScale: 1,
+    months: ['#4a70a5', '#417690', '#377b59', '#4e7b37', '#717133', '#896a3e', '#9e5d47', '#b04f57', '#ac4d7d', '#a04fb0', '#7b5db6', '#6464b9'],
     vars: {
       '--color-paper': '#fdfcfa',
       '--color-ink': '#2b2a28',
@@ -82,6 +85,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
   bold: {
     label: 'Bold',
     titleScale: 1.15,
+    months: ['#2073c5', '#17798c', '#157f5c', '#158428', '#847115', '#a7611b', '#ce3922', '#d72350', '#ce2295', '#a83adf', '#7450e2', '#4b64e2'],
     vars: {
       '--color-paper': '#ffffff',
       '--color-ink': '#111111',
@@ -98,6 +102,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
   ink: {
     label: 'Ink',
     titleScale: 1,
+    months: ['#1c1c1c', '#242424', '#2c2c2c', '#353535', '#3d3d3d', '#454545', '#4d4d4d', '#555555', '#5d5d5d', '#666666', '#6e6e6e', '#767676'],
     vars: {
       '--color-paper': '#ffffff',
       '--color-ink': '#000000',
@@ -114,6 +119,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
   sea: {
     label: 'Sea',
     titleScale: 1,
+    months: ['#466faa', '#3b7491', '#32757b', '#31776c', '#327b57', '#327b3e', '#487731', '#7c5cbc', '#944eb7', '#5c64bc', '#4e68b7', '#3e7398'],
     vars: {
       '--color-paper': '#f4f9fc',
       '--color-ink': '#0b2540',
@@ -136,9 +142,12 @@ const OVERRIDE_VARS = {
   weekend: '--color-weekend',
 } as const;
 
-/** The preset's custom properties with the colour overrides on top. */
+/** The preset's custom properties (month colours included) with the colour overrides on top. */
 export function themeVars(theme: Theme): Record<string, string> {
   const vars: Record<string, string> = { ...PRESETS[theme.preset].vars };
+  PRESETS[theme.preset].months.forEach((colour, i) => {
+    vars[`--month-${i + 1}`] = colour;
+  });
   for (const [key, name] of Object.entries(OVERRIDE_VARS) as [keyof typeof OVERRIDE_VARS, string][]) {
     const value = theme.overrides[key];
     if (value !== undefined) vars[name] = value;

@@ -296,3 +296,19 @@ describe('renderPoster theme', () => {
     expect(parseFloat(renderPoster(bold, '2027-03-04').style.getPropertyValue('--title-size'))).toBeCloseTo(base * 1.15, 1);
   });
 });
+
+describe('renderPoster month colours', () => {
+  const on = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, theme: { ...doc.theme, monthColors: true } };
+
+  it('colours the rail labels only when on', () => {
+    expect(renderPoster(on, '2027-03-04').querySelector<HTMLElement>('.week-grid__rail-label')?.style.getPropertyValue('--month-color')).toBe('var(--month-1)');
+    expect(renderPoster({ ...on, theme: { ...on.theme, monthColors: false } }, '2027-03-04').querySelectorAll('[style*="--month-color"]')).toHaveLength(0);
+  });
+
+  it('colours the period title of a month poster', () => {
+    const month = { ...on, poster: { ...on.poster, period: { kind: 'month' as const, index: 5 } } };
+    expect(renderPoster(month, '2027-03-04').querySelector<HTMLElement>('.poster__period')?.style.getPropertyValue('--month-color')).toBe('var(--month-5)');
+    const plain = { ...month, theme: { ...month.theme, monthColors: false } };
+    expect(renderPoster(plain, '2027-03-04').querySelector<HTMLElement>('.poster__period')?.style.getPropertyValue('--month-color')).toBe('');
+  });
+});

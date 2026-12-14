@@ -44,6 +44,7 @@ function renderCell(
   weekday: number,
   line: WeekCell[],
   lineIndex: number,
+  monthColors: boolean,
 ): HTMLElement {
   const node = el('div', 'week-grid__cell');
   if (cell.isWeekend) node.classList.add('week-grid__cell--weekend');
@@ -62,7 +63,11 @@ function renderCell(
     if (open[side]) node.classList.add(`week-grid__cell--outer-${orientation === 'portrait' ? side : TRANSPOSED[side]}`);
   }
   node.append(el('span', 'week-grid__day', String(cell.day)));
-  if (cell.isMonthStart) node.append(el('span', 'week-grid__month', MONTH_SHORT[cell.month - 1] ?? ''));
+  if (cell.isMonthStart) {
+    const tag = el('span', 'week-grid__month', MONTH_SHORT[cell.month - 1] ?? '');
+    if (monthColors) tag.style.setProperty('--month-color', monthColor(cell.month));
+    node.append(tag);
+  }
   const dayMarks = marks.get(cell.date);
   if (dayMarks && dayMarks.length > 0) {
     node.title = dayMarks.map((m) => m.label).join(', ');
@@ -74,10 +79,30 @@ function renderCell(
   return node;
 }
 
-function renderRail(grid: WeekGrid, line: number): HTMLElement {
+/** The month most of a line's days belong to (the earlier one on a tie): its colour strip runs beside the line. */
+function dominantMonth(line: WeekCell[]): number {
+  const counts = new Map<number, number>();
+  for (const c of line) if (c.date !== null) counts.set(c.month, (counts.get(c.month) ?? 0) + 1);
+  let best = 0;
+  for (const [month, n] of counts) if (n > (counts.get(best) ?? 0) || (n === (counts.get(best) ?? 0) && month < best)) best = month;
+  return best;
+}
+
+const monthColor = (month: number): string => `var(--month-${month})`;
+
+function renderRail(grid: WeekGrid, line: number, monthColors: boolean): HTMLElement {
   const rail = el('div', 'week-grid__rail');
   const label = grid.monthLabels.find((l) => l.line === line);
-  if (label) rail.append(el('span', 'week-grid__rail-label', MONTH_SHORT[label.month - 1] ?? ''));
+  if (label) {
+    const name = el('span', 'week-grid__rail-label', MONTH_SHORT[label.month - 1] ?? '');
+    if (monthColors) name.style.setProperty('--month-color', monthColor(label.month));
+    rail.append(name);
+  }
+  const month = dominantMonth(grid.lines[line] ?? []);
+  if (monthColors && month > 0) {
+    rail.classList.add('week-grid__rail--month');
+    rail.style.setProperty('--month-color', monthColor(month));
+  }
   return rail;
 }
 
@@ -94,6 +119,7 @@ function renderSegment(
   orientation: Orientation,
   marks: Map<IsoDate, DayMark[]>,
   today: IsoDate,
+  monthColors: boolean,
 ): HTMLElement {
   const segment = el('div', 'week-grid__segment');
   if (index > 0) segment.classList.add('week-grid__segment--next');
@@ -105,20 +131,20 @@ function renderSegment(
   segment.append(corner);
   const cell = (line: number, day: number): HTMLElement | null => {
     const c = grid.lines[line]?.[day];
-    return c ? renderCell(c, orientation, today, marks, day, grid.lines[line] ?? [], line) : null;
+    return c ? renderCell(c, orientation, today, marks, day, grid.lines[line] ?? [], line, monthColors) : null;
   };
 
   if (orientation === 'portrait') {
     for (let d = 0; d < 7; d++) segment.append(renderWeekday(d));
     grid.lines.forEach((_, line) => {
-      segment.append(renderRail(grid, line));
+      segment.append(renderRail(grid, line, monthColors));
       for (let d = 0; d < 7; d++) {
         const c = cell(line, d);
         if (c) segment.append(c);
       }
     });
   } else {
-    grid.lines.forEach((_, line) => segment.append(renderRail(grid, line)));
+    grid.lines.forEach((_, line) => segment.append(renderRail(grid, line, monthColors)));
     for (let d = 0; d < 7; d++) {
       segment.append(renderWeekday(d));
       grid.lines.forEach((_, line) => {
@@ -139,8 +165,9 @@ export function renderWeekGrid(
   orientation: Orientation,
   marks: Map<IsoDate, DayMark[]>,
   today: IsoDate,
+  monthColors = false,
 ): HTMLElement {
   const root = el('div', `week-grid week-grid--${orientation}`);
-  segments.forEach((grid, i) => root.append(renderSegment(grid, i, orientation, marks, today)));
+  segments.forEach((grid, i) => root.append(renderSegment(grid, i, orientation, marks, today, monthColors)));
   return root;
 }

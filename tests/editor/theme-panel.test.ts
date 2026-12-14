@@ -91,3 +91,26 @@ describe('theme panel', () => {
     expect(q<HTMLInputElement>('input[name=theme-accent]').value).toBe('#e4572e');
   });
 });
+
+describe('colour per month', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('has a Colour per month checkbox that emits the change', () => {
+    const { root, last } = setup();
+    const box = root.querySelector<HTMLInputElement>('input[name=theme-month-colors]');
+    expect(box?.checked).toBe(false);
+    expect(box?.closest('label')?.textContent).toBe('Colour per month');
+    box?.click();
+    expect(last().theme.monthColors).toBe(true);
+  });
+
+  it('a preset switch keeps it and refresh shows it', () => {
+    const { root, handle } = setup();
+    const next = createDefaultDocument(2027);
+    next.theme = { preset: 'soft', overrides: {}, monthColors: true };
+    handle.refresh(next);
+    expect(root.querySelector<HTMLInputElement>('input[name=theme-month-colors]')?.checked).toBe(true);
+  });
+});

@@ -47,3 +47,25 @@ describe('themeVars', () => {
     expect([v['--color-paper'], v['--color-accent'], v['--color-weekend']]).toEqual(['#ffffff', '#00aa00', '#eeeeee']);
   });
 });
+
+describe('month colours', () => {
+  for (const id of THEME_IDS) {
+    it(`${id}: twelve colours, each at least 3:1 on paper`, () => {
+      const v = themeVars({ preset: id, overrides: {}, monthColors: true });
+      for (let m = 1; m <= 12; m++) {
+        const colour = v[`--month-${m}`];
+        expect(colour, `--month-${m}`).toMatch(/^#[0-9a-f]{6}$/);
+        expect(contrastRatio(colour ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(3);
+      }
+    });
+  }
+
+  it('Ink months are greys', () => {
+    const v = themeVars({ preset: 'ink', overrides: {}, monthColors: true });
+    for (let m = 1; m <= 12; m++) {
+      const c = (v[`--month-${m}`] ?? '').slice(1);
+      expect(c).toMatch(/^[0-9a-f]{6}$/);
+      expect(c.slice(0, 2) === c.slice(2, 4) && c.slice(2, 4) === c.slice(4, 6)).toBe(true);
+    }
+  });
+});

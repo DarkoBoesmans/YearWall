@@ -184,3 +184,33 @@ describe('band wrapping on lines', () => {
     expect(bandOf(root, '2027-02-02')).toContain('--middle');
   });
 });
+
+describe('month colours', () => {
+  const pick = (root: HTMLElement, sel: string) => [...root.querySelectorAll<HTMLElement>(sel)].map((n) => n.style.getPropertyValue('--month-color'));
+
+  it('week grid: rail labels, strips and first-day tags use the month colour when on', () => {
+    const root = renderWeekGrid([grid], 'portrait', none, '2027-03-04', true);
+    expect(pick(root, '.week-grid__rail-label')).toEqual(['var(--month-2)', 'var(--month-3)']);
+    // Every rail carries its line's month so the 1 mm strip runs the whole month.
+    const rails = pick(root, '.week-grid__rail');
+    expect(rails).toHaveLength(grid.lines.length);
+    expect(rails.every((v) => /^var\(--month-[23]\)$/.test(v))).toBe(true);
+    expect(pick(root, '.week-grid__month')).toEqual(['var(--month-2)', 'var(--month-3)']);
+  });
+
+  it('week grid: nothing is coloured when off', () => {
+    const root = renderWeekGrid([grid], 'portrait', none, '2027-03-04');
+    expect(root.querySelectorAll('[style*="--month-color"]')).toHaveLength(0);
+  });
+
+  it('month rows: row labels carry the month colour (landscape) or column labels (portrait)', () => {
+    const doc = createDefaultDocument(2027);
+    const landscape = renderMonthRows(monthRowsGrid(doc), 2027, '2027-03-04', none, true);
+    expect(pick(landscape, '.year-grid__label--row').slice(0, 3)).toEqual(['var(--month-1)', 'var(--month-2)', 'var(--month-3)']);
+    const portraitDoc = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
+    const portrait = renderMonthRows(monthRowsGrid(portraitDoc), 2027, '2027-03-04', none, true);
+    expect(pick(portrait, '.year-grid__label--column').slice(0, 2)).toEqual(['var(--month-1)', 'var(--month-2)']);
+    expect(pick(portrait, '.year-grid__label--row').every((v) => v === '')).toBe(true);
+    expect(renderMonthRows(monthRowsGrid(doc), 2027, '2027-03-04', none).querySelectorAll('[style*="--month-color"]')).toHaveLength(0);
+  });
+});

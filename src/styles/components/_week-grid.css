@@ -55,7 +55,7 @@
   font-family: var(--font-display);
   font-size: max(2.4mm, calc(5.6mm * var(--paper-scale)));
   line-height: 1;
-  color: var(--color-ink);
+  color: var(--month-color, var(--color-ink));
 }
 
 .week-grid__cell {
@@ -95,7 +95,7 @@
   line-height: 1;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-ink-soft);
+  color: var(--month-color, var(--color-ink-soft));
 }
 
 /* Narrow cells (landscape weeks): the rail already names the month, so drop the small tag. */
@@ -155,4 +155,29 @@
 
 .sheet-stage .week-grid__cell[data-date] {
   cursor: pointer;
+}
+
+/* Colour per month: a 1 mm strip on the rail edge beside the month's lines. Drawn inside the rail, so cell sizes do not change. */
+.week-grid__rail--month {
+  position: relative;
+}
+
+.week-grid__rail--month::after {
+  content: '';
+  position: absolute;
+  background: var(--month-color);
+}
+
+.week-grid--portrait .week-grid__rail--month::after {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1mm;
+}
+
+.week-grid--landscape .week-grid__rail--month::after {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1mm;
 }

@@ -105,6 +105,17 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     return { key, input, output };
   });
 
+  const monthWrap = el('label', 'layout-panel__check theme-panel__check');
+  const monthColors = document.createElement('input');
+  monthColors.type = 'checkbox';
+  monthColors.name = 'theme-month-colors';
+  monthColors.addEventListener('change', () => {
+    const on = monthColors.checked;
+    emitTheme((t) => ({ ...t, monthColors: on }));
+  });
+  monthWrap.append(monthColors, el('span', '', 'Colour per month'));
+  root.append(monthWrap);
+
   const warning = el('p', 'theme-panel__warning', WARNING);
   warning.setAttribute('role', 'status');
   const reset = el('button', 'editor__button theme-panel__reset', 'Reset to preset');
@@ -125,6 +136,7 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
       output.textContent = `${percent} %`;
     }
     warning.hidden = contrastRatio(vars['--color-ink'] ?? '#000000', vars['--color-paper'] ?? '#ffffff') >= MIN_READABLE_CONTRAST;
+    monthColors.checked = theme.monthColors;
     reset.disabled = Object.keys(theme.overrides).length === 0;
   }
   sync();

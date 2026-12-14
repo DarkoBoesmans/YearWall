@@ -87,5 +87,5 @@
   font-size: max(9mm, calc(26mm * var(--paper-scale)));
   line-height: 1;
   white-space: nowrap;
-  color: var(--color-ink);
+  color: var(--month-color, var(--color-ink));
 }
