@@ -401,6 +401,28 @@ try {
     base.layout = { cell: {}, gutterMm: 0, grid: over.grid ?? 'months' };
     return base;
   };
+  const todayIso = (() => {
+    const n = new Date();
+    return iso(n.getMonth() + 1, n.getDate());
+  })();
+  const v4 = (over = {}) => {
+    const base = v3(over);
+    base.version = 4;
+    base.layout.blocks = { items: ['plan', 'todo', 'notes', 'legend'], position: 'right', size: 'm', ...over.blocks };
+    base.plan = {
+      title: 'Year plan',
+      goal: { label: 'Big goal', text: 'Run a marathon', show: true },
+      adventures: { label: 'Adventures', show: true, slots: 5, items: [{ id: 'a1', title: 'Alps', start: iso(7, 4), end: iso(7, 12) }, { id: 'a2', title: 'Rome', start: iso(10, 9) }] },
+      habits: { label: 'Habits', show: true, items: { q1: 'Walk', q2: 'Read', q3: 'Stretch', q4: 'Write' } },
+      tracking: true,
+      ...over.plan,
+    };
+    base.habitLog = { q1: [], q2: [], q3: [], q4: [] };
+    base.todos = over.todos ?? [{ id: 't1', date: todayIso, text: 'Buy paint', done: false }, { id: 't2', date: todayIso, text: 'Call Anna', done: false }];
+    base.notes = over.notes ?? 'Remember the print shop.';
+    if (over.theme) base.theme = over.theme;
+    return base;
+  };
   const sheetMm = (paper, orientation, bleedMm = 0, crop = false) => {
     const [pw, ph] = PAPER_MM[paper];
     const [w, h] = orientation === 'landscape' ? [ph, pw] : [pw, ph];
@@ -555,6 +577,10 @@ try {
   await shoot(v3({ poster: { period: { kind: 'month', index: 5 } }, grid: 'weeks' }), 'month-may.png');
   await shoot(v3({ poster: { paper: 'A4', orientation: 'landscape' } }), 'a4-year.png');
   await shoot(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }), 'a4-weeks.png');
+  await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'blocks-right.png');
+  await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'l' } }), 'blocks-bottom-a4.png');
+  await shoot(v4({ theme: { preset: 'bold', overrides: {}, monthColors: false } }), 'theme-bold.png');
+  await shoot(v4({ theme: { preset: 'ink', overrides: {}, monthColors: false } }), 'theme-ink.png');
   await shotPage.close();
 
   // i) print set: one PDF, one page per period. window.print is stubbed (it cannot make a PDF here),
@@ -580,6 +606,132 @@ try {
   };
   await printSetCase('print set 12 months A1 landscape', v3({ poster: { paper: 'A1', orientation: 'landscape' } }), 'month', 12, sheetMm('A1', 'landscape'), 'months');
   await printSetCase('print set 4 quarters bleed 3 + crop marks', v3({ poster: { paper: 'A1', orientation: 'landscape', bleed: { enabled: true, mm: 3 }, cropMarks: true } }), 'quarter', 4, sheetMm('A1', 'landscape', 3, true), 'quarters');
+
+  // j) blocks matrix (phase 4): position x size x paper x orientation, all blocks on
+  const blockBoxes = () =>
+    page.evaluate(() => {
+      const box = (e) => {
+        const r = e.getBoundingClientRect();
+        return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+      };
+      const trim = box(document.querySelector('.poster__trim'));
+      const grid = box(document.querySelector('.year-grid, .week-grid'));
+      const area = document.querySelector('.poster__blocks');
+      const blocks = [...document.querySelectorAll('.poster__blocks .block')].map(box);
+      const inTrim = (r) => r.l >= trim.l - 1 && r.t >= trim.t - 1 && r.r <= trim.r + 1 && r.b <= trim.b + 1;
+      const a = box(area);
+      const apart = a.l >= grid.r - 0.5 || a.t >= grid.b - 0.5 || a.r <= grid.l + 0.5 || a.b <= grid.t + 0.5;
+      return { blocks: blocks.length, areaIn: inTrim(a), gridIn: inTrim(grid), apart, blocksIn: blocks.every(inTrim), a: [a.l, a.t, a.r, a.b].map(Math.round), g: [grid.l, grid.t, grid.r, grid.b].map(Math.round), t: [trim.l, trim.t, trim.r, trim.b].map(Math.round) };
+    });
+  const blocksCase = async (label, doc, expected, tag, kinds = 4) => {
+    await seed(doc);
+    const m = await blockBoxes();
+    check(`${label}: ${kinds} blocks, blocks area and grid inside trim`, m.blocks === kinds && m.areaIn && m.gridIn && m.blocksIn, `area ${m.a} grid ${m.g} trim ${m.t}`);
+    check(`${label}: blocks and grid do not intersect`, m.apart, `area ${m.a} grid ${m.g}`);
+    const path = `${OUT}/blocks-${tag}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check(`${label}: PDF 1 page, ${expected[0]} x ${expected[1]} mm`,
+      info.pages === 1 && Math.abs(info.wMm - expected[0]) <= 0.5 && Math.abs(info.hMm - expected[1]) <= 0.5,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+  };
+  for (const position of ['right', 'bottom']) {
+    for (const size of ['s', 'l']) {
+      for (const paper of ['A4', 'A1']) {
+        for (const orientation of ['landscape', 'portrait']) {
+          const tag = `${position}-${size}-${paper}-${orientation}`;
+          await blocksCase(`blocks ${tag}`, v4({ poster: { paper, orientation }, blocks: { position, size } }), sheetMm(paper, orientation), tag);
+        }
+      }
+    }
+  }
+
+  // long content: 2,000-char note, 12 long adventures, long habits, 30 open to-dos (Review Focus 2 + 3)
+  const longPlan = {
+    goal: { label: 'Big goal', text: 'G'.repeat(300), show: true },
+    adventures: {
+      label: 'Adventures', show: true, slots: 12,
+      items: Array.from({ length: 12 }, (_, i) => ({ id: `a${i}`, title: `Adventure ${i + 1} ${'long title '.repeat(12)}`, start: iso(i + 1, 5), end: iso(i + 1, 9) })),
+    },
+    habits: { label: 'Habits', show: true, items: { q1: 'H'.repeat(200), q2: 'I'.repeat(200), q3: 'J'.repeat(200), q4: 'K'.repeat(200) } },
+  };
+  const longTodos = Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, date: todayIso, text: `Open to-do ${i + 1} ${'with a rather long text '.repeat(4)}`, done: false }));
+  const longCases = [
+    ['A1 landscape right m', { paper: 'A1', orientation: 'landscape' }, { position: 'right', size: 'm' }],
+    ['A4 portrait bottom l', { paper: 'A4', orientation: 'portrait' }, { position: 'bottom', size: 'l' }],
+    ['A4 landscape right l', { paper: 'A4', orientation: 'landscape' }, { position: 'right', size: 'l' }],
+  ];
+  for (const [name, posterOver, blocks] of longCases) {
+    const label = `long content ${name}`;
+    await seed(v4({ poster: posterOver, blocks, notes: 'N'.repeat(2000), plan: longPlan, todos: longTodos }));
+    const m = await blockBoxes();
+    const trimBottom = await page.$eval('.poster__trim', (e) => e.getBoundingClientRect().bottom);
+    const bottoms = await page.$$eval('.poster__blocks .block', (els) => els.map((e) => e.getBoundingClientRect().bottom));
+    check(`${label}: every block bottom at or above the trim bottom`, bottoms.every((b) => b <= trimBottom + 1), `max ${Math.max(...bottoms).toFixed(1)} trim ${trimBottom.toFixed(1)}`);
+    check(`${label}: blocks and grid inside trim, apart`, m.areaIn && m.gridIn && m.blocksIn && m.apart, `area ${m.a} grid ${m.g} trim ${m.t}`);
+    const path = `${OUT}/long-${posterOver.paper}-${posterOver.orientation}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    const want = sheetMm(posterOver.paper, posterOver.orientation);
+    check(`${label}: PDF 1 page, ${want[0]} x ${want[1]} mm`, info.pages === 1 && Math.abs(info.wMm - want[0]) <= 0.5 && Math.abs(info.hMm - want[1]) <= 0.5,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+  }
+
+  // print hides screen-only parts; today has no highlight
+  await seed(v4());
+  const onScreen = [await count('.todo__list'), await count('.plan__habit-tick'), await count('.plan__habit-count')];
+  check('screen: to-do list, habit tick and count exist', onScreen.every((n) => n > 0), onScreen.join(', '));
+  await page.emulateMedia({ media: 'print' });
+  const hidden = await page.evaluate(() =>
+    ['.todo__list', '.plan__habit-tick', '.plan__habit-count'].map((sel) => [...document.querySelectorAll(sel)].some((e) => getComputedStyle(e).display !== 'none')));
+  check('print: to-do list, habit tick and habit count are not displayed', hidden.every((shown) => !shown), hidden.join(', '));
+  const todayLook = await page.evaluate(() => {
+    const look = (e) => {
+      const c = getComputedStyle(e);
+      return [c.backgroundColor, c.border, c.outline, c.boxShadow].join(' | ');
+    };
+    const today = document.querySelector('.year-grid__cell--today');
+    const weekend = today?.classList.contains('year-grid__cell--weekend');
+    const normal = document.querySelector(`.year-grid__cell${weekend ? '' : ':not(.year-grid__cell--weekend)'}${weekend ? '.year-grid__cell--weekend' : ''}:not(.year-grid__cell--today):not(.year-grid__cell--empty)`);
+    return today && normal ? look(today) === look(normal) : false;
+  });
+  check('print with blocks: today has no highlight', todayLook);
+  await page.emulateMedia({ media: null });
+
+  // themes: each preset prints 1 page and its paper colour is applied to the trim
+  for (const preset of ['soft', 'bold', 'ink', 'sea']) {
+    await seed(v4({ theme: { preset, overrides: {}, monthColors: false } }));
+    const paper = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.background = getComputedStyle(document.querySelector('.poster')).getPropertyValue('--color-paper').trim();
+      document.body.append(probe);
+      const expected = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { expected, actual: getComputedStyle(document.querySelector('.poster__trim')).backgroundColor };
+    });
+    check(`theme ${preset}: --color-paper is the trim background`, paper.expected !== 'rgba(0, 0, 0, 0)' && paper.expected === paper.actual, `${paper.expected} vs ${paper.actual}`);
+    const path = `${OUT}/theme-${preset}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check(`theme ${preset}: PDF 1 page`, info.pages === 1, `${info.pages} page(s)`);
+  }
+
+  // poster actions: tick a to-do on the poster, edit the title through the editor, reload (Review Focus 1)
+  await seed(v4({ poster: { paper: 'A4', orientation: 'landscape' } }));
+  await page.locator('.todo__check').first().click();
+  await page.fill(TITLE, 'Edited after tick');
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector('.poster');
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
+  check('poster action: to-do stays done in storage after a title edit and reload', stored.todos?.some((t) => t.id === 't1' && t.done === true) && stored.title === 'Edited after tick', JSON.stringify(stored.todos));
+  check('poster action: the checkbox is still ticked after reload', await page.locator('.todo__check').first().isChecked());
+
+  // migration: a v3 seed gets the default blocks
+  await seed(v3({}));
+  const kinds = await page.$$eval('.poster__blocks .block', (els) => els.map((e) => e.className.replace('block block--', '')));
+  check('v3 seed migrates to the default blocks (plan, notes, legend, right)',
+    kinds.join() === 'plan,notes,legend' && (await count('.poster__blocks--right')) === 1, kinds.join());
 
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
