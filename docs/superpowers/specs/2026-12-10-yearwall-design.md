@@ -103,7 +103,7 @@ One JSON document **per year** (unit of storage, import and export). Conceptuall
 - `todos`: keyed by date (text, done). "Today" shows today's items plus unfinished earlier ones (carry over until ticked/deleted). Clicking a day can add a to-do for that date.
 - `notes`: free text
 
-**New year:** copies title, poster, layout, theme, categories, sources, the plan's structure and yearly recurring events (birthdays). One-off events, ranges, to-dos, notes and habit logs don't carry over.
+**New year:** copies title, poster, layout, theme, categories, sources, the plan's structure and yearly recurring events (birthdays). Unfinished to-dos carry over (done ones don't). One-off events, ranges, notes and habit logs don't carry over.
 
 ### 7.4 Grid per period
 

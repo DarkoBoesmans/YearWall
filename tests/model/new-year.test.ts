@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { todayList } from '../../src/model/todos';
 import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
 import { createYearFrom, pickPreviousYear } from '../../src/model/new-year';
 
@@ -72,7 +73,7 @@ describe('pickPreviousYear', () => {
 });
 
 describe('createYearFrom v4 parts', () => {
-  it('keeps blocks, theme and plan structure; clears texts, todos, notes and habit log', () => {
+  it('keeps blocks, theme and plan structure; clears texts, notes and habit log', () => {
     const prev = previous();
     prev.layout.blocks = { items: ['todo'], position: 'bottom', size: 's' };
     prev.theme = { preset: 'ink', overrides: { accent: '#112233' }, monthColors: true };
@@ -94,8 +95,20 @@ describe('createYearFrom v4 parts', () => {
       habits: { label: 'Routines', show: true, items: { q1: '', q2: '', q3: '', q4: '' } },
       tracking: true,
     });
-    expect(next.todos).toEqual([]);
+    expect(next.todos).toEqual([{ id: 't', date: '2026-12-01', text: 'x', done: false }]);
     expect(next.notes).toBe('');
     expect(next.habitLog).toEqual({ q1: [], q2: [], q3: [], q4: [] });
+  });
+
+  it('carries unfinished to-dos into the new year and drops done ones', () => {
+    const prev = createDefaultDocument(2026);
+    prev.todos = [
+      { id: 'a', date: '2026-12-30', text: 'Open one', done: false },
+      { id: 'b', date: '2026-11-02', text: 'Open two', done: false },
+      { id: 'c', date: '2026-12-31', text: 'Done', done: true },
+    ];
+    const next = createYearFrom(prev, 2027);
+    expect(next.todos.map((t) => t.id)).toEqual(['a', 'b']);
+    expect(todayList(next.todos, '2027-01-02').map((t) => t.id).sort()).toEqual(['a', 'b']);
   });
 });
