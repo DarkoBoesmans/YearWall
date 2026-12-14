@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, PRESETS, themeVars } from '../../src/themes/theme';
+import { contrastRatio, luminance, PAPER_SWATCHES, PRESETS, themeVars } from '../../src/themes/theme';
 import { THEME_IDS } from '../../src/themes/theme';
 
 describe('contrastRatio', () => {
@@ -68,4 +68,56 @@ describe('month colours', () => {
       expect(c.slice(0, 2) === c.slice(2, 4) && c.slice(2, 4) === c.slice(4, 6)).toBe(true);
     }
   });
+});
+
+describe('coloured paper', () => {
+  const paperOf = { soft: '#f6efe3', bold: '#fff7ee', sea: '#eaf3f6', ink: '#ffffff' } as const;
+  for (const [id, paper] of Object.entries(paperOf) as [keyof typeof paperOf, string][]) {
+    it(`${id}: paper ${paper}, luminance >= 0.80`, () => {
+      expect(PRESETS[id].vars['--color-paper']).toBe(paper);
+      expect(luminance(paper)).toBeGreaterThanOrEqual(0.8);
+    });
+  }
+
+  it('offers six swatches, each light and readable under every preset ink', () => {
+    expect(PAPER_SWATCHES.map((s) => s.label)).toEqual(['White', 'Cream', 'Sage', 'Blush', 'Sky', 'Sand']);
+    for (const { label, color } of PAPER_SWATCHES) {
+      expect(luminance(color), label).toBeGreaterThanOrEqual(0.8);
+      for (const id of THEME_IDS) {
+        const v = PRESETS[id].vars;
+        expect(contrastRatio(v['--color-ink'], color), `${label}/${id} ink`).toBeGreaterThanOrEqual(7);
+        expect(contrastRatio(v['--color-ink-soft'], color), `${label}/${id} soft`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
+describe('colour surfaces', () => {
+  it('emits the three surface tokens, different from the paper for the colourful presets', () => {
+    for (const id of ['soft', 'bold', 'sea'] as const) {
+      const v = themeVars({ preset: id, overrides: {}, monthColors: false, surfaces: true });
+      expect(v['--surface-header'], id).not.toBe(v['--color-paper']);
+      expect(v['--surface-month'], id).not.toBe(v['--color-paper']);
+      expect(v['--surface-weekend'], id).toBe(v['--color-weekend']);
+    }
+  });
+
+  it('surfaces off: header and month surfaces equal the paper, including a paper override', () => {
+    for (const id of THEME_IDS) {
+      const v = themeVars({ preset: id, overrides: { paper: '#e6efdf' }, monthColors: false, surfaces: false });
+      expect(v['--surface-header']).toBe('#e6efdf');
+      expect(v['--surface-month']).toBe('#e6efdf');
+    }
+  });
+
+  for (const id of THEME_IDS) {
+    it(`${id}: month colours are at least 3:1 on the month surface`, () => {
+      const v = themeVars({ preset: id, overrides: {}, monthColors: true, surfaces: true });
+      for (let m = 1; m <= 12; m++) {
+        expect(contrastRatio(v[`--month-${m}`] ?? '', v['--surface-month'] ?? ''), `--month-${m}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrastRatio(v['--color-ink'] ?? '', v['--surface-header'] ?? '')).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(v['--color-ink-soft'] ?? '', v['--surface-month'] ?? '')).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });

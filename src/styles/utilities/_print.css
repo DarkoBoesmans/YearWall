@@ -62,7 +62,7 @@
 
   .year-grid__cell--today.year-grid__cell--weekend,
   .week-grid__cell--today.week-grid__cell--weekend {
-    background: var(--color-weekend);
+    background: var(--surface-weekend);
   }
 
   /* Print set: lift the one-page cap, show only the posters, one per page. */

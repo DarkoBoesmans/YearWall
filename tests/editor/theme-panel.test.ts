@@ -27,7 +27,7 @@ describe('theme panel', () => {
     const { root, q } = setup();
     const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
     expect(headings.slice(0, 5)).toEqual(['Poster settings', 'Layout', 'Blocks', 'Year plan', 'Theme']);
-    const labels = [...root.querySelectorAll('.theme-panel .choice__label')].map((l) => l.textContent);
+    const labels = [...root.querySelectorAll('.theme-panel input[name=theme-preset] + .choice__label')].map((l) => l.textContent);
     expect(labels).toEqual(['Soft', 'Bold', 'Ink', 'Sea']);
     const fields = [...root.querySelectorAll('.theme-panel .editor__label')].map((l) => l.textContent);
     expect(fields).toEqual(['Paper', 'Ink', 'Accent', 'Weekend', 'Title size', 'Day number size']);
@@ -36,7 +36,7 @@ describe('theme panel', () => {
 
   it('shows the effective colour values', () => {
     const { q } = setup();
-    expect(q<HTMLInputElement>('input[name=theme-paper]').value).toBe('#fdfcfa');
+    expect(q<HTMLInputElement>('input[name=theme-paper]').value).toBe('#f6efe3');
   });
 
   it('a preset switch clears overrides', () => {
@@ -101,6 +101,41 @@ describe('theme panel', () => {
     handle.refresh(next);
     expect(q<HTMLInputElement>('input[name=theme-preset][value=bold]').checked).toBe(true);
     expect(q<HTMLInputElement>('input[name=theme-accent]').value).toBe('#e4572e');
+  });
+});
+
+describe('paper swatches and surfaces', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('has a paperSwatch radio group with six swatches plus Custom', () => {
+    const { root } = setup();
+    const labels = [...root.querySelectorAll('input[name=paperSwatch] + label')].map((l) => l.textContent);
+    expect(labels).toEqual(['White', 'Cream', 'Sage', 'Blush', 'Sky', 'Sand', 'Custom']);
+    expect(root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=cream]')?.checked).toBe(true);
+  });
+
+  it('a swatch click emits overrides.paper', () => {
+    const { root, last } = setup();
+    root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=sage]')?.click();
+    expect(last().theme.overrides.paper).toMatch(/^#[0-9a-f]{6}$/);
+    expect(last().theme.overrides.paper).not.toBe('#f6efe3');
+  });
+
+  it('a custom paper selects Custom', () => {
+    const { root, q, set } = setup();
+    set(q<HTMLInputElement>('input[name=theme-paper]'), '#123456');
+    expect(root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=custom]')?.checked).toBe(true);
+  });
+
+  it('has a Colour surfaces checkbox, on by default, that emits the change', () => {
+    const { root, last } = setup();
+    const box = root.querySelector<HTMLInputElement>('input[name=theme-surfaces]');
+    expect(box?.checked).toBe(true);
+    expect(box?.closest('label')?.textContent).toBe('Colour surfaces');
+    box?.click();
+    expect(last().theme.surfaces).toBe(false);
   });
 });
 

@@ -41,10 +41,6 @@
   color: var(--color-ink-soft);
 }
 
-.week-grid__label--weekend {
-  background: var(--color-weekend);
-}
-
 .week-grid__rail {
   align-items: flex-start;
   padding: calc(1mm * var(--paper-scale)) calc(2mm * var(--paper-scale)) 0;
@@ -108,7 +104,7 @@
 }
 
 .week-grid__cell--weekend {
-  background: var(--color-weekend);
+  background: var(--surface-weekend);
 }
 
 /* Single rule so print CSS can neutralize it. */
@@ -184,4 +180,15 @@
   bottom: 0;
   left: 0;
   height: 1mm;
+}
+
+/* Colour surface: month names and weekday initials sit on --surface-month; weekend labels keep the weekend shade. */
+.week-grid__label,
+.week-grid__rail,
+.week-grid__corner {
+  background: var(--surface-month);
+}
+
+.week-grid__label--weekend {
+  background: var(--surface-weekend);
 }

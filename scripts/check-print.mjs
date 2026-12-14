@@ -598,6 +598,12 @@ try {
   await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'blocks-right.png');
   await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'l' } }), 'blocks-bottom-a4.png');
   await shoot(v4({ theme: { preset: 'bold', overrides: {}, monthColors: false } }), 'theme-bold.png');
+  const a1 = { poster: { paper: 'A1', orientation: 'landscape' } };
+  await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-soft.png');
+  await shoot(v4({ ...a1, theme: { preset: 'bold', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-bold.png');
+  await shoot(v4({ ...a1, theme: { preset: 'sea', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-sea.png');
+  await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: { paper: '#e6efdf' }, monthColors: false, surfaces: false } }), 'surfaces-off-sage.png');
+  await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-panel-swatches.png` });
   await shoot(v4({ theme: { preset: 'ink', overrides: {}, monthColors: false } }), 'theme-ink.png');
   await shotPage.close();
 

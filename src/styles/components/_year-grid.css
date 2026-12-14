@@ -58,7 +58,7 @@
 }
 
 .year-grid__cell--weekend {
-  background: var(--color-weekend);
+  background: var(--surface-weekend);
 }
 
 .year-grid__cell--empty {
@@ -112,4 +112,10 @@
   bottom: 0;
   left: 0;
   height: 1mm;
+}
+
+/* Colour surface: month names and day-of-week labels sit on --surface-month. */
+.year-grid__label,
+.year-grid__corner {
+  background: var(--surface-month);
 }

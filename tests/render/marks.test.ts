@@ -135,9 +135,10 @@ describe('range labels', () => {
 describe('fill stylesheet', () => {
   const css = readFileSync('src/styles/components/_marks.css', 'utf8');
   it('tints stripes at 28 % and never higher', () => {
-    expect(css).toMatch(/\.day-fill__stripe\s*\{[^}]*color-mix\(in srgb, var\(--mark-color\) var\(--mark-tint\)/);
+    expect(css).toMatch(/\.day-fill__stripe\s*\{[^}]*color-mix\(in srgb, var\(--mark-color\) var\(--mark-tint\), var\(--color-paper\)\)/);
     expect(readFileSync('src/styles/settings/_tokens.css', 'utf8')).toMatch(/--mark-tint:\s*28%/);
-    for (const m of css.matchAll(/(\d+)%\s*,\s*transparent/g)) expect(Number(m[1])).toBeLessThanOrEqual(28);
+    for (const m of css.matchAll(/(\d+)%\s*,\s*(?:transparent|var\(--color-paper\))/g)) expect(Number(m[1])).toBeLessThanOrEqual(28);
+    expect(css).not.toMatch(/\.day-fill__stripe\s*\{[^}]*transparent/);
   });
   it('gives adventure stripes an inset accent border of at least 0.3 mm', () => {
     expect(css).toMatch(/\.day-fill__stripe--adventure\s*\{[^}]*--adventure-edge:\s*max\(0\.3mm, calc\(0\.6mm \* var\(--paper-scale\)\)\)/);

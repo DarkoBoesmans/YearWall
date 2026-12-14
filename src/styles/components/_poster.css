@@ -16,7 +16,8 @@
   top: calc(var(--trim-offset) - var(--bleed));
   width: calc(var(--page-w) + 2 * var(--bleed));
   height: calc(var(--page-h) + 2 * var(--bleed));
-  background: var(--color-paper);
+  /* The header band reaches into the bleed: top and sides. */
+  background: linear-gradient(var(--surface-header), var(--surface-header)) top / 100% calc(var(--bleed) + var(--margin) + var(--header-h)) no-repeat, var(--color-paper);
 }
 
 .poster__trim {
@@ -26,7 +27,9 @@
   width: var(--page-w);
   height: var(--page-h);
   padding: var(--margin);
-  background: var(--color-paper);
+  /* Colour surface: a band behind the header, full trim width, from the trim top to the header bottom.
+     The content does not move; the band only colours the area around the title. */
+  background: linear-gradient(var(--surface-header), var(--surface-header)) top / 100% calc(var(--margin) + var(--header-h)) no-repeat, var(--color-paper);
   overflow: hidden;
 }
 
