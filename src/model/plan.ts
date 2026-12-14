@@ -29,10 +29,10 @@ const obj = (v: unknown): Obj => (typeof v === 'object' && v !== null && !Array.
 const str = (v: unknown, fallback: string): string => (typeof v === 'string' ? v : fallback);
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
+/** Keeps an empty title: a row added in the editor must survive a reload. */
 function parseAdventure(value: unknown): Adventure | undefined {
   const a = obj(value);
   const title = typeof a['title'] === 'string' ? a['title'].trim() : '';
-  if (title === '') return undefined;
   const id = typeof a['id'] === 'string' && a['id'] !== '' ? a['id'] : newId();
   const start = isRealDate(a['start']) ? a['start'] : undefined;
   const end = isRealDate(a['end']) ? a['end'] : undefined;

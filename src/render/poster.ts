@@ -146,7 +146,7 @@ export function renderPoster(
     '--margin': `${marginMm}mm`,
     '--gutter': `${doc.layout.gutterMm}mm`,
     '--paper-scale': String(Math.round(scale * 1000) / 1000),
-    '--title-size': `${Math.round(titleSizeMm(doc.title.length, titleWidthMm, scale) * titleScaleOf(doc.theme) * 100) / 100}mm`,
+    '--title-size': `${titleSizeMm(doc.title.length, titleWidthMm, scale, titleScaleOf(doc.theme))}mm`,
     '--day-scale': String(dayScaleOf(doc.theme)),
     '--header-h': `${chrome.headerMm}mm`,
     '--label-col-w': `${chrome.labelColumnMm}mm`,
@@ -182,7 +182,11 @@ export function renderPoster(
     body.style.setProperty('--blocks-h', `${area.reservedHeightMm}mm`);
     const pitchMm = Math.max(6, 9 * scale);
     const availableMm = doc.layout.blocks.position === 'right' ? page.heightMm - 2 * marginMm - chrome.headerMm : area.reservedHeightMm;
-    body.append(renderBlocks(doc, Math.ceil(availableMm / pitchMm), today));
+    const blockGapMm = Math.max(4, 10 * scale);
+    // Title row: font-size x line-height 1.2 + padding + rule (see .block__title).
+    const titleMm = 1.2 * Math.max(3.6, 8 * scale) + scale + 0.4;
+    const heightMm = doc.layout.blocks.position === 'right' ? availableMm : area.reservedHeightMm - blockGapMm;
+    body.append(renderBlocks(doc, Math.ceil(availableMm / pitchMm), today, { heightMm, pitchMm, gapMm: blockGapMm, titleMm }));
   }
   trim.append(header, body);
   if (doc.poster.bleed.enabled) poster.append(el('div', 'poster__bleed'));

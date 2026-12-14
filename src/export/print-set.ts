@@ -31,6 +31,8 @@ export function renderPrintSet(doc: CalendarDocument, split: SplitKind, today: I
 /** Adds the set to the page, prints it, and removes it again after printing. */
 export function printSet(doc: CalendarDocument, split: SplitKind, today: IsoDate, win: Window = window): void {
   const root = win.document.documentElement;
+  win.document.querySelectorAll('.print-set').forEach((stale) => stale.remove());
+  root.classList.remove('is-printing-set');
   const set = renderPrintSet(doc, split, today);
   applyPageRule(doc, win.document);
   win.document.body.append(set);

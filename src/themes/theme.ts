@@ -13,6 +13,8 @@ export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors
 
 export const MIN_SCALE = 0.6;
 export const MAX_SCALE = 1.6;
+/** Below this ink-on-paper contrast an ink override is dropped on load. */
+const MIN_INK_CONTRAST = 1.5;
 
 export function defaultTheme(): Theme {
   return { preset: 'soft', overrides: {}, monthColors: false };
@@ -28,13 +30,15 @@ export function parseTheme(value: unknown): Theme {
     const v = raw[key];
     if (isHex(v)) overrides[key] = v;
   }
-  // Ink identical to paper would be unreadable: fall back to the preset ink.
-  if (overrides.ink !== undefined && overrides.ink.toLowerCase() === overrides.paper?.toLowerCase()) delete overrides.ink;
+  const preset = THEME_IDS.find((id) => id === input['preset']) ?? 'soft';
+  // Ink (almost) the colour of the paper is unreadable: compare the effective values, fall back to the preset ink.
+  const presetVars = PRESETS[preset].vars;
+  const paper = overrides.paper ?? presetVars['--color-paper'];
+  if (overrides.ink !== undefined && contrastRatio(overrides.ink, paper) < MIN_INK_CONTRAST) delete overrides.ink;
   for (const key of ['titleScale', 'dayScale'] as const) {
     const v = raw[key];
     if (typeof v === 'number' && Number.isFinite(v)) overrides[key] = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v));
   }
-  const preset = THEME_IDS.find((id) => id === input['preset']) ?? 'soft';
   return { preset, overrides, monthColors: input['monthColors'] === true };
 }
 
@@ -164,7 +168,8 @@ export function dayScaleOf(theme: Theme): number {
   return theme.overrides.dayScale ?? 1;
 }
 
-function luminance(hex: string): number {
+/** Relative luminance (0 black, 1 white) of a #rrggbb colour. */
+export function luminance(hex: string): number {
   const n = parseInt(hex.slice(1), 16);
   const channel = (v: number) => {
     const c = v / 255;

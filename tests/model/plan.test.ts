@@ -61,9 +61,11 @@ describe('parsePlan', () => {
       { id: 'd', title: 'D', start: '2027-05-01', end: '2027-05-01' },
     ]);
   });
-  it('drops adventures with an empty title', () => {
-    const r = parsePlan({ adventures: { items: [{ id: 'a', title: '  ' }, { id: 'b', title: ' Ok ' }] } });
-    expect(r.adventures.items).toEqual([{ id: 'b', title: 'Ok' }]);
+  it('keeps adventures with an empty title (a row just added in the editor survives a reload)', () => {
+    const r = parsePlan({ adventures: { items: [{ id: 'a', title: '  ' }, { id: 'b', title: ' Ok ' }, { id: 'c' }] } });
+    expect(r.adventures.items).toEqual([{ id: 'a', title: '' }, { id: 'b', title: 'Ok' }, { id: 'c', title: '' }]);
+    const again = parsePlan(JSON.parse(JSON.stringify({ adventures: { items: [{ id: 'x', title: '' }] } })));
+    expect(again.adventures.items).toEqual([{ id: 'x', title: '' }]);
   });
   it('planStructure clears texts and items only', () => {
     const plan = defaultPlan();
@@ -118,5 +120,17 @@ describe('parseTheme', () => {
   });
   it('drops an ink override equal to the paper override', () => {
     expect(parseTheme({ overrides: { paper: '#ffffff', ink: '#FFFFFF' } }).overrides).toEqual({ paper: '#ffffff' });
+  });
+  it('compares effective values: an ink close to the preset paper (or the reverse) is dropped below 1.5:1', () => {
+    // preset soft paper is #fdfcfa: a near-white ink override is unreadable
+    expect(parseTheme({ overrides: { ink: '#f8f8f8' } }).overrides).toEqual({});
+    // paper override close to the preset ink, ink not overridden: the paper stays, ink is the preset's
+    expect(parseTheme({ overrides: { paper: '#2b2a28' } }).overrides).toEqual({ paper: '#2b2a28' });
+    // ink override near the effective (overridden) paper
+    expect(parseTheme({ overrides: { paper: '#223344', ink: '#253545' } }).overrides).toEqual({ paper: '#223344' });
+    // a readable pair is kept
+    expect(parseTheme({ overrides: { paper: '#ffffff', ink: '#222222' } }).overrides).toEqual({ paper: '#ffffff', ink: '#222222' });
+    // the effective preset matters: ink preset paper is white
+    expect(parseTheme({ preset: 'ink', overrides: { ink: '#fafafa' } }).overrides).toEqual({});
   });
 });
