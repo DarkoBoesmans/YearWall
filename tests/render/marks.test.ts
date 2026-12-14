@@ -5,17 +5,17 @@ import { renderMarks } from '../../src/render/marks';
 import { createDefaultDocument } from '../../src/model/document';
 import { renderPoster } from '../../src/render/poster';
 
-const dot = (label: string): DayMark => ({ source: 'event', label, color: '#112233', shape: 'dot', position: 'single' });
+const dot = (label: string): DayMark => ({ source: 'event', label, color: '#112233', position: 'single' });
 const band = (position: DayMark['position'], label = 'Trip'): DayMark => ({
   source: 'event',
   label,
   color: '#445566',
-  shape: 'band',
+ 
   position,
 });
 
-const holiday = (label: string): DayMark => ({ source: 'public-holiday', label, color: '#8E6C8A', shape: 'dot', position: 'single' });
-const adventure: DayMark = { source: 'adventure', label: 'Alps', color: 'var(--color-accent)', shape: 'band', position: 'start' };
+const holiday = (label: string): DayMark => ({ source: 'public-holiday', label, color: '#8E6C8A', position: 'single' });
+const adventure: DayMark = { source: 'adventure', label: 'Alps', color: 'var(--color-accent)', position: 'start' };
 const stripes = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.day-fill__stripe')];
 
 describe('renderMarks', () => {
@@ -29,7 +29,7 @@ describe('renderMarks', () => {
   });
 
   it('splits into stripes in source order (event, public holiday; adventure first, school holidays are a wash)', () => {
-    const school: DayMark = { source: 'school-holiday', label: 'Zomer', color: '#E0A458', shape: 'band', position: 'middle' };
+    const school: DayMark = { source: 'school-holiday', label: 'Zomer', color: '#E0A458', position: 'middle' };
     const root = renderMarks([school, holiday('Nationale feestdag'), band('single')]);
     expect(stripes(root).map((s) => s.dataset['source'])).toEqual(['event', 'public-holiday']);
     expect(stripes(renderMarks([holiday('h'), adventure])).map((s) => s.dataset['source'])).toEqual(['adventure', 'public-holiday']);
@@ -61,7 +61,7 @@ describe('renderMarks', () => {
 });
 
 describe('school holiday wash', () => {
-  const school: DayMark = { source: 'school-holiday', label: 'Zomer', color: '#E0A458', shape: 'band', position: 'middle' };
+  const school: DayMark = { source: 'school-holiday', label: 'Zomer', color: '#E0A458', position: 'middle' };
 
   it('is a base wash, never a stripe', () => {
     const root = renderMarks([school]);

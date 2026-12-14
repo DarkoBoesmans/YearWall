@@ -114,7 +114,7 @@ describe('range fills on lines', () => {
     source: 'event',
     label: 'Trip',
     color: '#445566',
-    shape: 'band',
+   
     position,
   });
   // 2027-02-03 (Wed) .. 2027-02-10 (Wed); Sun 7th, Mon 8th.
