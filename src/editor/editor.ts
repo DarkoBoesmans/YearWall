@@ -1,9 +1,8 @@
-import type { Orientation } from '../core/paper';
 import type { IsoDate } from '../core/dates';
 import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountDataPanel } from './data-panel';
-import { choiceGroup } from './choice';
+import { mountLayoutPanel } from './layout-panel';
 
 function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -90,17 +89,6 @@ export function mountEditor(
   const subtitle = input('subtitle', 'text', doc.subtitle);
   subtitle.addEventListener('input', () => emit({ ...current, subtitle: subtitle.value }));
 
-  const orientation = choiceGroup<Orientation>(
-    'orientation',
-    'Orientation',
-    [
-      { value: 'landscape', label: 'Landscape' },
-      { value: 'portrait', label: 'Portrait' },
-    ],
-    doc.poster.orientation,
-    (value) => emit({ ...current, poster: { ...current.poster, orientation: value } }),
-  );
-
   const cellInput = (name: string, key: 'widthMm' | 'heightMm') => {
     const node = input(name, 'number', doc.layout.cell[key]?.toString() ?? '');
     node.min = '1';
@@ -144,13 +132,13 @@ export function mountEditor(
     field('Year', year),
     field('Title', title),
     field('Subtitle', subtitle),
-    orientation.root,
     sizes,
     print,
     printHint,
     status,
   );
-  form.append(heading, settings);
+  const layoutPanel = mountLayoutPanel(doc, (slice) => emit({ ...current, poster: slice.poster, layout: { ...current.layout, grid: slice.layout.grid } }));
+  form.append(heading, settings, layoutPanel.root);
   // The panel owns events, categories and sources; merge only those into the editor's document.
   const dataPanel = mountDataPanel(form, doc, (next) =>
     emit({ ...current, categories: next.categories, events: next.events, sources: next.sources }),
