@@ -14,8 +14,8 @@ export interface DayMark {
   eventId?: string;
 }
 
-const PUBLIC_HOLIDAY_COLOR = '#8E6C8A';
-const SCHOOL_HOLIDAY_COLOR = '#E0A458';
+export const PUBLIC_HOLIDAY_COLOR = '#8E6C8A';
+export const SCHOOL_HOLIDAY_COLOR = '#E0A458';
 
 function addDays(date: IsoDate, days: number): IsoDate {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);

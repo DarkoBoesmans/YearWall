@@ -55,7 +55,7 @@
   flex-grow: 2;
 }
 
-/* The legend sizes to its content: three ruled lines. */
+/* The legend sizes to its content: one row per entry. */
 .block--legend {
   flex: 0 0 auto;
 }
@@ -78,6 +78,7 @@
 }
 
 .block__body {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -95,6 +96,57 @@
   border-bottom: var(--line-width) solid var(--color-line);
 }
 
-.block--legend .block__lines {
-  height: calc(3 * var(--block-pitch));
+/* Notes: typed text on the ruled lines. Line height equals the pitch, so rows align. */
+.block__text {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-size: calc(var(--block-pitch) * 0.5);
+  line-height: var(--block-pitch);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.block--legend .block__body {
+  flex: none;
+}
+
+.legend__item {
+  display: flex;
+  align-items: center;
+  gap: calc(2mm * var(--paper-scale));
+  height: var(--block-pitch);
+  box-sizing: border-box;
+  border-bottom: var(--line-width) solid var(--color-line);
+  font-size: calc(var(--block-pitch) * 0.46);
+}
+
+.legend__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.legend__swatch {
+  flex: none;
+  background: var(--swatch);
+}
+
+.legend__swatch--dot {
+  width: calc(var(--block-pitch) * 0.3);
+  height: calc(var(--block-pitch) * 0.3);
+  border-radius: 50%;
+}
+
+.legend__swatch--band {
+  width: calc(var(--block-pitch) * 0.7);
+  height: calc(var(--block-pitch) * 0.22);
+  border-radius: 999px;
+}
+
+.legend__swatch--diamond {
+  width: calc(var(--block-pitch) * 0.28);
+  height: calc(var(--block-pitch) * 0.28);
+  transform: rotate(45deg);
 }
