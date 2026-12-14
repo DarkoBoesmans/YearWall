@@ -89,4 +89,9 @@ describe('layout panel', () => {
     q<HTMLInputElement>('[name=paper][value=A4]').click();
     expect(hint()).not.toBe(before);
   });
+
+  it('keeps the base stylesheet rule that makes [hidden] win over component display rules', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('src/styles/elements/_base.css', 'utf8')).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+  });
 });

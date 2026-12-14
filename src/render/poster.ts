@@ -3,7 +3,7 @@ import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, t
 import { titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
-import { MONTH_NAMES } from '../core/period';
+import { periodOptionLabel } from '../core/period';
 import { renderCropMarks } from './crop-marks';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
 import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from './week-grid';
@@ -98,8 +98,8 @@ export function renderPoster(
     ? renderWeekGrid(weekGridModel(doc), weekOrientation(doc), marks, today)
     : renderMonthRows(monthRowsGrid(doc), doc.year, today, marks);
 
-  if (doc.poster.period.kind === 'month') {
-    header.append(el('p', 'poster__period', MONTH_NAMES[doc.poster.period.index - 1] ?? ''));
+  if (doc.poster.period.kind !== 'year') {
+    header.append(el('p', 'poster__period', periodOptionLabel(doc.poster.period)));
   }
 
   const trim = el('div', 'poster__trim');

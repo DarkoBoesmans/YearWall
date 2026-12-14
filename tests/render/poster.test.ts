@@ -161,6 +161,11 @@ describe('renderPoster layouts', () => {
     expect(renderPoster(doc, '2027-03-04').querySelector('.poster__period')).toBeNull();
   });
 
+  it('labels every non-year period', () => {
+    const q2 = { ...doc, poster: { ...doc.poster, period: { kind: 'quarter' as const, index: 2 as const } } };
+    expect(renderPoster(q2, '2027-03-04').querySelector('.poster__period')?.textContent).toBe('Q2 (Apr – Jun)');
+  });
+
   it('month rows show only the period months', () => {
     const q1 = { ...doc, poster: { ...doc.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
     expect(renderPoster(q1, '2027-03-04').querySelectorAll('.year-grid__cell')).toHaveLength(3 * 31);
