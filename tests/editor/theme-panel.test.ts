@@ -42,6 +42,21 @@ describe('theme panel', () => {
     expect(root.querySelectorAll('input[name=theme-preset] + .choice__label .choice__chip')).toHaveLength(8 * 3);
   });
 
+  it('Night disables the paper swatches and the paper colour with a hint; other presets keep them', () => {
+    const night = createDefaultDocument(2027);
+    night.theme = { preset: 'night', overrides: {}, monthColors: false, surfaces: true };
+    const { q, root, handle } = setup(night);
+    const swatches = () => root.querySelector('input[name=paperSwatch]')?.closest('fieldset') as HTMLFieldSetElement;
+    expect(swatches().disabled).toBe(true);
+    expect(q<HTMLInputElement>('input[name=theme-paper]').disabled).toBe(true);
+    expect(q('.theme-panel__paper-hint').hidden).toBe(false);
+    expect(q('.theme-panel__paper-hint').textContent).toBe('Night keeps its own paper.');
+    handle.refresh(createDefaultDocument(2027));
+    expect(swatches().disabled).toBe(false);
+    expect(q<HTMLInputElement>('input[name=theme-paper]').disabled).toBe(false);
+    expect(q('.theme-panel__paper-hint').hidden).toBe(true);
+  });
+
   it('Night shows its note instead of the dark paper warning, other presets show neither', () => {
     const note = "Night is made for screens and wallpapers. Printing uses lots of ink and you can't write on it.";
     const base = createDefaultDocument(2027);

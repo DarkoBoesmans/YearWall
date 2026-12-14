@@ -103,8 +103,20 @@ describe('year plan block', () => {
 
   it('grows to the item count and caps at 12', () => {
     expect(planDoc((p) => { p.adventures.items = adv(7); }).querySelectorAll('.plan__slot')).toHaveLength(7);
-    expect(planDoc((p) => { p.adventures.items = adv(13); }).querySelectorAll('.plan__slot')).toHaveLength(12);
+    const capped = planDoc((p) => { p.adventures.items = adv(13); });
+    expect(capped.querySelectorAll('.plan__slot').length + capped.querySelectorAll('.plan__more').length).toBe(12);
     expect(planDoc((p) => { p.adventures.slots = 3; }).querySelectorAll('.plan__slot')).toHaveLength(3);
+  });
+
+  it('says how many typed adventures do not fit with a quiet +N more line', () => {
+    const poster = planDoc((p) => { p.adventures.items = adv(13); });
+    const more = poster.querySelector('.plan__more');
+    expect(more).not.toBeNull();
+    const hidden = Number(more?.textContent?.match(/^\+(\d+) more$/)?.[1]);
+    expect(hidden).toBeGreaterThan(0);
+    expect(poster.querySelectorAll('.plan__slot').length + hidden).toBe(13);
+    expect(planDoc((p) => { p.adventures.items = adv(3); }).querySelector('.plan__more')).toBeNull();
+    expect(readFileSync('src/styles/components/_blocks.css', 'utf8')).toMatch(/\.plan__more\s*\{[^}]*color:\s*var\(--color-ink-soft\)/);
   });
 
   it('omits hidden parts and uses renamed labels', () => {

@@ -119,7 +119,10 @@ function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry
   if (adventures.show) {
     const node = section(first, 'adventures', adventures.label);
     const rows = planRows(doc.plan, planBudget(doc, geometry), twoColumns ? 2 : 1);
-    for (let i = 0; i < rows; i++) {
+    // Typed adventures that do not fit: the last row says how many are left out.
+    const more = rows >= 2 ? Math.max(0, adventures.items.length - rows) : 0;
+    const slots = more > 0 ? rows - 1 : rows;
+    for (let i = 0; i < slots; i++) {
       const item = adventures.items[i];
       const row = el('div', 'plan__slot');
       row.append(el('span', 'plan__slot-num', `${i + 1}.`), el('span', 'plan__slot-title', item?.title ?? ''));
@@ -127,6 +130,7 @@ function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry
       if (dates !== '') row.append(el('span', 'plan__slot-date', dates));
       node.append(row);
     }
+    if (more > 0) node.append(el('div', 'plan__more', `+${adventures.items.length - slots} more`));
   }
   if (habits.show) {
     const node = section(second, 'habits', habits.label);

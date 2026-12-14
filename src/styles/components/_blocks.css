@@ -209,6 +209,7 @@
 }
 
 .plan__slot,
+.plan__more,
 .plan__habit {
   display: flex;
   align-items: baseline;
@@ -217,6 +218,11 @@
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.plan__more {
+  color: var(--color-ink-soft);
+  font-size: 0.85em;
 }
 
 .plan__slot-num,

@@ -107,6 +107,8 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
   );
   paperSwatches.root.classList.add('choice--grid');
   root.append(paperSwatches.root);
+  const paperHint = el('p', 'editor__note theme-panel__paper-hint', 'Night keeps its own paper.');
+  root.append(paperHint);
 
   let paperInput: HTMLInputElement | undefined;
   const colours = el('div', 'theme-panel__colours');
@@ -189,6 +191,10 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     warning.hidden = contrastRatio(vars['--color-ink'] ?? '#000000', vars['--color-paper'] ?? '#ffffff') >= MIN_READABLE_CONTRAST;
     const screenOnly = PRESETS[theme.preset].screenOnly === true;
     note.hidden = !screenOnly;
+    // Light paper under Night's light ink is unreadable, so its paper is fixed.
+    paperSwatches.disabled = screenOnly;
+    if (paperInput) paperInput.disabled = screenOnly;
+    paperHint.hidden = !screenOnly;
     paperWarning.hidden = screenOnly || luminance(vars['--color-paper'] ?? '#ffffff') >= DARK_PAPER_LUMINANCE;
     monthColors.checked = theme.monthColors;
     surfaces.checked = theme.surfaces;

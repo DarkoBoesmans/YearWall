@@ -756,12 +756,13 @@ try {
       };
       const habits = [...document.querySelectorAll('.plan__habit')];
       const tick = document.querySelector('.plan__habit-tick');
-      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick), slots: document.querySelectorAll('.plan__slot').length };
+      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick), slots: document.querySelectorAll('.plan__slot, .plan__more').length, shown: document.querySelectorAll('.plan__slot-title').length, more: document.querySelector('.plan__more')?.textContent ?? '' };
     });
     check(`plan A4 portrait bottom ${size.toUpperCase()}: 4 habit rows inside the block`, m.habits === 4 && m.habitsIn, JSON.stringify(m));
     check(`plan A4 portrait bottom ${size.toUpperCase()}: Done today button inside the block`, m.tick, JSON.stringify(m));
     // Roomier lines (12 mm at A1) leave M one adventure row fewer on A4; habits keep priority, so M only needs 4.
     check(`plan A4 portrait bottom ${size.toUpperCase()}: the typed adventures are kept`, m.slots >= (size === 'm' ? 4 : 5), `${m.slots} slots`);
+    check(`plan A4 portrait bottom ${size.toUpperCase()}: adventures that do not fit say how many are left out`, m.shown + Number(m.more.match(/\d+/)?.[0] ?? 0) >= 5 && (m.shown >= 5 || m.more !== ''), JSON.stringify(m));
   }
 
   // Wide lines on the smallest paper: all blocks at the bottom, Large, still 1 page, habits and Done today inside
