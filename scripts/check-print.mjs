@@ -226,7 +226,7 @@ try {
     updatedAt: new Date().toISOString(),
   });
   check('v1 doc: title intact', (await page.textContent('.poster__title')) === 'Old poster' && (await page.inputValue(TITLE)) === 'Old poster');
-  check('v1 doc: subtitle and orientation intact', (await page.inputValue('[name=orientation]')) === 'portrait'
+  check('v1 doc: subtitle and orientation intact', (await page.isChecked('[name=orientation][value=portrait]'))
     && (await page.textContent('.poster__subtitle')) === 'Phase one');
   check('v1 doc: default sources give Belgian National Day', (await count(`${cell(iso(7, 21))} .day-marks__dot`)) >= 1);
 
