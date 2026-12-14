@@ -12,16 +12,36 @@ describe('contrastRatio', () => {
 
 describe('PRESETS', () => {
   for (const id of THEME_IDS) {
-    it(`${id}: light paper, ink >= 7:1, ink-soft >= 4.5:1`, () => {
+    it(`${id}: ink >= 7:1, ink-soft >= 4.5:1, light presets have light paper`, () => {
       const v = PRESETS[id].vars;
       expect(contrastRatio(v['--color-ink'], v['--color-paper'])).toBeGreaterThanOrEqual(7);
       expect(contrastRatio(v['--color-ink-soft'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio('#000000', v['--color-paper'])).toBeGreaterThan(15);
+      if (PRESETS[id].screenOnly) {
+        expect(luminance(v['--color-paper'])).toBeLessThan(0.05);
+      } else {
+        expect(luminance(v['--color-paper']), 'paper luminance').toBeGreaterThanOrEqual(0.8);
+        expect(contrastRatio('#000000', v['--color-paper'])).toBeGreaterThan(15);
+      }
     });
   }
 
+  it('lists eight presets, only Night is screen-only', () => {
+    expect([...THEME_IDS]).toEqual(['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']);
+    expect(THEME_IDS.filter((id) => PRESETS[id].screenOnly)).toEqual(['night']);
+    expect(PRESETS.night.vars['--color-paper']).toBe('#14161b');
+    expect(PRESETS.night.vars['--mark-tint']).toBe('35%');
+    expect(PRESETS.soft.vars['--mark-tint']).toBe('28%');
+  });
+
+  it('the new presets each have their own paper and title font', () => {
+    const papers = THEME_IDS.map((id) => PRESETS[id].vars['--color-paper']);
+    expect(new Set(papers).size).toBe(papers.length);
+    expect(PRESETS.retro.vars['--font-title']).toMatch(/Rockwell/);
+    expect(PRESETS.retro.vars['--font-title']).not.toBe(PRESETS.soft.vars['--font-title']);
+  });
+
   it('has the labels and the Ink greyscale marks', () => {
-    expect(THEME_IDS.map((id) => PRESETS[id].label)).toEqual(['Soft', 'Bold', 'Ink', 'Sea']);
+    expect(THEME_IDS.map((id) => PRESETS[id].label)).toEqual(['Soft', 'Bold', 'Ink', 'Sea', 'Sunset', 'Forest', 'Retro', 'Night']);
     expect(PRESETS.ink.vars['--marks-filter']).toBe('grayscale(1)');
     expect(PRESETS.soft.vars['--marks-filter']).toBe('none');
     expect(PRESETS.bold.vars['--title-weight']).toBe('900');
@@ -83,7 +103,7 @@ describe('coloured paper', () => {
     expect(PAPER_SWATCHES.map((s) => s.label)).toEqual(['White', 'Cream', 'Sage', 'Blush', 'Sky', 'Sand']);
     for (const { label, color } of PAPER_SWATCHES) {
       expect(luminance(color), label).toBeGreaterThanOrEqual(0.8);
-      for (const id of THEME_IDS) {
+      for (const id of THEME_IDS.filter((t) => !PRESETS[t].screenOnly)) {
         const v = PRESETS[id].vars;
         expect(contrastRatio(v['--color-ink'], color), `${label}/${id} ink`).toBeGreaterThanOrEqual(7);
         expect(contrastRatio(v['--color-ink-soft'], color), `${label}/${id} soft`).toBeGreaterThanOrEqual(4.5);

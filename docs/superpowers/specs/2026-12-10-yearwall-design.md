@@ -126,6 +126,8 @@ Habits: by default a label only ("Q1: read 10 min a day"). Option "track habits"
 
 A set of ready-made presets (at least: **Bold** — energetic, saturated, big headline type; **Soft** — pastel and calm; plus a few more, e.g. a monochrome/ink one that's very glass-friendly). Every preset is editable; overrides are stored in the document. Implemented with CSS custom properties. Optional **colour per month** within a theme (month labels and a thin strip, never cell fills).
 
+Eight presets: Soft, Bold, Ink, Sea, Sunset, Forest, Retro (all light, tinted paper) and **Night**, a dark theme made for screens and wallpapers. Night is flagged screen-only: the theme panel says so, and Print poster and Print set ask for confirmation first.
+
 ### 7.7 Export
 
 - **PDF for the print shop:** the browser's print pipeline with print CSS. `@page` size = paper (+ bleed when on). With bleed on, backgrounds extend into the bleed and crop marks are drawn at the trim corners. Vector output, no PDF library. RGB.

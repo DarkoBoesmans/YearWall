@@ -28,10 +28,32 @@ describe('theme panel', () => {
     const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
     expect(headings.slice(0, 5)).toEqual(['Poster settings', 'Layout', 'Blocks', 'Year plan', 'Theme']);
     const labels = [...root.querySelectorAll('.theme-panel input[name=theme-preset] + .choice__label')].map((l) => l.textContent);
-    expect(labels).toEqual(['Soft', 'Bold', 'Ink', 'Sea']);
+    expect(labels).toEqual(['Soft', 'Bold', 'Ink', 'Sea', 'Sunset', 'Forest', 'Retro', 'Night']);
     const fields = [...root.querySelectorAll('.theme-panel .editor__label')].map((l) => l.textContent);
     expect(fields).toEqual(['Paper', 'Ink', 'Accent', 'Weekend', 'Title size', 'Day number size']);
     expect(q('.theme-panel__reset').textContent).toBe('Reset to preset');
+  });
+
+  it('the preset picker is a grid of eight radio cards with a mini preview', () => {
+    const { root } = setup();
+    const radios = root.querySelectorAll('.theme-panel input[name=theme-preset]');
+    expect(radios).toHaveLength(8);
+    expect(root.querySelector('input[name=theme-preset]')?.closest('.choice')?.classList.contains('choice--grid')).toBe(true);
+    expect(root.querySelectorAll('input[name=theme-preset] + .choice__label .choice__chip')).toHaveLength(8 * 3);
+  });
+
+  it('Night shows its note instead of the dark paper warning, other presets show neither', () => {
+    const note = "Night is made for screens and wallpapers. Printing uses lots of ink and you can't write on it.";
+    const base = createDefaultDocument(2027);
+    base.theme = { preset: 'night', overrides: {}, monthColors: false, surfaces: true };
+    const night = setup(base);
+    expect(night.q('.theme-panel__note').hidden).toBe(false);
+    expect(night.q('.theme-panel__note').textContent).toBe(note);
+    expect(night.q('.theme-panel__warning--paper').hidden).toBe(true);
+    document.body.innerHTML = '';
+    const soft = setup();
+    expect(soft.q('.theme-panel__note').hidden).toBe(true);
+    expect(soft.q('.theme-panel__warning--paper').hidden).toBe(true);
   });
 
   it('shows the effective colour values', () => {

@@ -1,4 +1,4 @@
-export const THEME_IDS = ['soft', 'bold', 'ink', 'sea'] as const;
+export const THEME_IDS = ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export interface ThemeOverrides {
@@ -52,7 +52,8 @@ export type ThemeVarName =
   | '--color-accent'
   | '--font-title'
   | '--title-weight'
-  | '--marks-filter';
+  | '--marks-filter'
+  | '--mark-tint';
 export type ThemeVars = Record<ThemeVarName, string>;
 
 /** How much of a preset's tint is mixed into the paper for the header band and the month labels. */
@@ -68,12 +69,21 @@ export interface Preset {
   titleScale: number;
   /** Twelve muted colours, January first; used when the theme has Colour per month on. */
   months: readonly string[];
+  /** Made for screens and wallpapers: printing asks for confirmation first. */
+  screenOnly?: boolean;
 }
+
+/** Said in the theme panel and asked before printing a screen-only preset. */
+export const SCREEN_ONLY_NOTE = "Night is made for screens and wallpapers. Printing uses lots of ink and you can't write on it.";
 
 const SERIF = "Georgia, 'Iowan Old Style', 'Times New Roman', serif";
 const HEAVY_SANS = "'Arial Black', 'Helvetica Neue', Arial, sans-serif";
 
-/** Every preset is light paper with near-black or navy ink, so the poster stays writable on glass. */
+const ROUNDED_SANS = "'Trebuchet MS', 'Gill Sans', 'Segoe UI', Verdana, sans-serif";
+const OLD_STYLE = "Palatino, 'Palatino Linotype', 'Book Antiqua', 'URW Palladio L', serif";
+const SLAB = "Rockwell, 'Roboto Slab', 'Courier New', Georgia, serif";
+
+/** Light presets have tinted but light paper, so the poster stays writable on glass; Night is the screen-only exception. */
 export const PRESETS: Record<ThemeId, Preset> = {
   soft: {
     label: 'Soft',
@@ -91,6 +101,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': SERIF,
       '--title-weight': '400',
       '--marks-filter': 'none',
+      '--mark-tint': '28%',
     },
   },
   bold: {
@@ -109,6 +120,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': HEAVY_SANS,
       '--title-weight': '900',
       '--marks-filter': 'none',
+      '--mark-tint': '28%',
     },
   },
   ink: {
@@ -127,6 +139,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': SERIF,
       '--title-weight': '400',
       '--marks-filter': 'grayscale(1)',
+      '--mark-tint': '28%',
     },
   },
   sea: {
@@ -145,6 +158,84 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': SERIF,
       '--title-weight': '400',
       '--marks-filter': 'none',
+      '--mark-tint': '28%',
+    },
+  },
+  sunset: {
+    label: 'Sunset',
+    tint: '#e0533f',
+    titleScale: 1.05,
+    months: ['#ba3b94', '#ba3b83', '#ba3b72', '#ba3b61', '#ba3b50', '#ba3b3f', '#ba473b', '#ba583b', '#b26538', '#a36b33', '#ba3b65', '#ba3b85'],
+    vars: {
+      '--color-paper': '#fdeee3',
+      '--color-ink': '#3a1f2b',
+      '--color-ink-soft': '#6b4656',
+      '--color-line': '#ecd0c0',
+      '--color-weekend': '#f8dccb',
+      '--color-today': '#ffc9a8',
+      '--color-accent': '#d4452f',
+      '--font-title': ROUNDED_SANS,
+      '--title-weight': '700',
+      '--marks-filter': 'none',
+      '--mark-tint': '28%',
+    },
+  },
+  forest: {
+    label: 'Forest',
+    tint: '#2f6b45',
+    titleScale: 1,
+    months: ['#307e64', '#307e59', '#307e4f', '#328549', '#32853e', '#358532', '#427e30', '#517e30', '#617e30', '#6a762d', '#8d6f35', '#307e71'],
+    vars: {
+      '--color-paper': '#e4ecdc',
+      '--color-ink': '#12301f',
+      '--color-ink-soft': '#44604d',
+      '--color-line': '#c3d2b9',
+      '--color-weekend': '#d2e0c6',
+      '--color-today': '#f0e0a0',
+      '--color-accent': '#2f6b45',
+      '--font-title': OLD_STYLE,
+      '--title-weight': '600',
+      '--marks-filter': 'none',
+      '--mark-tint': '28%',
+    },
+  },
+  retro: {
+    label: 'Retro',
+    tint: '#c0841a',
+    titleScale: 1.1,
+    months: ['#be5237', '#b66035', '#a66730', '#966c2c', '#8e7329', '#7e7325', '#257e78', '#29848e', '#2e809e', '#be4937', '#a66b30', '#be3740'],
+    vars: {
+      '--color-paper': '#f4e8c8',
+      '--color-ink': '#3b2a1a',
+      '--color-ink-soft': '#6a5237',
+      '--color-line': '#d8c8a0',
+      '--color-weekend': '#ead7a8',
+      '--color-today': '#f0c060',
+      '--color-accent': '#b8790a',
+      '--font-title': SLAB,
+      '--title-weight': '700',
+      '--marks-filter': 'none',
+      '--mark-tint': '28%',
+    },
+  },
+  night: {
+    label: 'Night',
+    tint: '#5b7fa6',
+    titleScale: 1,
+    screenOnly: true,
+    months: ['#97b8d8', '#97abd8', '#979ed8', '#9e97d8', '#ab97d8', '#b897d8', '#c497d8', '#d197d8', '#d897d1', '#d897c4', '#97cdd8', '#97d8cd'],
+    vars: {
+      '--color-paper': '#14161b',
+      '--color-ink': '#eceae4',
+      '--color-ink-soft': '#a3a8b3',
+      '--color-line': '#2f343e',
+      '--color-weekend': '#1e222a',
+      '--color-today': '#3a4a66',
+      '--color-accent': '#7fa3c7',
+      '--font-title': SERIF,
+      '--title-weight': '400',
+      '--marks-filter': 'none',
+      '--mark-tint': '35%',
     },
   },
 };

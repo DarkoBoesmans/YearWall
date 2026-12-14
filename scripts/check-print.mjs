@@ -604,6 +604,14 @@ try {
   await shoot(v4({ ...a1, theme: { preset: 'sea', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-sea.png');
   await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: { paper: '#e6efdf' }, monthColors: false, surfaces: false } }), 'surfaces-off-sage.png');
   await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-panel-swatches.png` });
+  for (const id of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
+    await shoot(v4({ ...a1, theme: { preset: id, overrides: {}, monthColors: id !== 'ink', surfaces: true } }), `theme-${id}.png`);
+    if (id === 'night') {
+      await shotPage.setViewportSize({ width: 1400, height: 3200 });
+      await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-picker.png` });
+      await shotPage.setViewportSize({ width: 1400, height: 900 });
+    }
+  }
   await shoot(v4({ theme: { preset: 'ink', overrides: {}, monthColors: false } }), 'theme-ink.png');
   await shotPage.close();
 
@@ -868,7 +876,7 @@ try {
   await page.emulateMedia({ media: null });
 
   // themes: each preset prints 1 page and its paper colour is applied to the trim
-  for (const preset of ['soft', 'bold', 'ink', 'sea']) {
+  for (const preset of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
     await seed(v4({ theme: { preset, overrides: {}, monthColors: false } }));
     const paper = await page.evaluate(() => {
       const probe = document.createElement('div');
@@ -883,6 +891,24 @@ try {
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
     const info = pdfInfo(path);
     check(`theme ${preset}: PDF 1 page`, info.pages === 1, `${info.pages} page(s)`);
+  }
+
+  // Night is screen-only: Print poster and Print set ask first; cancelling prints nothing
+  await seed(v4({ theme: { preset: 'night', overrides: {}, monthColors: false, surfaces: true } }));
+  for (const [answer, expected] of [[false, 0], [true, 2]]) {
+    const asked = await page.evaluate(([ok]) => {
+      window.__prints = 0;
+      window.__confirms = [];
+      window.print = () => { window.__prints += 1; };
+      window.confirm = (m) => { window.__confirms.push(m); return ok; };
+      return true;
+    }, [answer]);
+    await page.click('button:has-text("Print poster")');
+    await page.click('button:has-text("Print set")');
+    const r = await page.evaluate(() => ({ prints: window.__prints, confirms: window.__confirms }));
+    check(`Night print (confirm ${answer}): ${expected === 0 ? 'nothing printed' : 'both printed'}, asked twice`,
+      asked && r.prints === expected && r.confirms.length === 2 && r.confirms[0].startsWith('Night is made for screens'), JSON.stringify(r));
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   }
 
   // poster actions: tick a to-do on the poster, edit the title through the editor, reload (Review Focus 1)
