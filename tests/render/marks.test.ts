@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DayMark } from '../../src/core/marks';
 import { renderMarks } from '../../src/render/marks';
@@ -43,5 +44,23 @@ describe('renderPoster marks', () => {
     const poster = renderPoster(doc, '2027-03-04', new Map([['2027-05-06', [dot('Verjaardag')]]]));
     expect(poster.querySelector('[data-date="2027-05-06"] .day-marks__dot')).not.toBeNull();
     expect(poster.querySelector('[data-date="2027-05-07"] .day-marks')).toBeNull();
+  });
+});
+
+describe('adventure marks render', () => {
+  it('flags adventure bands and dots', () => {
+    const root = renderMarks([
+      { source: 'adventure', label: 'Alps', color: 'var(--color-accent)', shape: 'band', position: 'start' },
+      { source: 'adventure', label: 'Fest', color: 'var(--color-accent)', shape: 'dot', position: 'single' },
+    ]);
+    expect(root.querySelector('.day-marks__band.day-marks__item--adventure')).not.toBeNull();
+    expect(root.querySelector('.day-marks__dot.day-marks__item--adventure')).not.toBeNull();
+    expect(renderMarks([band('start')]).querySelector('.day-marks__item--adventure')).toBeNull();
+  });
+
+  it('styles the band 1.6x, the dot as a diamond, within the cap', () => {
+    const css = readFileSync('src/styles/components/_marks.css', 'utf8');
+    expect(css).toMatch(/\.day-marks__band\.day-marks__item--adventure\s*\{[^}]*1\.6/);
+    expect(css).toMatch(/\.day-marks__dot\.day-marks__item--adventure\s*\{[^}]*rotate\(45deg\)/);
   });
 });

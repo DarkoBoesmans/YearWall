@@ -1,6 +1,9 @@
 import type { BlockKind } from '../core/blocks';
 import { PUBLIC_HOLIDAY_COLOR, SCHOOL_HOLIDAY_COLOR } from '../core/marks';
+import type { IsoDate } from '../core/dates';
 import { FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
+import { MAX_SLOTS, type Adventure } from '../model/plan';
+import { QUARTERS } from '../model/habits';
 
 function el(tag: string, className: string, text?: string): HTMLElement {
   const node = document.createElement(tag);
@@ -53,6 +56,55 @@ function legendBody(doc: CalendarDocument): HTMLElement | undefined {
   return body;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function shortDate(date: IsoDate): { day: number; month: string } {
+  const [, m = 1, d = 1] = date.split('-').map(Number);
+  return { day: d, month: MONTHS[m - 1] ?? '' };
+}
+
+/** `12 Mar`, `3 – 9 Aug` or `28 Jul – 3 Aug`; empty for an undated adventure. */
+export function adventureDates(a: Adventure): string {
+  if (a.start === undefined) return '';
+  const s = shortDate(a.start);
+  if (a.end === undefined || a.end === a.start) return `${s.day} ${s.month}`;
+  const e = shortDate(a.end);
+  return s.month === e.month ? `${s.day} – ${e.day} ${e.month}` : `${s.day} ${s.month} – ${e.day} ${e.month}`;
+}
+
+function planBody(doc: CalendarDocument): HTMLElement {
+  const { goal, adventures, habits } = doc.plan;
+  const body = el('div', 'plan');
+  const section = (label: string): HTMLElement => {
+    const node = el('div', 'plan__section');
+    node.append(el('div', 'plan__label', label));
+    body.append(node);
+    return node;
+  };
+  if (goal.show) section(goal.label).append(el('div', 'plan__goal', goal.text));
+  if (adventures.show) {
+    const node = section(adventures.label);
+    const rows = Math.min(MAX_SLOTS, Math.max(adventures.slots, adventures.items.length));
+    for (let i = 0; i < rows; i++) {
+      const item = adventures.items[i];
+      const row = el('div', 'plan__slot');
+      row.append(el('span', 'plan__slot-num', `${i + 1}.`), el('span', 'plan__slot-title', item?.title ?? ''));
+      const dates = item ? adventureDates(item) : '';
+      if (dates !== '') row.append(el('span', 'plan__slot-date', dates));
+      node.append(row);
+    }
+  }
+  if (habits.show) {
+    const node = section(habits.label);
+    for (const q of QUARTERS) {
+      const row = el('div', 'plan__habit');
+      row.append(el('span', 'plan__habit-key', q.toUpperCase()), el('span', 'plan__habit-text', habits.items[q]));
+      node.append(row);
+    }
+  }
+  return body;
+}
+
 /** The side blocks. For now bodies are ruled lines; notes text and the legend rows are filled in. */
 export function renderBlocks(doc: CalendarDocument, lineCount: number): HTMLElement {
   const { items, position } = doc.layout.blocks;
@@ -72,6 +124,7 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number): HTMLElem
     for (let i = 0; i < lineCount; i++) lines.append(el('div', 'block__line'));
     body.append(lines);
     if (kind === 'notes') body.append(el('div', 'block__text', doc.notes));
+    if (kind === 'plan') body.append(planBody(doc));
     block.append(el('h2', 'block__title', titleOf(kind, doc)), body);
     root.append(block);
   }

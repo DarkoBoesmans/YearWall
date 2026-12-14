@@ -2,9 +2,9 @@ import type { DayMark } from '../core/marks';
 
 const MAX_BANDS = 3;
 
-function mark(tag: string, className: string, color: string, text?: string): HTMLElement {
+function mark(tag: string, className: string, color: string, text?: string, adventure = false): HTMLElement {
   const node = document.createElement(tag);
-  node.className = className;
+  node.className = adventure ? `${className} day-marks__item--adventure` : className;
   node.style.setProperty('--mark-color', color);
   if (text !== undefined) node.textContent = text;
   return node;
@@ -46,11 +46,11 @@ export function renderMarks(marks: DayMark[], maxVisible = 2, edges?: LineEdges)
     const line = document.createElement('div');
     line.className = 'day-marks__line';
     for (const d of visibleDots) {
-      line.append(mark('span', 'day-marks__dot', d.color), mark('span', 'day-marks__label', d.color, d.label));
+      line.append(mark('span', 'day-marks__dot', d.color, undefined, d.source === 'adventure'), mark('span', 'day-marks__label', d.color, d.label));
     }
     if (hidden > 0) line.append(mark('span', 'day-marks__more', 'currentColor', `+${hidden}`));
     root.append(line);
   }
-  for (const b of visibleBands) root.append(mark('div', `day-marks__band day-marks__band--${edges ? wrapBandPosition(b.position, edges.lineStart, edges.lineEnd) : b.position}`, b.color));
+  for (const b of visibleBands) root.append(mark('div', `day-marks__band day-marks__band--${edges ? wrapBandPosition(b.position, edges.lineStart, edges.lineEnd) : b.position}`, b.color, undefined, b.source === 'adventure'));
   return root;
 }

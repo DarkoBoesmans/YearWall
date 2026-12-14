@@ -84,3 +84,60 @@ describe('notes and legend blocks', () => {
     expect(block?.querySelector('.block__title')?.textContent).toBe('Legend');
   });
 });
+
+describe('year plan block', () => {
+  const planDoc = (mut: (p: typeof doc.plan) => void) => {
+    const d = structuredClone(doc);
+    mut(d.plan);
+    return renderPoster(d, '2027-03-04');
+  };
+  const adv = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `a${i}`, title: `Trip ${i + 1}` }));
+
+  it('renders goal, 5 empty slots and 4 habit rows by default', () => {
+    const poster = planDoc(() => undefined);
+    expect(text(poster.querySelectorAll('.plan__label'))).toEqual(['Big goal', 'Adventures', 'Habits']);
+    expect(poster.querySelectorAll('.plan__slot')).toHaveLength(5);
+    expect(text(poster.querySelectorAll('.plan__habit-key'))).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+    expect(text(poster.querySelectorAll('.plan__slot-num'))).toEqual(['1.', '2.', '3.', '4.', '5.']);
+  });
+
+  it('grows to the item count and caps at 12', () => {
+    expect(planDoc((p) => { p.adventures.items = adv(7); }).querySelectorAll('.plan__slot')).toHaveLength(7);
+    expect(planDoc((p) => { p.adventures.items = adv(13); }).querySelectorAll('.plan__slot')).toHaveLength(12);
+    expect(planDoc((p) => { p.adventures.slots = 3; }).querySelectorAll('.plan__slot')).toHaveLength(3);
+  });
+
+  it('omits hidden parts and uses renamed labels', () => {
+    const poster = planDoc((p) => {
+      p.goal.show = false;
+      p.habits.show = false;
+      p.adventures.label = 'Trips';
+      p.title = 'My year';
+    });
+    expect(text(poster.querySelectorAll('.plan__label'))).toEqual(['Trips']);
+    expect(poster.querySelector('.block--plan .block__title')?.textContent).toBe('My year');
+  });
+
+  it('shows goal, titles, dates and habits', () => {
+    const poster = planDoc((p) => {
+      p.goal.text = 'Run a marathon';
+      p.adventures.items = [
+        { id: 'a', title: 'Alps', start: '2027-08-03', end: '2027-08-09' },
+        { id: 'b', title: 'Fest', start: '2027-05-16' },
+        { id: 'c', title: 'Cross', start: '2027-07-28', end: '2027-08-03' },
+        { id: 'd', title: 'Someday' },
+      ];
+      p.habits.items.q2 = 'Swim';
+    });
+    expect(poster.querySelector('.plan__goal')?.textContent).toBe('Run a marathon');
+    expect(text(poster.querySelectorAll('.plan__slot-date'))).toEqual(['3 – 9 Aug', '16 May', '28 Jul – 3 Aug']);
+    expect(text(poster.querySelectorAll('.plan__slot-title')).slice(0, 4)).toEqual(['Alps', 'Fest', 'Cross', 'Someday']);
+    expect(text(poster.querySelectorAll('.plan__habit-text'))).toEqual(['', 'Swim', '', '']);
+  });
+
+  it('clamps rows to one pitch with an ellipsis', () => {
+    const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+    expect(css).toMatch(/\.plan__slot[^{]*\{[^}]*height:\s*var\(--block-pitch\)/);
+    expect(css).toMatch(/\.plan__slot-title[^{]*\{[^}]*text-overflow:\s*ellipsis/);
+  });
+});

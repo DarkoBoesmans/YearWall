@@ -150,3 +150,67 @@
   height: calc(var(--block-pitch) * 0.28);
   transform: rotate(45deg);
 }
+
+/* Year plan: rows sit on the same ruled lines as Notes. Every row is exactly one pitch high. */
+.plan {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-size: calc(var(--block-pitch) * 0.46);
+  line-height: var(--block-pitch);
+}
+
+.plan__label {
+  height: var(--block-pitch);
+  font-family: var(--font-display);
+  font-size: calc(var(--block-pitch) * 0.5);
+  color: var(--color-ink-soft);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.plan__goal {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: var(--block-pitch);
+  max-height: calc(var(--block-pitch) * 2);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.plan__slot,
+.plan__habit {
+  display: flex;
+  align-items: baseline;
+  gap: calc(1.5mm * var(--paper-scale));
+  height: var(--block-pitch);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.plan__slot-num,
+.plan__habit-key {
+  flex: none;
+  min-width: 2.2ch;
+  color: var(--color-ink-soft);
+}
+
+.plan__slot-title,
+.plan__habit-text {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan__slot-date {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-accent);
+  font-size: 0.85em;
+}
