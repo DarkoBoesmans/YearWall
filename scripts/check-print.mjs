@@ -991,6 +991,42 @@ try {
   await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
   await page.screenshot({ path: `${OUT}/whitespace-a1-screen.png` });
 
+  // final review fixes: weekend shade shows under a fill, and every to-do row fits whole
+  for (const [media, label] of [[null, 'screen'], ['print', 'print']]) {
+    await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
+    await page.emulateMedia({ media });
+    const stripeColours = await page.evaluate(() => {
+      const single = [...document.querySelectorAll('.year-grid__cell[data-date]')].filter((c) => {
+        const s = c.querySelectorAll('.day-fill__stripe');
+        return s.length === 1 && s[0].style.getPropertyValue('--mark-color').toLowerCase() === '#3a7ca5' && c.querySelector('.day-fill__wash') === null && !c.classList.contains('year-grid__cell--today');
+      });
+      const colour = (c) => getComputedStyle(c.querySelector('.day-fill__stripe')).backgroundColor;
+      const weekend = single.find((c) => c.classList.contains('year-grid__cell--weekend'));
+      const weekday = single.find((c) => !c.classList.contains('year-grid__cell--weekend'));
+      return { weekend: weekend ? colour(weekend) : null, weekday: weekday ? colour(weekday) : null };
+    });
+    await page.emulateMedia({ media: null });
+    check(`weekend under a fill (${label}): the stripe is shaded differently from a weekday stripe`, stripeColours.weekend !== null && stripeColours.weekday !== null && stripeColours.weekend !== stripeColours.weekday, JSON.stringify(stripeColours));
+  }
+  for (const [name, posterOver, blocks] of [['A4 portrait bottom wide', { paper: 'A4', orientation: 'portrait' }, { position: 'bottom', size: 'm', lines: 'wide' }], ['A1 default', { paper: 'A1', orientation: 'landscape' }, { position: 'right', size: 'm' }]]) {
+    for (const [media, label] of [[null, 'screen'], ['print', 'print']]) {
+      await seed(v4({ poster: posterOver, blocks: { ...blocks, items: ['plan', 'todo', 'notes', 'legend'] } }));
+      await page.emulateMedia({ media });
+      const todo = await page.evaluate(() => {
+        const block = document.querySelector('.block--todo').getBoundingClientRect();
+        const inside = (e) => {
+          const r = e.getBoundingClientRect();
+          return r.top >= block.top - 0.5 && r.bottom <= block.bottom + 0.5;
+        };
+        const rows = [...document.querySelectorAll('.todo__row')];
+        const boxes = [...document.querySelectorAll('.todo__box')];
+        return { rows: rows.length, rowsIn: rows.every(inside), boxesIn: boxes.every(inside), blockBottom: Math.round(block.bottom), lastRowBottom: Math.round(rows.at(-1)?.getBoundingClientRect().bottom ?? 0) };
+      });
+      await page.emulateMedia({ media: null });
+      check(`to-do rows ${name} (${label}): every row and box lies inside the block`, todo.rows > 0 && todo.rowsIn && todo.boxesIn, JSON.stringify(todo));
+    }
+  }
+
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
   await browser?.close();

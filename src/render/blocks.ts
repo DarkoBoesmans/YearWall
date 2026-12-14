@@ -80,14 +80,25 @@ export interface BlockGeometry { heightMm: number; pitchMm: number; gapMm: numbe
 /** Share of the stack the plan gets in the right position: flex-grow 2 against 1 for notes and to-do (the legend sizes to its rows). */
 const GROW = { plan: 2, notes: 1, todo: 1 } as const;
 
+/** Height (mm) of the plan or to-do block body: bottom blocks share the full height; right blocks split what the titles and legend leave. */
+function bodyMm(doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo'): number {
+  const { items, position } = doc.layout.blocks;
+  if (position === 'bottom') return g.heightMm - g.titleMm;
+  // The legend block is title + rows; the others split the rest by flex-grow, and each block's title is part of its share.
+  const legendMm = items.includes('legend') ? g.titleMm + legendRows(doc).length * g.pitchMm : 0;
+  const free = g.heightMm - (items.length - 1) * g.gapMm - legendMm;
+  const grow = items.reduce((sum, k) => sum + (k === 'legend' ? 0 : GROW[k]), 0);
+  return (free * GROW[kind]) / grow - g.titleMm;
+}
+
 /** Pitches the plan block body can show (an estimate; the CSS clips whatever still does not fit). */
 function planBudget(doc: CalendarDocument, g: BlockGeometry): number {
-  const { items, position } = doc.layout.blocks;
-  if (position === 'bottom') return Math.floor((g.heightMm - g.titleMm) / g.pitchMm);
-  const legendMm = items.includes('legend') ? legendRows(doc).length * g.pitchMm : 0;
-  const free = g.heightMm - (items.length - 1) * g.gapMm - items.length * g.titleMm - legendMm;
-  const grow = items.reduce((sum, kind) => sum + (kind === 'legend' ? 0 : GROW[kind]), 0);
-  return Math.floor(((free * GROW.plan) / grow) / g.pitchMm);
+  return Math.floor(bodyMm(doc, g, 'plan') / g.pitchMm);
+}
+
+/** Whole to-do rows that fit the block body: a partial row would print as a half checkbox. */
+function todoBudget(doc: CalendarDocument, g: BlockGeometry): number {
+  return Math.max(0, Math.floor(bodyMm(doc, g, 'todo') / g.pitchMm + 1e-6));
 }
 
 function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry): HTMLElement {
@@ -193,7 +204,7 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
     }
     if (kind === 'todo') {
       const body = el('div', 'block__body');
-      body.append(todoBody(doc, today, lineCount));
+      body.append(todoBody(doc, today, todoBudget(doc, geometry)));
       const heading = el('h2', 'block__title', titleOf(kind, doc));
       heading.tabIndex = -1; // focus lands here when the last to-do is deleted
       block.append(heading, body);

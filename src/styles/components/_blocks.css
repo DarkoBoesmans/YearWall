@@ -361,6 +361,7 @@
 .todo__rows {
   overflow: hidden;
   height: 100%;
+  height: round(down, 100%, var(--block-pitch)); /* whole rows only: no half checkbox */
 }
 
 .todo__row {
