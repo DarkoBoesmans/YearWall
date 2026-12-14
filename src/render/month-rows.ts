@@ -3,7 +3,7 @@ import { buildMonthGrid, type GridCell, type YearGrid } from '../core/grid';
 import type { DayMark } from '../core/marks';
 import { periodMonths } from '../core/period';
 import type { CalendarDocument } from '../model/document';
-import { renderMarks } from './marks';
+import { renderMarks, type LineEdges } from './marks';
 
 function el(tag: string, className: string, text?: string): HTMLElement {
   const node = document.createElement(tag);
@@ -16,6 +16,7 @@ function renderCell(
   cell: GridCell,
   today: IsoDate,
   marks: DayMark[] | undefined,
+  edges: LineEdges,
   open: { top: boolean; left: boolean },
 ): HTMLElement {
   const node = el('div', 'year-grid__cell');
@@ -31,7 +32,7 @@ function renderCell(
   node.append(el('span', 'year-grid__day', String(cell.day)), el('span', 'year-grid__weekday', cell.weekdayInitial));
   if (marks && marks.length > 0) {
     node.title = marks.map((m) => m.label).join(', ');
-    node.append(renderMarks(marks));
+    node.append(renderMarks(marks, edges));
   }
   return node;
 }
@@ -71,7 +72,10 @@ export function renderMonthRows(
     row.forEach((c, j) => {
       // A neighbour that is not a real day (30 Feb) has no line, so this cell draws its own.
       const open = { top: grid.rows[i - 1]?.[j]?.date === null, left: row[j - 1]?.date === null };
-      yearGrid.append(renderCell(c, today, c.date === null ? undefined : marks.get(c.date), open));
+      const edges = portrait
+        ? { lineStart: i === 0, lineEnd: grid.rows[i + 1]?.[j]?.date == null, vertical: true }
+        : { lineStart: j === 0, lineEnd: row[j + 1]?.date == null };
+      yearGrid.append(renderCell(c, today, c.date === null ? undefined : marks.get(c.date), edges, open));
     });
   });
   return yearGrid;

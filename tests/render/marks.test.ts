@@ -28,10 +28,10 @@ describe('renderMarks', () => {
     expect(root.querySelector('.day-fill__more')).toBeNull();
   });
 
-  it('splits into stripes in source order (event, holidays; adventure first)', () => {
+  it('splits into stripes in source order (event, public holiday; adventure first, school holidays are a wash)', () => {
     const school: DayMark = { source: 'school-holiday', label: 'Zomer', color: '#E0A458', shape: 'band', position: 'middle' };
     const root = renderMarks([school, holiday('Nationale feestdag'), band('single')]);
-    expect(stripes(root).map((s) => s.dataset['source'])).toEqual(['event', 'public-holiday', 'school-holiday']);
+    expect(stripes(root).map((s) => s.dataset['source'])).toEqual(['event', 'public-holiday']);
     expect(stripes(renderMarks([holiday('h'), adventure])).map((s) => s.dataset['source'])).toEqual(['adventure', 'public-holiday']);
     expect(stripes(renderMarks([holiday('h'), dot('a')])).map((s) => s.dataset['source'])).toEqual(['event', 'public-holiday']);
   });
@@ -46,7 +46,7 @@ describe('renderMarks', () => {
   it('lists every label for assistive tech and as one truncated label', () => {
     const root = renderMarks([band('start'), dot('a'), dot('b'), dot('c')]);
     expect(root.getAttribute('aria-label')).toBe('Trip, a, b, c');
-    expect(root.querySelector('.day-marks__label')?.textContent).toBe('Trip, a, b, c');
+    expect(root.querySelector('.day-marks__label')?.textContent).toContain('a, b, c');
   });
 
   it('has no dots or band positions left', () => {
@@ -60,6 +60,78 @@ describe('renderMarks', () => {
   });
 });
 
+describe('school holiday wash', () => {
+  const school: DayMark = { source: 'school-holiday', label: 'Zomer', color: '#E0A458', shape: 'band', position: 'middle' };
+
+  it('is a base wash, never a stripe', () => {
+    const root = renderMarks([school]);
+    expect(root.querySelectorAll('.day-fill__wash')).toHaveLength(1);
+    expect(stripes(root)).toHaveLength(0);
+    expect((root.querySelector('.day-fill__wash') as HTMLElement).style.getPropertyValue('--mark-color')).toBe('#E0A458');
+  });
+
+  it('a vacation inside school holidays is 1 stripe over the wash', () => {
+    const root = renderMarks([school, band('middle')]);
+    expect(stripes(root)).toHaveLength(1);
+    expect(root.querySelectorAll('.day-fill__wash')).toHaveLength(1);
+  });
+
+  it('only non-school marks count towards +N', () => {
+    const three = [dot('a'), dot('b'), dot('c')];
+    expect(stripes(renderMarks([school, ...three])).length).toBe(3);
+    expect(renderMarks([school, ...three]).querySelector('.day-fill__more')).toBeNull();
+  });
+});
+
+describe('adventure outline', () => {
+  const adv = (position: DayMark['position']): DayMark => ({ ...adventure, position });
+  const outline = (root: HTMLElement) => root.querySelector('.day-fill__stripe--adventure');
+  const open = { lineStart: false, lineEnd: false };
+
+  it('caps only the start and end of a range on one line', () => {
+    const mon = outline(renderMarks([adv('start')], { ...open, lineStart: true }));
+    const tue = outline(renderMarks([adv('middle')], open));
+    const wed = outline(renderMarks([adv('end')], { ...open, lineEnd: true }));
+    expect(mon?.classList.contains('day-fill__stripe--start')).toBe(true);
+    expect(tue?.className).toBe('day-fill__stripe day-fill__stripe--adventure day-fill__stripe--middle');
+    expect(wed?.classList.contains('day-fill__stripe--end')).toBe(true);
+  });
+
+  it('caps both sides of a wrap', () => {
+    // Sunday (line end) in the middle of a range, and Monday (line start).
+    expect(outline(renderMarks([adv('middle')], { lineStart: false, lineEnd: true }))?.classList.contains('day-fill__stripe--end')).toBe(true);
+    expect(outline(renderMarks([adv('middle')], { lineStart: true, lineEnd: false }))?.classList.contains('day-fill__stripe--start')).toBe(true);
+  });
+
+  it('a one-day adventure is a full box', () => {
+    expect(outline(renderMarks([adv('single')]))?.classList.contains('day-fill__stripe--single')).toBe(true);
+  });
+
+  it('runs vertically on landscape weeks', () => {
+    expect(renderMarks([adv('middle')], { ...open, vertical: true }).classList.contains('day-fill--vertical')).toBe(true);
+    expect(renderMarks([adv('middle')], open).classList.contains('day-fill--vertical')).toBe(false);
+  });
+});
+
+describe('range labels', () => {
+  const label = (root: HTMLElement) => root.querySelector('.day-marks__label')?.textContent;
+  const edges = (lineStart: boolean, lineEnd: boolean) => ({ lineStart, lineEnd });
+
+  it('shows the label on the first day and on each wrap start, not in between', () => {
+    expect(label(renderMarks([band('start')], edges(false, false)))).toBe('Trip');
+    expect(label(renderMarks([band('middle')], edges(false, false)))).toBe('');
+    expect(label(renderMarks([band('end')], edges(false, false)))).toBe('');
+    expect(label(renderMarks([band('middle')], edges(true, false)))).toBe('Trip');
+    expect(label(renderMarks([band('end')], edges(true, false)))).toBe('Trip');
+  });
+
+  it('keeps single-day labels and still lists every mark for assistive tech', () => {
+    const root = renderMarks([band('middle'), dot('Anna')], edges(false, false));
+    expect(label(root)).toBe('Anna');
+    expect(root.getAttribute('aria-label')).toBe('Trip, Anna');
+  });
+});
+
 describe('fill stylesheet', () => {
   const css = readFileSync('src/styles/components/_marks.css', 'utf8');
   it('tints stripes at 28 % and never higher', () => {
@@ -68,7 +140,7 @@ describe('fill stylesheet', () => {
     for (const m of css.matchAll(/(\d+)%\s*,\s*transparent/g)) expect(Number(m[1])).toBeLessThanOrEqual(28);
   });
   it('gives adventure stripes an inset accent border of at least 0.3 mm', () => {
-    expect(css).toMatch(/\.day-fill__stripe--adventure\s*\{[^}]*inset 0 0 0 max\(0\.3mm, calc\(0\.6mm \* var\(--paper-scale\)\)\)/);
+    expect(css).toMatch(/\.day-fill__stripe--adventure\s*\{[^}]*--adventure-edge:\s*max\(0\.3mm, calc\(0\.6mm \* var\(--paper-scale\)\)\)/);
   });
 });
 

@@ -191,7 +191,7 @@ try {
     (await count(`${cell(iso(9, 8))} .day-fill__stripe`)) >= 1 && (await count(`${cell(iso(10, 2))} .day-fill__stripe`)) >= 1);
   check('Belgian National Day fill on 21 Jul', (await page.locator(`${cell(iso(7, 21))} .day-fill`).getAttribute('aria-label')).includes('Belgian National Day')
     && (await count(`${cell(iso(7, 21))} .day-fill__stripe`)) >= 1);
-  check('school-holiday fill present for BE-NL (15 Jul)', (await count(`${cell(iso(7, 15))} .day-fill__stripe`)) >= 1);
+  check('school-holiday wash present for BE-NL (15 Jul)', (await count(`${cell(iso(7, 15))} .day-fill__wash`)) >= 1);
   const busy = cell(iso(9, 10));
   check('4-mark day shows +N overflow', (await count(`${busy} .day-fill__more`)) === 1 && (await count(`${busy} .day-fill__stripe`)) === 2, await page.locator(`${busy} .day-fill`).getAttribute('aria-label'));
   const geometry = (sel) => page.evaluate((cellSel) => {

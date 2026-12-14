@@ -18,9 +18,49 @@
   background: color-mix(in srgb, var(--mark-color) var(--mark-tint), transparent);
 }
 
-/* Adventures stay the boldest: an inset accent border on each of their days. */
+/* School holidays: a quiet wash over the whole cell, under the stripes. */
+.day-fill__wash {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--mark-color) var(--mark-wash), transparent);
+}
+
+/* Adventures stay the boldest: one accent outline around the whole range. Along the line direction both sides
+   are always drawn; the end caps only at the range start/end and where the range wraps to the next line. */
 .day-fill__stripe--adventure {
-  box-shadow: inset 0 0 0 max(0.3mm, calc(0.6mm * var(--paper-scale))) var(--color-accent);
+  --adventure-edge: max(0.3mm, calc(0.6mm * var(--paper-scale)));
+  position: relative;
+  box-sizing: border-box;
+  border: 0 solid var(--color-accent);
+  border-top-width: var(--adventure-edge);
+  border-bottom-width: var(--adventure-edge);
+}
+
+.day-fill__stripe--start,
+.day-fill__stripe--single {
+  border-left-width: var(--adventure-edge);
+}
+
+.day-fill__stripe--end,
+.day-fill__stripe--single {
+  border-right-width: var(--adventure-edge);
+}
+
+/* Vertical lines (landscape weeks, portrait month columns): the sides swap. */
+.day-fill--vertical .day-fill__stripe--adventure {
+  border-width: 0;
+  border-right-width: var(--adventure-edge);
+  border-left-width: var(--adventure-edge);
+}
+
+.day-fill--vertical .day-fill__stripe--start,
+.day-fill--vertical .day-fill__stripe--single {
+  border-top-width: var(--adventure-edge);
+}
+
+.day-fill--vertical .day-fill__stripe--end,
+.day-fill--vertical .day-fill__stripe--single {
+  border-bottom-width: var(--adventure-edge);
 }
 
 /* The third slot of a busy day: no fill, only the count. */
