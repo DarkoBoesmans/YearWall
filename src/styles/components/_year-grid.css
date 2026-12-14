@@ -58,7 +58,8 @@
 }
 
 .year-grid__cell--weekend {
-  background: var(--surface-weekend);
+  --cell-ground: var(--surface-weekend);
+  background: var(--cell-ground);
 }
 
 .year-grid__cell--empty {

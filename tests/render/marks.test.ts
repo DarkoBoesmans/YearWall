@@ -135,7 +135,10 @@ describe('range labels', () => {
 describe('fill stylesheet', () => {
   const css = readFileSync('src/styles/components/_marks.css', 'utf8');
   it('tints stripes at 28 % and never higher', () => {
-    expect(css).toMatch(/\.day-fill__stripe\s*\{[^}]*color-mix\(in srgb, var\(--mark-color\) var\(--mark-tint\), var\(--color-paper\)\)/);
+    expect(css).toMatch(/\.day-fill__stripe\s*\{[^}]*color-mix\(in srgb, var\(--mark-color\) var\(--mark-tint\), var\(--cell-ground, var\(--color-paper\)\)\)/);
+    for (const file of ['_year-grid', '_week-grid']) {
+      expect(readFileSync(`src/styles/components/${file}.css`, 'utf8')).toMatch(/cell--weekend\s*\{[^}]*--cell-ground:\s*var\(--surface-weekend\)/);
+    }
     expect(readFileSync('src/styles/settings/_tokens.css', 'utf8')).toMatch(/--mark-tint:\s*28%/);
     for (const m of css.matchAll(/(\d+)%\s*,\s*(?:transparent|var\(--color-paper\))/g)) expect(Number(m[1])).toBeLessThanOrEqual(28);
     expect(css).not.toMatch(/\.day-fill__stripe\s*\{[^}]*transparent/);
