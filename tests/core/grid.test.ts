@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildYearGrid, type GridCell, type YearGrid } from '../../src/core/grid';
+import { buildMonthGrid, buildYearGrid, type GridCell, type YearGrid } from '../../src/core/grid';
 
 function cellAt(grid: YearGrid, row: number, col: number): GridCell {
   const cell = grid.rows[row]?.[col];
@@ -49,5 +49,22 @@ describe('buildYearGrid', () => {
     expect(cellAt(buildYearGrid(2028, 'portrait'), 28, 1).date).toBe('2028-02-29');
     expect(cellAt(buildYearGrid(2100, 'portrait'), 28, 1).date).toBeNull();
     expect(cellAt(buildYearGrid(2000, 'portrait'), 28, 1).date).toBe('2000-02-29');
+  });
+});
+
+describe('buildMonthGrid', () => {
+  it('restricts landscape rows to the given months', () => {
+    const g = buildMonthGrid(2026, [5, 6], 'landscape');
+    expect(g.rows).toHaveLength(2);
+    expect(g.rowLabels).toEqual(['May', 'Jun']);
+    expect(cellAt(g, 1, 30).date).toBeNull();
+    expect(cellAt(g, 0, 30).date).toBe('2026-05-31');
+  });
+
+  it('restricts portrait columns to the given months', () => {
+    const g = buildMonthGrid(2026, [5, 6], 'portrait');
+    expect(g.rows).toHaveLength(31);
+    expect(g.rows[0]).toHaveLength(2);
+    expect(g.columnLabels).toEqual(['May', 'Jun']);
   });
 });

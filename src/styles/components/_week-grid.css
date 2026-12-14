@@ -1,0 +1,120 @@
+/* Week grid: weeks flow as rows (portrait) or columns (landscape); the same track vars as .year-grid. */
+.week-grid {
+  --line-month: max(0.35mm, calc(0.8mm * var(--paper-scale)));
+  display: grid;
+  grid-template-columns: var(--label-col-w) repeat(var(--grid-cols), var(--cell-w));
+  grid-template-rows: var(--label-row-h) repeat(var(--grid-rows), var(--cell-h));
+  gap: var(--gutter);
+  width: max-content;
+}
+
+.week-grid__label,
+.week-grid__rail {
+  display: flex;
+  align-items: center;
+  border-right: var(--line-width) solid var(--color-line);
+  border-bottom: var(--line-width) solid var(--color-line);
+}
+
+/* Weekday initials: header row (portrait) or left column (landscape). */
+.week-grid__label {
+  justify-content: center;
+  font-size: max(2.2mm, calc(4.2mm * var(--paper-scale)));
+  letter-spacing: 0.04em;
+  color: var(--color-ink-soft);
+}
+
+.week-grid__label--weekend {
+  background: var(--color-weekend);
+}
+
+.week-grid__rail {
+  align-items: flex-start;
+  padding: calc(1mm * var(--paper-scale)) calc(2mm * var(--paper-scale)) 0;
+}
+
+/* Month name sits on the week its 1st falls in. */
+.week-grid__rail-label {
+  font-family: var(--font-display);
+  font-size: max(2.4mm, calc(5.6mm * var(--paper-scale)));
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+.week-grid__cell {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  align-items: baseline;
+  gap: calc(1.2mm * var(--paper-scale));
+  /* Padding always clears the month step line (top/left), so numbers never touch it. */
+  padding: calc(var(--line-month) + 0.4mm) calc(1.2mm * var(--paper-scale)) 0 calc(var(--line-month) + 0.4mm);
+  overflow: hidden;
+  border-right: var(--line-width) solid var(--color-line);
+  border-bottom: var(--line-width) solid var(--color-line);
+  /* Month step line: only top/left edges are drawn, so a boundary is never doubled. */
+  box-shadow:
+    inset 0 var(--edge-top, 0) 0 0 var(--color-ink),
+    inset var(--edge-left, 0) 0 0 0 var(--color-ink);
+}
+
+/* --edge-right and --edge-bottom are intentionally not drawn: only top/left, so a boundary is never a double line. */
+.week-grid__cell--edge-top {
+  --edge-top: var(--line-month);
+}
+
+.week-grid__cell--edge-left {
+  --edge-left: var(--line-month);
+}
+
+.week-grid__day {
+  font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * 0.28), 14mm);
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+.week-grid__month {
+  font-size: clamp(1.8mm, calc(min(var(--cell-w), var(--cell-h)) * 0.09), 5mm);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+/* Narrow cells (landscape weeks): the rail already names the month, so drop the small tag. */
+@container (max-width: 9mm) {
+  .week-grid__month {
+    display: none;
+  }
+}
+
+.week-grid__cell--weekend {
+  background: var(--color-weekend);
+}
+
+/* Single rule so print CSS can neutralize it. */
+.week-grid__cell--today {
+  background: var(--color-today);
+}
+
+/* Days outside the period: blank, no hover, no click. */
+.week-grid__cell--outside {
+  pointer-events: none;
+}
+
+/* Outer top/left lines live on the labels, so they do not add to the grid size fitCells computed. */
+.week-grid__corner,
+.week-grid--portrait .week-grid__label,
+.week-grid--landscape .week-grid__rail {
+  border-top: var(--line-width) solid var(--color-line);
+}
+
+.week-grid__corner,
+.week-grid--landscape .week-grid__label,
+.week-grid--portrait .week-grid__rail {
+  border-left: var(--line-width) solid var(--color-line);
+}
+
+.sheet-stage .week-grid__cell[data-date] {
+  cursor: pointer;
+}

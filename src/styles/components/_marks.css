@@ -1,5 +1,10 @@
 /* Marks stay in the bottom 30% of a cell so the owner can write above them. */
 .day-marks {
+  /* Sizes follow the cell height (A1 cell ~40mm gives 1.2 / 1.6 / 2mm); floors keep A4 legible. */
+  --mark-band: max(0.8mm, calc(var(--cell-h) * 0.03));
+  --mark-dot: min(max(1.2mm, calc(var(--cell-h) * 0.04)), calc(var(--cell-h) * 0.28));
+  --mark-dot-size: var(--mark-dot);
+  --mark-label: max(1.6mm, calc(var(--cell-h) * 0.05));
   position: absolute;
   right: 0;
   bottom: 0;
@@ -15,19 +20,22 @@
 .day-marks__line {
   display: flex;
   align-items: center;
-  gap: 0.6mm;
-  padding: 0 1.2mm;
+  gap: calc(var(--mark-label) * 0.3);
+  padding: 0 calc(var(--mark-label) * 0.55);
   min-width: 0;
-  font-size: 2.2mm;
-  line-height: 1.1;
+  flex: none;
+  /* One line exactly as tall as the dot, so the dot is never clipped by the 30% cap. */
+  height: var(--mark-dot-size);
+  font-size: min(var(--mark-label), var(--mark-dot-size));
+  line-height: 1;
   color: var(--color-ink-soft);
   white-space: nowrap;
 }
 
 .day-marks__dot {
   flex: none;
-  width: 1.6mm;
-  height: 1.6mm;
+  width: var(--mark-dot);
+  height: var(--mark-dot);
   border-radius: 50%;
   background: var(--mark-color);
 }
@@ -45,33 +53,56 @@
 
 .day-marks__band {
   flex: none;
-  height: 1.2mm;
+  height: var(--mark-band);
   background: color-mix(in srgb, var(--mark-color) 30%, transparent);
 }
 
 .day-marks__band--start,
 .day-marks__band--single {
-  margin-left: 0.6mm;
-  border-top-left-radius: 0.6mm;
-  border-bottom-left-radius: 0.6mm;
+  margin-left: calc(var(--mark-band) * 0.5);
+  border-top-left-radius: calc(var(--mark-band) * 0.5);
+  border-bottom-left-radius: calc(var(--mark-band) * 0.5);
 }
 
 .day-marks__band--end,
 .day-marks__band--single {
-  margin-right: 0.6mm;
-  border-top-right-radius: 0.6mm;
-  border-bottom-right-radius: 0.6mm;
+  margin-right: calc(var(--mark-band) * 0.5);
+  border-top-right-radius: calc(var(--mark-band) * 0.5);
+  border-bottom-right-radius: calc(var(--mark-band) * 0.5);
 }
 
-/* The on-screen preview is scaled down (~0.35x); boost marks there. Print keeps the true sizes. */
+/* The on-screen preview is scaled down; boost marks there (1.6x), still relative to the cell. Print keeps the true sizes. */
 @media screen {
+  .day-marks {
+    --mark-dot-size: min(calc(var(--mark-dot) * 1.6), calc(var(--cell-h) * 0.28));
+  }
+
   .day-marks__band {
-    height: 2.6mm;
+    height: calc(var(--mark-band) * 1.6);
     background: color-mix(in srgb, var(--mark-color) 35%, transparent);
   }
 
   .day-marks__dot {
-    width: 2.8mm;
-    height: 2.8mm;
+    width: var(--mark-dot-size);
+    height: var(--mark-dot-size);
   }
+}
+
+/* Compact cells (< 8 mm): no labels; the dot overlays the bottom band and bands stack upward from the cell bottom,
+   so the 30% cap clips the top band, never the bottom one. */
+.poster--compact .day-marks {
+  justify-content: flex-end;
+  gap: 0;
+  min-height: var(--mark-dot-size);
+}
+
+.poster--compact .day-marks__line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.poster--compact .day-marks__label {
+  display: none;
 }

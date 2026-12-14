@@ -1,8 +1,13 @@
 import { daysInMonth, type IsoDate } from '../core/dates';
 import type { Orientation, Paper, SizeMm } from '../core/paper';
+import { isValidPeriod, type Period } from '../core/period';
 import { COMMUNITIES, type Community } from '../sources/school-holidays';
 
-export const DOCUMENT_VERSION = 2;
+export const DOCUMENT_VERSION = 3;
+
+export type GridKind = 'months' | 'weeks';
+export interface Bleed { enabled: boolean; mm: number }
+export const MAX_BLEED_MM = 10;
 
 export interface Category { id: string; name: string; color: string }
 export type CalendarEvent =
@@ -24,8 +29,15 @@ export interface CalendarDocument {
   year: number;
   title: string;
   subtitle: string;
-  poster: { paper: Paper; orientation: Orientation; marginMm: number };
-  layout: { cell: Partial<SizeMm>; gutterMm: number };
+  poster: {
+    paper: Paper;
+    orientation: Orientation;
+    marginMm: number;
+    period: Period;
+    bleed: Bleed;
+    cropMarks: boolean;
+  };
+  layout: { cell: Partial<SizeMm>; gutterMm: number; grid: GridKind };
   theme: { preset: string };
   categories: Category[];
   events: CalendarEvent[];
@@ -46,8 +58,12 @@ export function createDefaultDocument(year: number, now: Date = new Date()): Cal
     year,
     title: `${year}`,
     subtitle: 'Make it a big one.',
-    poster: { paper: 'A1', orientation: 'landscape', marginMm: 15 },
-    layout: { cell: {}, gutterMm: 0 },
+    poster: { paper: 'A1', orientation: 'landscape', marginMm: 15,
+      period: { kind: 'year' },
+      bleed: { enabled: false, mm: 3 },
+      cropMarks: false,
+    },
+    layout: { cell: {}, gutterMm: 0, grid: 'months' },
     theme: { preset: 'soft' },
     categories: structuredClone(DEFAULT_CATEGORIES),
     events: [],
@@ -86,6 +102,7 @@ const isIsoDate = (v: unknown): v is string => typeof v === 'string' && Number.i
 const isPaper = (v: unknown): v is Paper => PAPERS.includes(v as Paper);
 const isOrientation = (v: unknown): v is Orientation => ORIENTATIONS.includes(v as Orientation);
 
+const isGrid = (v: unknown): v is GridKind => v === 'months' || v === 'weeks';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 const isCommunity = (v: unknown): v is Community => COMMUNITIES.includes(v as Community);
 
@@ -93,6 +110,12 @@ function isRealDate(value: unknown): value is IsoDate {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = value.split('-').map(Number);
   return (m ?? 0) >= 1 && (m ?? 0) <= 12 && (d ?? 0) >= 1 && (d ?? 0) <= daysInMonth(y ?? 0, m ?? 0);
+}
+
+function parseBleed(value: unknown, fallback: Bleed): Bleed {
+  if (!isObject(value)) return { ...fallback };
+  const mm = isFiniteNumber(value.mm) ? Math.min(MAX_BLEED_MM, Math.max(0, value.mm)) : fallback.mm;
+  return { enabled: isBoolean(value.enabled) ? value.enabled : fallback.enabled, mm };
 }
 
 function parseCategories(value: unknown, fallback: Category[]): Category[] {
@@ -163,6 +186,11 @@ export function removeCategory(doc: CalendarDocument, categoryId: string): Calen
   return copy;
 }
 
+/** A validated period copied field by field, so stray keys never reach the document. */
+function rebuildPeriod(period: Period): Period {
+  return period.kind === 'year' ? { kind: 'year' } : ({ kind: period.kind, index: period.index } as Period);
+}
+
 export function parseDocument(input: unknown): ParseResult {
   if (!isObject(input)) return { ok: false, error: 'Document must be an object' };
   if (isFiniteNumber(input.version) && input.version > DOCUMENT_VERSION) {
@@ -193,10 +221,14 @@ export function parseDocument(input: unknown): ParseResult {
         paper: read(poster, 'paper', d.poster.paper, isPaper, 'poster.paper'),
         orientation: read(poster, 'orientation', d.poster.orientation, isOrientation, 'poster.orientation'),
         marginMm: read(poster, 'marginMm', d.poster.marginMm, isFiniteNumber, 'poster.marginMm'),
+        period: isValidPeriod(poster.period) ? rebuildPeriod(poster.period) : d.poster.period,
+        bleed: parseBleed(poster.bleed, d.poster.bleed),
+        cropMarks: isBoolean(poster.cropMarks) ? poster.cropMarks : d.poster.cropMarks,
       },
       layout: {
         cell,
         gutterMm: read(layout, 'gutterMm', d.layout.gutterMm, isFiniteNumber, 'layout.gutterMm'),
+        grid: isGrid(layout.grid) ? layout.grid : d.layout.grid,
       },
       theme: { preset: read(theme, 'preset', d.theme.preset, isString, 'theme.preset') },
       categories,

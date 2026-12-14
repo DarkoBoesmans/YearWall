@@ -17,15 +17,22 @@ describe('createDefaultDocument', () => {
       year: 2027,
       title: '2027',
       subtitle: 'Make it a big one.',
-      poster: { paper: 'A1', orientation: 'landscape', marginMm: 15 },
-      layout: { cell: {}, gutterMm: 0 },
+      poster: {
+        paper: 'A1',
+        orientation: 'landscape',
+        marginMm: 15,
+        period: { kind: 'year' },
+        bleed: { enabled: false, mm: 3 },
+        cropMarks: false,
+      },
+      layout: { cell: {}, gutterMm: 0, grid: 'months' },
       theme: { preset: 'soft' },
       categories: DEFAULT_CATEGORIES,
       events: [],
       sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' } },
       updatedAt: '2026-12-10T10:00:00.000Z',
     });
-    expect(DOCUMENT_VERSION).toBe(2);
+    expect(DOCUMENT_VERSION).toBe(3);
     expect(DEFAULT_CATEGORIES.map((c) => c.id)).toEqual(['birthday', 'vacation', 'event']);
   });
 });
@@ -53,7 +60,7 @@ describe('parseDocument', () => {
       year: 2027,
       layout: { cell: { widthMm: 12, heightMm: -1 }, gutterMm: 2 },
     });
-    expect(result.ok && result.doc.layout).toEqual({ cell: { widthMm: 12 }, gutterMm: 2 });
+    expect(result.ok && result.doc.layout).toEqual({ cell: { widthMm: 12 }, gutterMm: 2, grid: 'months' });
   });
 
   it('drops unknown fields', () => {
@@ -124,7 +131,7 @@ describe('migration', () => {
     const r = parseDocument({ version: 1, year: 2027, title: 'Old', poster: { paper: 'A3' } });
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.doc.version).toBe(2);
+      expect(r.doc.version).toBe(3);
       expect(r.doc.title).toBe('Old');
       expect(r.doc.poster.paper).toBe('A3');
       expect(r.doc.categories).toEqual(DEFAULT_CATEGORIES);
@@ -134,7 +141,7 @@ describe('migration', () => {
   });
 
   it('rejects a newer version', () => {
-    expect(parseDocument({ version: 3, year: 2027 })).toEqual({
+    expect(parseDocument({ version: 4, year: 2027 })).toEqual({
       ok: false,
       error: 'Document is from a newer version of YearWall',
     });
@@ -234,5 +241,78 @@ describe('removeCategory', () => {
   it('cannot remove event', () => {
     const doc = base();
     expect(removeCategory(doc, 'event')).toEqual(doc);
+  });
+});
+
+describe('migration v2 -> v3 and v3 fields', () => {
+  const v2 = {
+    version: 2,
+    year: 2027,
+    title: 'Two',
+    subtitle: 's',
+    poster: { paper: 'A3', orientation: 'portrait', marginMm: 10 },
+    layout: { cell: { widthMm: 12 }, gutterMm: 2 },
+    theme: { preset: 'soft' },
+    categories: DEFAULT_CATEGORIES,
+    events: [{ id: 'e1', kind: 'day', title: 'T', categoryId: 'event', date: '2027-03-04' }],
+    sources: { publicHolidays: false, schoolHolidays: { enabled: false, community: 'BE-FR' } },
+    updatedAt: '2026-01-02T03:04:05.000Z',
+  };
+
+  it('migrates v2 to v3 with defaults and keeps everything else', () => {
+    const r = parseDocument(v2);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.doc.version).toBe(3);
+    expect(r.doc.poster).toEqual({
+      paper: 'A3',
+      orientation: 'portrait',
+      marginMm: 10,
+      period: { kind: 'year' },
+      bleed: { enabled: false, mm: 3 },
+      cropMarks: false,
+    });
+    expect(r.doc.layout).toEqual({ cell: { widthMm: 12 }, gutterMm: 2, grid: 'months' });
+    expect(r.doc).toEqual({ ...v2, version: 3, poster: r.doc.poster, layout: r.doc.layout });
+  });
+
+  it('round-trips valid v3 fields', () => {
+    const doc = createDefaultDocument(2027, NOW);
+    doc.poster.period = { kind: 'quarter', index: 3 };
+    doc.poster.bleed = { enabled: true, mm: 5 };
+    doc.poster.cropMarks = true;
+    doc.layout.grid = 'weeks';
+    expect(parseDocument(doc)).toEqual({ ok: true, doc });
+  });
+
+  it('rebuilds the period from validated fields only', () => {
+    const r = parseDocument({ year: 2027, poster: { period: { kind: 'year', index: 7, junk: true } } });
+    expect(r.ok && r.doc.poster.period).toEqual({ kind: 'year' });
+    const q = parseDocument({ year: 2027, poster: { period: { kind: 'quarter', index: 2, junk: true } } });
+    expect(q.ok && Object.keys(q.doc.poster.period)).toEqual(['kind', 'index']);
+  });
+
+  it('falls back to defaults for invalid optional values', () => {
+    const r = parseDocument({
+      year: 2027,
+      poster: { period: { kind: 'half', index: 3 }, bleed: 'yes', cropMarks: 'x' },
+      layout: { grid: 'diagonal' },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.doc.poster.period).toEqual({ kind: 'year' });
+    expect(r.doc.poster.bleed).toEqual({ enabled: false, mm: 3 });
+    expect(r.doc.poster.cropMarks).toBe(false);
+    expect(r.doc.layout.grid).toBe('months');
+  });
+
+  it('clamps bleed mm to 0-10 and defaults a non-number', () => {
+    const mm = (v: unknown) => {
+      const r = parseDocument({ year: 2027, poster: { bleed: { enabled: true, mm: v } } });
+      return r.ok ? r.doc.poster.bleed : undefined;
+    };
+    expect(mm(25)).toEqual({ enabled: true, mm: 10 });
+    expect(mm(-2)).toEqual({ enabled: true, mm: 0 });
+    expect(mm('a')).toEqual({ enabled: true, mm: 3 });
   });
 });

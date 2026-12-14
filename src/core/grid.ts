@@ -28,13 +28,13 @@ function buildCell(year: number, month: number, day: number): GridCell {
   return { date, day, month, weekdayInitial: weekdayInitial(date), isWeekend: isWeekend(date) };
 }
 
-export function buildYearGrid(year: number, orientation: Orientation): YearGrid {
-  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+export function buildMonthGrid(year: number, months: number[], orientation: Orientation): YearGrid {
   const days = Array.from({ length: 31 }, (_, i) => i + 1);
+  const monthLabels = months.map((m) => MONTH_SHORT[m - 1] ?? '');
   if (orientation === 'landscape') {
     return {
       orientation,
-      rowLabels: [...MONTH_SHORT],
+      rowLabels: monthLabels,
       columnLabels: [...DAY_LABELS],
       rows: months.map((m) => days.map((d) => buildCell(year, m, d))),
     };
@@ -42,7 +42,11 @@ export function buildYearGrid(year: number, orientation: Orientation): YearGrid 
   return {
     orientation,
     rowLabels: [...DAY_LABELS],
-    columnLabels: [...MONTH_SHORT],
+    columnLabels: monthLabels,
     rows: days.map((d) => months.map((m) => buildCell(year, m, d))),
   };
+}
+
+export function buildYearGrid(year: number, orientation: Orientation): YearGrid {
+  return buildMonthGrid(year, Array.from({ length: 12 }, (_, i) => i + 1), orientation);
 }

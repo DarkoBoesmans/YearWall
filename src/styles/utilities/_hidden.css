@@ -1,0 +1,4 @@
+/* Author display rules (flex fields etc.) must never reveal an element hidden through the hidden attribute. */
+[hidden] {
+  display: none !important;
+}

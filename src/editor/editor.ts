@@ -1,8 +1,8 @@
-import type { Orientation } from '../core/paper';
 import type { IsoDate } from '../core/dates';
 import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountDataPanel } from './data-panel';
+import { mountLayoutPanel } from './layout-panel';
 
 function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -89,23 +89,6 @@ export function mountEditor(
   const subtitle = input('subtitle', 'text', doc.subtitle);
   subtitle.addEventListener('input', () => emit({ ...current, subtitle: subtitle.value }));
 
-  const orientation = document.createElement('select');
-  orientation.name = 'orientation';
-  orientation.className = 'editor__input';
-  for (const [value, label] of [
-    ['landscape', 'Landscape'],
-    ['portrait', 'Portrait'],
-  ] as const) {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = label;
-    orientation.append(option);
-  }
-  orientation.value = doc.poster.orientation;
-  orientation.addEventListener('change', () =>
-    emit({ ...current, poster: { ...current.poster, orientation: orientation.value as Orientation } }),
-  );
-
   const cellInput = (name: string, key: 'widthMm' | 'heightMm') => {
     const node = input(name, 'number', doc.layout.cell[key]?.toString() ?? '');
     node.min = '1';
@@ -149,13 +132,27 @@ export function mountEditor(
     field('Year', year),
     field('Title', title),
     field('Subtitle', subtitle),
-    field('Orientation', orientation),
     sizes,
     print,
     printHint,
     status,
   );
-  form.append(heading, settings);
+  // The panel owns paper, orientation, period, bleed, crop marks and the grid; merge only those into the current document.
+  const layoutPanel = mountLayoutPanel(doc, ({ poster, layout }) =>
+    emit({
+      ...current,
+      poster: {
+        ...current.poster,
+        paper: poster.paper,
+        orientation: poster.orientation,
+        period: poster.period,
+        bleed: poster.bleed,
+        cropMarks: poster.cropMarks,
+      },
+      layout: { ...current.layout, grid: layout.grid },
+    }),
+  );
+  form.append(heading, settings, layoutPanel.root);
   // The panel owns events, categories and sources; merge only those into the editor's document.
   const dataPanel = mountDataPanel(form, doc, (next) =>
     emit({ ...current, categories: next.categories, events: next.events, sources: next.sources }),

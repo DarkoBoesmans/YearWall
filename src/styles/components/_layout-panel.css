@@ -1,0 +1,26 @@
+.layout-panel__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--control-height);
+}
+
+.layout-panel__check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--color-ink);
+}
+
+.layout-panel__bleed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  max-width: 10rem;
+}
+
+.layout-panel__bleed input:disabled {
+  color: var(--color-ink-muted);
+  background: transparent;
+  border-style: dashed;
+  cursor: not-allowed;
+}

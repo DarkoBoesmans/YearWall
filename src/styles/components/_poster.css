@@ -1,25 +1,57 @@
+/* The poster is the printed sheet (trim + bleed / crop-mark area); .poster__trim is the finished page inside it. */
 .poster {
-  width: var(--page-w);
-  height: var(--page-h);
-  padding: var(--margin);
-  background: var(--color-paper);
+  position: relative;
+  width: var(--sheet-w, var(--page-w));
+  height: var(--sheet-h, var(--page-h));
+  background: #fff;
   color: var(--color-ink);
   overflow: hidden;
   transform-origin: top left;
 }
 
-/* Header budget (60mm = --header-h, border-box):
+/* Bleed on: the paper colour covers trim + bleed; the crop-mark area beyond it stays white. */
+.poster__bleed {
+  position: absolute;
+  left: calc(var(--trim-offset) - var(--bleed));
+  top: calc(var(--trim-offset) - var(--bleed));
+  width: calc(var(--page-w) + 2 * var(--bleed));
+  height: calc(var(--page-h) + 2 * var(--bleed));
+  background: var(--color-paper);
+}
+
+.poster__trim {
+  position: absolute;
+  left: var(--trim-offset, 0mm);
+  top: var(--trim-offset, 0mm);
+  width: var(--page-w);
+  height: var(--page-h);
+  padding: var(--margin);
+  background: var(--color-paper);
+  overflow: hidden;
+}
+
+/* Header budget at A1 (60mm = --header-h; everything scales with --paper-scale, header floor 22mm), border-box):
    title 2 lines at most 2 x 20mm x 1.05 = 42.0mm (--title-size steps 20/14/10mm by length, see core/title.ts)
    gap 2.0mm + subtitle 6mm x 1.2 = 7.2mm + bottom padding 4.0mm
    total 55.2mm, leaving 4.8mm slack. Title must never flex-shrink. */
 .poster__header {
+  position: relative;
   height: var(--header-h);
   overflow: hidden;
   display: flex;
+  align-items: flex-end;
+  gap: calc(4mm * var(--paper-scale));
+  padding-bottom: calc(4mm * var(--paper-scale));
+}
+
+/* Title + subtitle; beside the period label, which keeps its own width (see periodLabelWidthMm). */
+.poster__headline {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 2mm;
-  padding-bottom: 4mm;
+  gap: calc(2mm * var(--paper-scale));
 }
 
 .poster__title {
@@ -39,10 +71,20 @@
 
 .poster__subtitle {
   flex-shrink: 0;
-  font-size: 6mm;
+  font-size: max(2.4mm, calc(6mm * var(--paper-scale)));
   line-height: 1.2;
   color: var(--color-ink-soft);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Non-year posters: the period label sits bottom-right of the header; the title block gives way to it. */
+.poster__period {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: max(9mm, calc(26mm * var(--paper-scale)));
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-ink);
 }

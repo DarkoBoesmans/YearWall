@@ -75,6 +75,23 @@ describe('renderPoster', () => {
     expect(size({ ...long, poster: { ...long.poster, orientation: 'portrait' } })).toBe('10mm');
   });
 
+  it('reserves room for the period label when sizing the title', () => {
+    const base = { ...createDefaultDocument(2027), title: 'W'.repeat(100) };
+    const q = { ...base, poster: { ...base.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
+    const size = (d: typeof base) => Number.parseFloat(renderPoster(d, '2027-03-04').style.getPropertyValue('--title-size'));
+    expect(size(q)).toBeLessThan(size(base));
+    const header = renderPoster(q, '2027-03-04').querySelector('.poster__header');
+    expect(header?.querySelector('.poster__headline .poster__title')).not.toBeNull();
+    expect(header?.querySelector('.poster__headline .poster__subtitle')).not.toBeNull();
+    expect(header?.querySelector(':scope > .poster__period')).not.toBeNull();
+  });
+
+  it('marks cells shorter than 8 mm as compact', () => {
+    const small = { ...doc, poster: { ...doc.poster, paper: 'A4' as const, orientation: 'portrait' as const }, layout: { ...doc.layout, grid: 'weeks' as const } };
+    expect(renderPoster(small, '2027-03-04').classList.contains('poster--compact')).toBe(true);
+    expect(renderPoster(doc, '2027-03-04').classList.contains('poster--compact')).toBe(false);
+  });
+
   describe('portrait', () => {
     const portrait = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
     const labels = (p: HTMLElement, kind: 'row' | 'column') =>
@@ -135,5 +152,87 @@ describe('renderPoster', () => {
       expect(prop(big, '--cell-w')).toBe(`${fit.widthMm}mm`);
       expect(prop(big, '--cell-h')).toBe(`${fit.heightMm}mm`);
     });
+  });
+});
+
+describe('renderPoster layouts', () => {
+  const portrait = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
+
+  it('uses the week grid for layout.grid weeks', () => {
+    const poster = renderPoster({ ...portrait, layout: { ...portrait.layout, grid: 'weeks' } }, '2027-03-04');
+    expect(poster.querySelector('.year-grid')).toBeNull();
+    expect(poster.querySelector('.week-grid--portrait')).not.toBeNull();
+    expect(poster.style.getPropertyValue('--grid-cols')).toBe('7');
+    expect(poster.style.getPropertyValue('--grid-rows')).toBe('53');
+  });
+
+  it('always uses the week grid for a month period', () => {
+    const may = { ...doc, poster: { ...doc.poster, period: { kind: 'month' as const, index: 5 } } };
+    const poster = renderPoster(may, '2027-03-04');
+    expect(poster.querySelector('.week-grid--portrait')).not.toBeNull();
+    expect(poster.querySelectorAll('[data-date]')).toHaveLength(31);
+    expect(poster.style.getPropertyValue('--grid-cols')).toBe('7');
+    expect(poster.style.getPropertyValue('--grid-rows')).toBe('6');
+    expect(poster.querySelector('.poster__period')?.textContent).toBe('May');
+    expect(parseFloat(poster.style.getPropertyValue('--cell-w'))).toBeGreaterThan(80);
+    expect(renderPoster(doc, '2027-03-04').querySelector('.poster__period')).toBeNull();
+  });
+
+  it('labels every non-year period', () => {
+    const q2 = { ...doc, poster: { ...doc.poster, period: { kind: 'quarter' as const, index: 2 as const } } };
+    expect(renderPoster(q2, '2027-03-04').querySelector('.poster__period')?.textContent).toBe('Q2 (Apr – Jun)');
+  });
+
+  it('month rows show only the period months', () => {
+    const q1 = { ...doc, poster: { ...doc.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
+    expect(renderPoster(q1, '2027-03-04').querySelectorAll('.year-grid__cell')).toHaveLength(3 * 31);
+  });
+});
+
+describe('renderPoster paper scale', () => {
+  const on = (paper: 'A4' | 'A3' | 'A2' | 'A1', orientation: 'landscape' | 'portrait' = 'landscape') =>
+    renderPoster({ ...doc, poster: { ...doc.poster, paper, orientation } }, '2027-03-04');
+  const mm = (poster: HTMLElement, name: string) => parseFloat(poster.style.getPropertyValue(name));
+
+  it('sets --paper-scale from the short side (A1 = 1)', () => {
+    expect(mm(on('A1'), '--paper-scale')).toBe(1);
+    expect(mm(on('A2'), '--paper-scale')).toBeCloseTo(0.707, 2);
+    expect(mm(on('A3'), '--paper-scale')).toBeCloseTo(0.5, 2);
+    expect(mm(on('A4'), '--paper-scale')).toBeCloseTo(0.354, 2);
+    expect(mm(on('A4', 'portrait'), '--paper-scale')).toBeCloseTo(0.354, 2);
+  });
+
+  it('keeps A1 chrome unchanged and floors it on A4', () => {
+    const a1 = on('A1');
+    expect([mm(a1, '--header-h'), mm(a1, '--label-col-w'), mm(a1, '--label-row-h')]).toEqual([60, 20, 8]);
+    const a4 = on('A4');
+    expect(mm(a4, '--header-h')).toBe(22);
+    expect(mm(a4, '--label-col-w')).toBe(7.1);
+    expect(mm(a4, '--label-row-h')).toBe(4);
+  });
+
+  it('never sets a title below 8 mm, even for a long title on A4 portrait', () => {
+    const long = renderPoster(
+      { ...doc, title: 'x'.repeat(120), poster: { ...doc.poster, paper: 'A4', orientation: 'portrait' } },
+      '2027-03-04',
+    );
+    expect(mm(long, '--title-size')).toBeGreaterThanOrEqual(8);
+    expect(mm(on('A4'), '--title-size')).toBeGreaterThanOrEqual(8);
+  });
+
+  it('gives A4 cells that fit the page', () => {
+    const a4 = on('A4');
+    expect(mm(a4, '--cell-w') * 31 + mm(a4, '--label-col-w')).toBeLessThanOrEqual(297 - 2 * doc.poster.marginMm);
+  });
+
+  it('with bleed, a bleed box covers trim + bleed inside the sheet; marks come after it', () => {
+    const doc = createDefaultDocument(2027);
+    const bleed = renderPoster({ ...doc, poster: { ...doc.poster, bleed: { enabled: true, mm: 3 }, cropMarks: true } }, '2027-03-04');
+    expect(bleed.style.getPropertyValue('--sheet-w')).toBe('857mm');
+    expect(bleed.querySelector('.poster__bleed')).not.toBeNull();
+    expect(bleed.style.getPropertyValue('--bleed')).toBe('3mm');
+    expect(bleed.querySelector('.poster__trim')).not.toBeNull();
+    expect(bleed.querySelectorAll('.crop-marks__line')).toHaveLength(8);
+    expect(renderPoster(doc, '2027-03-04').querySelector('.poster__bleed')).toBeNull();
   });
 });

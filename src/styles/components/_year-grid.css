@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 4mm;
+  font-size: max(2.2mm, calc(4mm * var(--paper-scale)));
   color: var(--color-ink-soft);
   border-right: var(--line-width) solid var(--color-line);
   border-bottom: var(--line-width) solid var(--color-line);
@@ -18,8 +18,8 @@
 
 .year-grid__label--row {
   justify-content: flex-start;
-  padding-left: 3mm;
-  font-size: 5mm;
+  padding-left: calc(3mm * var(--paper-scale));
+  font-size: max(2.4mm, calc(5mm * var(--paper-scale)));
   color: var(--color-ink);
 }
 
@@ -28,20 +28,20 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 0.8mm 1.2mm;
+  padding: calc(0.8mm * var(--paper-scale)) calc(1.2mm * var(--paper-scale));
   overflow: hidden;
   border-right: var(--line-width) solid var(--color-line);
   border-bottom: var(--line-width) solid var(--color-line);
 }
 
 .year-grid__day {
-  font-size: 3.4mm;
+  font-size: max(2.2mm, calc(3.4mm * var(--paper-scale)));
   line-height: 1;
   color: var(--color-ink);
 }
 
 .year-grid__weekday {
-  font-size: 2.6mm;
+  font-size: max(1.8mm, calc(2.6mm * var(--paper-scale)));
   line-height: 1;
   color: var(--color-ink-soft);
 }

@@ -9,6 +9,7 @@ import {
   type CalendarEvent,
 } from '../model/document';
 import { newId } from '../model/id';
+import { choiceGroup } from './choice';
 import {
   COMMUNITIES,
   hasSchoolHolidayData,
@@ -132,12 +133,17 @@ export function mountDataPanel(
 
   // --- Add ---
   const add = section('Add');
-  const type = select('type', [
-    ['birthday', 'Birthday'],
-    ['vacation', 'Vacation'],
-    ['event', 'Event'],
-  ]);
-  type.value = 'event';
+  const type = choiceGroup<Kind>(
+    'type',
+    'Type',
+    [
+      { value: 'birthday', label: 'Birthday' },
+      { value: 'vacation', label: 'Vacation' },
+      { value: 'event', label: 'Event' },
+    ],
+    'event',
+    () => syncType(),
+  );
   const title = input('eventTitle', 'text');
   const titleLabel = el('span', 'editor__label');
   const titleField = el('label', 'editor__field');
@@ -159,7 +165,7 @@ export function mountDataPanel(
   errors.setAttribute('role', 'alert');
   const addButton = button('Add');
 
-  const kind = (): Kind => type.value as Kind;
+  const kind = (): Kind => type.value;
   const syncType = () => {
     const k = kind();
     titleLabel.textContent = k === 'birthday' ? 'Name' : 'Title';
@@ -169,7 +175,6 @@ export function mountDataPanel(
     categoryField.hidden = k !== 'event';
     errors.textContent = '';
   };
-  type.addEventListener('change', syncType);
 
   const categoryFor = (id: string) => (current.categories.some((c) => c.id === id) ? id : FALLBACK_CATEGORY);
 
@@ -211,7 +216,7 @@ export function mountDataPanel(
   };
   addButton.addEventListener('click', submit);
   // Enter in an Add field adds the entry instead of submitting the editor form.
-  for (const field of [type, title, date, born, from, to, category]) {
+  for (const field of [type.root, title, date, born, from, to, category]) {
     field.addEventListener('keydown', (e: Event) => {
       if ((e as KeyboardEvent).key !== 'Enter') return;
       e.preventDefault();
@@ -219,7 +224,7 @@ export function mountDataPanel(
     });
   }
 
-  add.body.append(labelled('Type', type), titleField, dateField, bornField, fromField, toField, categoryField, errors, addButton);
+  add.body.append(type.root, titleField, dateField, bornField, fromField, toField, categoryField, errors, addButton);
 
   // --- This year ---
   const list = section('This year');
@@ -298,8 +303,13 @@ export function mountDataPanel(
   const schoolBox = input('schoolHolidays', 'checkbox');
   schoolBox.checked = current.sources.schoolHolidays.enabled;
   schoolBox.className = 'data-panel__check';
-  const community = select('community', COMMUNITIES.map((c) => [c, COMMUNITY_LABELS[c]]));
-  community.value = current.sources.schoolHolidays.community;
+  const community = choiceGroup<Community>(
+    'community',
+    'Community',
+    COMMUNITIES.map((c) => ({ value: c, label: COMMUNITY_LABELS[c] })),
+    current.sources.schoolHolidays.community,
+    () => emitSources(),
+  );
   const noData = el('p', 'editor__note', 'No school holiday data for this year');
   const attribution = el('p', 'editor__note', SCHOOL_HOLIDAY_ATTRIBUTION);
   const checkRow = (label: string, box: HTMLInputElement) => {
@@ -324,11 +334,10 @@ export function mountDataPanel(
   };
   publicBox.addEventListener('change', emitSources);
   schoolBox.addEventListener('change', emitSources);
-  community.addEventListener('change', emitSources);
   holidays.body.append(
     checkRow('Belgian public holidays', publicBox),
     checkRow('School holidays', schoolBox),
-    labelled('Community', community),
+    community.root,
     noData,
     attribution,
   );
