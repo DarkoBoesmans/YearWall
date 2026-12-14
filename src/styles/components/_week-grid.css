@@ -85,7 +85,7 @@
 }
 
 .week-grid__day {
-  font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * 0.28), 14mm);
+  font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * 0.28 * var(--day-scale)), calc(14mm * var(--day-scale)));
   line-height: 1;
   color: var(--color-ink);
 }

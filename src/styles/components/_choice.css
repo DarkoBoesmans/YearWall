@@ -81,3 +81,27 @@
 .choice:disabled .choice__input {
   cursor: default;
 }
+
+/* Preset cards: a strip of the preset's colours above its name. */
+.choice__label--swatch {
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.choice__swatch {
+  display: flex;
+  width: 100%;
+  max-width: 4.5rem;
+  height: 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 2px;
+}
+
+.choice__chip {
+  flex: 1;
+}
+
+.choice__input:checked + .choice__label .choice__swatch {
+  border-color: var(--color-paper);
+}

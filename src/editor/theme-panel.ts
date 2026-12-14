@@ -1,0 +1,139 @@
+import { choiceGroup } from './choice';
+import type { DocUpdate } from './editor';
+import type { CalendarDocument } from '../model/document';
+import {
+  contrastRatio,
+  MAX_SCALE,
+  MIN_SCALE,
+  PRESETS,
+  THEME_IDS,
+  themeVars,
+  type Theme,
+  type ThemeId,
+  type ThemeOverrides,
+} from '../themes/theme';
+
+export interface ThemePanel {
+  root: HTMLElement;
+  /** Takes over the latest document; a focused input keeps what the user is doing. */
+  refresh(doc: CalendarDocument): void;
+}
+
+const WARNING = 'Low contrast: text may be hard to read.';
+const MIN_READABLE_CONTRAST = 4.5;
+
+const COLOUR_FIELDS = [
+  { key: 'paper', label: 'Paper', variable: '--color-paper' },
+  { key: 'ink', label: 'Ink', variable: '--color-ink' },
+  { key: 'accent', label: 'Accent', variable: '--color-accent' },
+  { key: 'weekend', label: 'Weekend', variable: '--color-weekend' },
+] as const;
+
+const SCALE_FIELDS = [
+  { key: 'titleScale', label: 'Title size', name: 'theme-title-scale' },
+  { key: 'dayScale', label: 'Day number size', name: 'theme-day-scale' },
+] as const;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function field(label: string, control: HTMLElement, extra?: HTMLElement): HTMLElement {
+  const wrap = el('label', 'editor__field theme-panel__field');
+  wrap.append(el('span', 'editor__label', label), control);
+  if (extra) wrap.append(extra);
+  return wrap;
+}
+
+/** Theme section: preset cards, colour and size overrides, reset. Emits updates touching only `theme`. */
+export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpdate) => void): ThemePanel {
+  let theme: Theme = structuredClone(doc.theme);
+
+  const emitTheme = (change: (t: Theme) => Theme) => {
+    theme = change(theme);
+    onChange((d) => ({ ...d, theme: change(d.theme) }));
+    sync();
+  };
+  const withOverride = (patch: Partial<ThemeOverrides>) => (t: Theme): Theme => ({ ...t, overrides: { ...t.overrides, ...patch } });
+
+  const root = el('section', 'editor__section theme-panel');
+  root.append(el('h3', 'editor__subheading', 'Theme'));
+
+  const presets = choiceGroup<ThemeId>(
+    'theme-preset',
+    'Preset',
+    THEME_IDS.map((id) => ({
+      value: id,
+      label: PRESETS[id].label,
+      swatch: [PRESETS[id].vars['--color-paper'], PRESETS[id].vars['--color-ink'], PRESETS[id].vars['--color-accent'], PRESETS[id].vars['--color-weekend']],
+    })),
+    theme.preset,
+    (preset) => emitTheme((t) => ({ ...t, preset, overrides: {} })),
+  );
+  root.append(presets.root);
+
+  const colours = el('div', 'theme-panel__colours');
+  const colourInputs = COLOUR_FIELDS.map(({ key, label }) => {
+    const input = el('input', 'editor__input theme-panel__colour');
+    input.type = 'color';
+    input.name = `theme-${key}`;
+    input.addEventListener('input', () => {
+      const value = input.value.toLowerCase();
+      emitTheme(withOverride({ [key]: value }));
+    });
+    colours.append(field(label, input));
+    return { key, input, variable: COLOUR_FIELDS.find((f) => f.key === key)?.variable ?? '' };
+  });
+  root.append(colours);
+
+  const scaleInputs = SCALE_FIELDS.map(({ key, label, name }) => {
+    const input = el('input', 'editor__input theme-panel__range');
+    input.type = 'range';
+    input.name = name;
+    input.min = String(MIN_SCALE * 100);
+    input.max = String(MAX_SCALE * 100);
+    input.step = '5';
+    const output = el('span', 'theme-panel__value');
+    input.addEventListener('input', () => {
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number(input.value) / 100));
+      emitTheme(withOverride({ [key]: scale }));
+    });
+    root.append(field(label, input, output));
+    return { key, input, output };
+  });
+
+  const warning = el('p', 'theme-panel__warning', WARNING);
+  warning.setAttribute('role', 'status');
+  const reset = el('button', 'editor__button theme-panel__reset', 'Reset to preset');
+  reset.type = 'button';
+  reset.addEventListener('click', () => emitTheme((t) => ({ ...t, overrides: {} })));
+  root.append(warning, reset);
+
+  /** Shows `theme` in the controls; the focused one is left alone. */
+  function sync(): void {
+    const vars = themeVars(theme);
+    presets.value = theme.preset;
+    for (const { input, variable } of colourInputs) {
+      if (document.activeElement !== input) input.value = vars[variable] ?? '#000000';
+    }
+    for (const { key, input, output } of scaleInputs) {
+      const percent = Math.round((theme.overrides[key] ?? 1) * 100);
+      if (document.activeElement !== input) input.value = String(percent);
+      output.textContent = `${percent} %`;
+    }
+    warning.hidden = contrastRatio(vars['--color-ink'] ?? '#000000', vars['--color-paper'] ?? '#ffffff') >= MIN_READABLE_CONTRAST;
+    reset.disabled = Object.keys(theme.overrides).length === 0;
+  }
+  sync();
+
+  return {
+    root,
+    refresh(next) {
+      theme = structuredClone(next.theme);
+      sync();
+    },
+  };
+}

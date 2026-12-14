@@ -15,6 +15,8 @@
   max-height: 30%;
   overflow: hidden;
   pointer-events: none;
+  /* Ink: marks print as greyscale. */
+  filter: var(--marks-filter);
 }
 
 .day-marks__line {

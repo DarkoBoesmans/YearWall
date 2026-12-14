@@ -130,6 +130,7 @@
 
 .legend__swatch {
   flex: none;
+  filter: var(--marks-filter);
   background: var(--swatch);
 }
 

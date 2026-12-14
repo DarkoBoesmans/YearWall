@@ -44,7 +44,7 @@
 }
 
 .year-grid__day {
-  font-size: max(2.2mm, calc(3.4mm * var(--paper-scale)));
+  font-size: max(2.2mm, calc(3.4mm * var(--paper-scale) * var(--day-scale)));
   line-height: 1;
   color: var(--color-ink);
 }

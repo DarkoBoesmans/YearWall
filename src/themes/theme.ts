@@ -37,3 +37,135 @@ export function parseTheme(value: unknown): Theme {
   const preset = THEME_IDS.find((id) => id === input['preset']) ?? 'soft';
   return { preset, overrides, monthColors: input['monthColors'] === true };
 }
+
+export type ThemeVarName =
+  | '--color-paper'
+  | '--color-ink'
+  | '--color-ink-soft'
+  | '--color-line'
+  | '--color-weekend'
+  | '--color-today'
+  | '--color-accent'
+  | '--font-title'
+  | '--title-weight'
+  | '--marks-filter';
+export type ThemeVars = Record<ThemeVarName, string>;
+
+export interface Preset {
+  label: string;
+  vars: ThemeVars;
+  /** The preset's own headline scale; the titleScale override multiplies it. */
+  titleScale: number;
+}
+
+const SERIF = "Georgia, 'Iowan Old Style', 'Times New Roman', serif";
+const HEAVY_SANS = "'Arial Black', 'Helvetica Neue', Arial, sans-serif";
+
+/** Every preset is light paper with near-black or navy ink, so the poster stays writable on glass. */
+export const PRESETS: Record<ThemeId, Preset> = {
+  soft: {
+    label: 'Soft',
+    titleScale: 1,
+    vars: {
+      '--color-paper': '#fdfcfa',
+      '--color-ink': '#2b2a28',
+      '--color-ink-soft': '#6b665f',
+      '--color-line': '#d9d5cd',
+      '--color-weekend': '#f1eee8',
+      '--color-today': '#e8dcc4',
+      '--color-accent': '#c8553d',
+      '--font-title': SERIF,
+      '--title-weight': '400',
+      '--marks-filter': 'none',
+    },
+  },
+  bold: {
+    label: 'Bold',
+    titleScale: 1.15,
+    vars: {
+      '--color-paper': '#ffffff',
+      '--color-ink': '#111111',
+      '--color-ink-soft': '#4a4a4a',
+      '--color-line': '#cfcac4',
+      '--color-weekend': '#f8ebdd',
+      '--color-today': '#ffe3a3',
+      '--color-accent': '#e4572e',
+      '--font-title': HEAVY_SANS,
+      '--title-weight': '900',
+      '--marks-filter': 'none',
+    },
+  },
+  ink: {
+    label: 'Ink',
+    titleScale: 1,
+    vars: {
+      '--color-paper': '#ffffff',
+      '--color-ink': '#000000',
+      '--color-ink-soft': '#595959',
+      '--color-line': '#c4c4c4',
+      '--color-weekend': '#ececec',
+      '--color-today': '#d6d6d6',
+      '--color-accent': '#3a3a3a',
+      '--font-title': SERIF,
+      '--title-weight': '400',
+      '--marks-filter': 'grayscale(1)',
+    },
+  },
+  sea: {
+    label: 'Sea',
+    titleScale: 1,
+    vars: {
+      '--color-paper': '#f4f9fc',
+      '--color-ink': '#0b2540',
+      '--color-ink-soft': '#3f5a73',
+      '--color-line': '#c5d8e4',
+      '--color-weekend': '#e3eff6',
+      '--color-today': '#cde7ee',
+      '--color-accent': '#0f8b8d',
+      '--font-title': SERIF,
+      '--title-weight': '400',
+      '--marks-filter': 'none',
+    },
+  },
+};
+
+const OVERRIDE_VARS = {
+  paper: '--color-paper',
+  ink: '--color-ink',
+  accent: '--color-accent',
+  weekend: '--color-weekend',
+} as const;
+
+/** The preset's custom properties with the colour overrides on top. */
+export function themeVars(theme: Theme): Record<string, string> {
+  const vars: Record<string, string> = { ...PRESETS[theme.preset].vars };
+  for (const [key, name] of Object.entries(OVERRIDE_VARS) as [keyof typeof OVERRIDE_VARS, string][]) {
+    const value = theme.overrides[key];
+    if (value !== undefined) vars[name] = value;
+  }
+  return vars;
+}
+
+/** Headline scale: the preset default times the override. */
+export function titleScaleOf(theme: Theme): number {
+  return PRESETS[theme.preset].titleScale * (theme.overrides.titleScale ?? 1);
+}
+
+export function dayScaleOf(theme: Theme): number {
+  return theme.overrides.dayScale ?? 1;
+}
+
+function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const channel = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+}
+
+/** WCAG contrast ratio of two #rrggbb colours (1 to 21). */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}

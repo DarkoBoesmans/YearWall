@@ -3,6 +3,7 @@ import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountBlocksPanel } from './blocks-panel';
 import { mountPlanPanel } from './plan-panel';
+import { mountThemePanel } from './theme-panel';
 import { mountDataPanel } from './data-panel';
 import { mountLayoutPanel } from './layout-panel';
 
@@ -154,7 +155,8 @@ export function mountEditor(
   const layoutPanel = mountLayoutPanel(doc, emit);
   const blocksPanel = mountBlocksPanel(doc, emit);
   const planPanel = mountPlanPanel(doc, emit);
-  form.append(heading, settings, layoutPanel.root, blocksPanel.root, planPanel.root);
+  const themePanel = mountThemePanel(doc, emit);
+  form.append(heading, settings, layoutPanel.root, blocksPanel.root, planPanel.root, themePanel.root);
   const dataPanel = mountDataPanel(form, doc, emit);
 
   updateHints();
@@ -171,6 +173,7 @@ export function mountEditor(
       layoutPanel.refresh(next);
       blocksPanel.refresh(next);
       planPanel.refresh(next);
+      themePanel.refresh(next);
       dataPanel.refresh(next);
     },
   };

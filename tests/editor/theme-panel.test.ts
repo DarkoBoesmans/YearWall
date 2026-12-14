@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountEditor } from '../../src/editor/editor';
+import type { DocUpdate } from '../../src/editor/editor';
+import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
+
+function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const onChange = vi.fn<(u: DocUpdate) => void>();
+  const handle = mountEditor(root, doc, onChange, vi.fn());
+  const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
+  const last = (base: CalendarDocument = doc): CalendarDocument =>
+    onChange.mock.calls.reduce((d, [update]) => update(d), base);
+  const set = (el: HTMLInputElement, value: string) => {
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  return { root, q, last, set, onChange, handle };
+}
+
+describe('theme panel', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('sits after Year plan with the exact copy', () => {
+    const { root, q } = setup();
+    const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
+    expect(headings.slice(0, 5)).toEqual(['Poster settings', 'Layout', 'Blocks', 'Year plan', 'Theme']);
+    const labels = [...root.querySelectorAll('.theme-panel .choice__label')].map((l) => l.textContent);
+    expect(labels).toEqual(['Soft', 'Bold', 'Ink', 'Sea']);
+    const fields = [...root.querySelectorAll('.theme-panel .editor__label')].map((l) => l.textContent);
+    expect(fields).toEqual(['Paper', 'Ink', 'Accent', 'Weekend', 'Title size', 'Day number size']);
+    expect(q('.theme-panel__reset').textContent).toBe('Reset to preset');
+  });
+
+  it('shows the effective colour values', () => {
+    const { q } = setup();
+    expect(q<HTMLInputElement>('input[name=theme-paper]').value).toBe('#fdfcfa');
+  });
+
+  it('a preset switch clears overrides', () => {
+    const base = createDefaultDocument(2027);
+    base.theme = { preset: 'soft', overrides: { ink: '#112233', titleScale: 1.3 }, monthColors: true };
+    const { root, last } = setup(base);
+    root.querySelector<HTMLInputElement>('input[name=theme-preset][value=ink]')?.click();
+    const theme = last(base).theme;
+    expect(theme.preset).toBe('ink');
+    expect(theme.overrides).toEqual({});
+    expect(theme.monthColors).toBe(true);
+  });
+
+  it('a colour input emits an override', () => {
+    const { q, last, set } = setup();
+    set(q<HTMLInputElement>('input[name=theme-accent]'), '#336699');
+    expect(last().theme.overrides).toEqual({ accent: '#336699' });
+  });
+
+  it('the size ranges emit 0.6-1.6 scales', () => {
+    const { q, last, set } = setup();
+    const title = q<HTMLInputElement>('input[name=theme-title-scale]');
+    expect([title.min, title.max]).toEqual(['60', '160']);
+    set(title, '130');
+    set(q<HTMLInputElement>('input[name=theme-day-scale]'), '80');
+    expect(last().theme.overrides).toEqual({ titleScale: 1.3, dayScale: 0.8 });
+  });
+
+  it('warns when ink on paper drops below 4.5:1', () => {
+    const { q, set } = setup();
+    expect(q('.theme-panel__warning').hidden).toBe(true);
+    set(q<HTMLInputElement>('input[name=theme-paper]'), '#fdfcfa');
+    set(q<HTMLInputElement>('input[name=theme-ink]'), '#fdfcfa');
+    expect(q('.theme-panel__warning').hidden).toBe(false);
+    expect(q('.theme-panel__warning').textContent).toBe('Low contrast: text may be hard to read.');
+  });
+
+  it('Reset to preset clears overrides', () => {
+    const base = createDefaultDocument(2027);
+    base.theme = { preset: 'sea', overrides: { ink: '#112233' }, monthColors: false };
+    const { q, last } = setup(base);
+    q<HTMLButtonElement>('.theme-panel__reset').click();
+    expect(last(base).theme).toEqual({ preset: 'sea', overrides: {}, monthColors: false });
+  });
+
+  it('refresh shows the new document without replacing a focused input', () => {
+    const { q, handle } = setup();
+    const next = createDefaultDocument(2027);
+    next.theme = { preset: 'bold', overrides: {}, monthColors: false };
+    handle.refresh(next);
+    expect(q<HTMLInputElement>('input[name=theme-preset][value=bold]').checked).toBe(true);
+    expect(q<HTMLInputElement>('input[name=theme-accent]').value).toBe('#e4572e');
+  });
+});

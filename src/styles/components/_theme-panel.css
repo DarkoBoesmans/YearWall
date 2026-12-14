@@ -1,0 +1,37 @@
+.theme-panel__colours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-s);
+}
+
+.theme-panel__colour {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 2px;
+  cursor: pointer;
+}
+
+.theme-panel__range {
+  width: 100%;
+  accent-color: var(--color-ink);
+}
+
+.theme-panel__warning {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--text-s);
+}
+
+.theme-panel__warning[hidden] {
+  display: none;
+}
+
+.theme-panel__reset:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.theme-panel__value {
+  color: var(--color-ink-muted);
+  font-size: var(--text-s);
+}

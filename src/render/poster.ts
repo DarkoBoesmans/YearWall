@@ -5,6 +5,7 @@ import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodOptionLabel } from '../core/period';
 import { blockArea } from '../core/blocks';
+import { dayScaleOf, themeVars, titleScaleOf } from '../themes/theme';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
@@ -145,13 +146,15 @@ export function renderPoster(
     '--margin': `${marginMm}mm`,
     '--gutter': `${doc.layout.gutterMm}mm`,
     '--paper-scale': String(Math.round(scale * 1000) / 1000),
-    '--title-size': `${titleSizeMm(doc.title.length, titleWidthMm, scale)}mm`,
+    '--title-size': `${Math.round(titleSizeMm(doc.title.length, titleWidthMm, scale) * titleScaleOf(doc.theme) * 100) / 100}mm`,
+    '--day-scale': String(dayScaleOf(doc.theme)),
     '--header-h': `${chrome.headerMm}mm`,
     '--label-col-w': `${chrome.labelColumnMm}mm`,
     '--label-row-h': `${chrome.labelRowMm}mm`,
     '--grid-cols': String(columns),
     '--grid-rows': String(rows),
   };
+  Object.assign(vars, themeVars(doc.theme));
   for (const [name, value] of Object.entries(vars)) poster.style.setProperty(name, value);
   poster.dataset['theme'] = doc.theme.preset;
 

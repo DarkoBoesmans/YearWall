@@ -266,3 +266,33 @@ describe('renderPoster paper scale', () => {
     expect(renderPoster(doc, '2027-03-04').querySelector('.poster__bleed')).toBeNull();
   });
 });
+
+describe('renderPoster theme', () => {
+  it('puts the theme variables inline and the preset on data-theme', () => {
+    const sea = { ...doc, theme: { ...doc.theme, preset: 'sea' as const } };
+    const poster = renderPoster(sea, '2027-03-04');
+    expect(poster.dataset['theme']).toBe('sea');
+    expect(poster.style.getPropertyValue('--color-accent')).toBe('#0f8b8d');
+    expect(poster.style.getPropertyValue('--marks-filter')).toBe('none');
+    expect(poster.style.getPropertyValue('--day-scale')).toBe('1');
+  });
+
+  it('an override wins over the preset', () => {
+    const custom = { ...doc, theme: { ...doc.theme, overrides: { accent: '#123456', dayScale: 1.2 } } };
+    const poster = renderPoster(custom, '2027-03-04');
+    expect(poster.style.getPropertyValue('--color-accent')).toBe('#123456');
+    expect(poster.style.getPropertyValue('--day-scale')).toBe('1.2');
+  });
+
+  it('titleScale multiplies the title size', () => {
+    const base = parseFloat(renderPoster(doc, '2027-03-04').style.getPropertyValue('--title-size'));
+    const big = { ...doc, theme: { ...doc.theme, overrides: { titleScale: 1.5 } } };
+    expect(parseFloat(renderPoster(big, '2027-03-04').style.getPropertyValue('--title-size'))).toBeCloseTo(base * 1.5, 1);
+  });
+
+  it('Bold scales the title by its preset default', () => {
+    const base = parseFloat(renderPoster(doc, '2027-03-04').style.getPropertyValue('--title-size'));
+    const bold = { ...doc, theme: { ...doc.theme, preset: 'bold' as const } };
+    expect(parseFloat(renderPoster(bold, '2027-03-04').style.getPropertyValue('--title-size'))).toBeCloseTo(base * 1.15, 1);
+  });
+});

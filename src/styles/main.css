@@ -15,6 +15,7 @@
 @import './components/_layout-panel.css';
 @import './components/_data-panel.css';
 @import './components/_plan-panel.css';
+@import './components/_theme-panel.css';
 @import './components/_zoom.css';
 @import './utilities/_print.css';
 @import './utilities/_hidden.css';
