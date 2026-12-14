@@ -175,7 +175,7 @@ export function renderPoster(
 
   const grid = usesWeeks(doc)
     ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors)
-    : renderMonthRows(monthRowsGrid(doc), doc.year, today, marks, doc.theme.monthColors);
+    : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors);
 
   if (periodLabel !== '') {
     const period = el('p', 'poster__period', periodLabel);

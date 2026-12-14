@@ -85,12 +85,14 @@
 }
 
 .week-grid__day {
+  z-index: 1;
   font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * 0.28 * var(--day-scale)), calc(14mm * var(--day-scale)));
   line-height: 1;
   color: var(--color-ink);
 }
 
 .week-grid__month {
+  z-index: 1;
   font-size: clamp(1.8mm, calc(min(var(--cell-w), var(--cell-h)) * 0.09), 5mm);
   line-height: 1;
   letter-spacing: 0.08em;
@@ -112,6 +114,8 @@
 /* Single rule so print CSS can neutralize it. */
 .week-grid__cell--today {
   background: var(--color-today);
+  outline: max(0.4mm, calc(0.6mm * var(--paper-scale))) solid var(--color-ink);
+  outline-offset: calc(-0.6mm * var(--paper-scale));
 }
 
 /* Days outside the period: blank, no lines, no hover, no click. The days beside them draw their own lines. */

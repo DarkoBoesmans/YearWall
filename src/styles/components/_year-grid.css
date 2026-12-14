@@ -44,12 +44,14 @@
 }
 
 .year-grid__day {
+  z-index: 1;
   font-size: max(2.2mm, calc(3.4mm * var(--paper-scale) * var(--day-scale)));
   line-height: 1;
   color: var(--color-ink);
 }
 
 .year-grid__weekday {
+  z-index: 1;
   font-size: max(1.8mm, calc(2.6mm * var(--paper-scale)));
   line-height: 1;
   color: var(--color-ink-soft);
@@ -67,6 +69,8 @@
 /* Single rule so print CSS can neutralize it. */
 .year-grid__cell--today {
   background: var(--color-today);
+  outline: max(0.4mm, calc(0.6mm * var(--paper-scale))) solid var(--color-ink);
+  outline-offset: calc(-0.6mm * var(--paper-scale));
 }
 
 /* Outer top/left lines live on the labels (inside their tracks), so they do not add to the grid size fitCells computed. */

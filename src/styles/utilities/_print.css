@@ -57,6 +57,7 @@
   .year-grid__cell--today,
   .week-grid__cell--today {
     background: transparent;
+    outline: none;
   }
 
   .year-grid__cell--today.year-grid__cell--weekend,

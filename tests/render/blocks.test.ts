@@ -61,14 +61,13 @@ describe('notes and legend blocks', () => {
     expect(legend(d)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Adventures']);
   });
 
-  it('uses a band swatch for a category with a range and a dot otherwise', () => {
-    const other = doc.categories[1];
-    if (!other) throw new Error('no second category');
-    const d = withBlocks(doc, { events: [range, { ...day, categoryId: other.id }] });
-    const poster = renderPoster(d, '2027-03-04');
+  it('uses a filled square swatch, and a bordered one for adventures', () => {
+    const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps', start: '2027-08-01' as const }] } };
+    const poster = renderPoster(withBlocks(doc, { events: [range], plan: adv }), '2027-03-04');
     const swatches = [...poster.querySelectorAll('.legend__swatch')].map((s) => s.className);
-    expect(swatches[0]).toContain('legend__swatch--band');
-    expect(swatches[1]).toContain('legend__swatch--dot');
+    expect(swatches[0]).toBe('legend__swatch');
+    expect(swatches.at(-1)).toContain('legend__swatch--adventure');
+    expect(swatches.join(' ')).not.toMatch(/--(band|dot|diamond)/);
   });
 
   it('omits unused categories, undated adventures and switched-off sources', () => {

@@ -133,26 +133,17 @@
 
 .legend__swatch {
   flex: none;
+  width: calc(var(--block-pitch) * 0.34);
+  height: calc(var(--block-pitch) * 0.34);
+  box-sizing: border-box;
   filter: var(--marks-filter);
-  background: var(--swatch);
+  background: color-mix(in srgb, var(--swatch) var(--mark-tint), transparent);
+  border: var(--line-width) solid color-mix(in srgb, var(--swatch) 70%, transparent);
 }
 
-.legend__swatch--dot {
-  width: calc(var(--block-pitch) * 0.3);
-  height: calc(var(--block-pitch) * 0.3);
-  border-radius: 50%;
-}
-
-.legend__swatch--band {
-  width: calc(var(--block-pitch) * 0.7);
-  height: calc(var(--block-pitch) * 0.22);
-  border-radius: 999px;
-}
-
-.legend__swatch--diamond {
-  width: calc(var(--block-pitch) * 0.28);
-  height: calc(var(--block-pitch) * 0.28);
-  transform: rotate(45deg);
+/* Adventures: the same bordered fill as on the grid. */
+.legend__swatch--adventure {
+  border: max(0.3mm, calc(0.6mm * var(--paper-scale))) solid var(--color-accent);
 }
 
 /* Year plan: rows sit on the same ruled lines as Notes. Every row is exactly one pitch high.

@@ -111,8 +111,8 @@ One JSON document **per year** (unit of storage, import and export). Conceptuall
 - **Month:** classic week grid, 7 columns, weeks start on Monday — big cells to write in.
 - **Week grid** (alternative to month rows for year, half, third, quarter): one week per line, Mon–Sun. Months flow into each other, so there are no empty days at month ends. A heavier stepped line marks each month boundary. Days outside the period (before its start, after its end) are blank. Portrait: weeks as rows. Landscape: weeks as columns. A month period always uses the week grid. Longer periods split into segments of whole months (side by side in portrait, stacked in landscape), with the segment count chosen so cells stay close to square. Every day keeps its full border, also next to blank days.
 - Each cell: day number + weekday initial (month view: weekday headers instead). Weekends shaded. Non-existent days (e.g. 30 Feb) visibly blank.
-- Holidays, school holidays, events and iCal items as light color marks/bands per category, so the poster stays writable.
-- Adventures get a distinct, bolder marker.
+- Holidays, school holidays, events and iCal items **fill their day** with a light tint (28 %) of their colour. One mark fills the whole cell; several marks split it into equal horizontal stripes (adventure, event, public holiday, school holiday; from the 4th mark on, two stripes and a `+N`). A range is one continuous fill across days and week lines. The label text stays at the bottom of the cell, so the poster stays writable.
+- Adventures get a distinct, bolder marker: their stripe also has an inset accent border.
 - Today highlighted on screen only, never in print.
 - Cell size auto-fits the paper minus margins and side blocks; user can override in mm (screen and print match).
 

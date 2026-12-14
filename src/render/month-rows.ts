@@ -1,4 +1,4 @@
-import { daysInMonth, type IsoDate } from '../core/dates';
+import type { IsoDate } from '../core/dates';
 import { buildMonthGrid, type GridCell, type YearGrid } from '../core/grid';
 import type { DayMark } from '../core/marks';
 import { periodMonths } from '../core/period';
@@ -14,7 +14,6 @@ function el(tag: string, className: string, text?: string): HTMLElement {
 
 function renderCell(
   cell: GridCell,
-  year: number,
   today: IsoDate,
   marks: DayMark[] | undefined,
   open: { top: boolean; left: boolean },
@@ -32,7 +31,7 @@ function renderCell(
   node.append(el('span', 'year-grid__day', String(cell.day)), el('span', 'year-grid__weekday', cell.weekdayInitial));
   if (marks && marks.length > 0) {
     node.title = marks.map((m) => m.label).join(', ');
-    node.append(renderMarks(marks, 2, { lineStart: cell.day === 1, lineEnd: cell.day === daysInMonth(year, cell.month) }));
+    node.append(renderMarks(marks));
   }
   return node;
 }
@@ -53,7 +52,6 @@ function colourLabel(label: HTMLElement, month: number | undefined): HTMLElement
 
 export function renderMonthRows(
   grid: YearGrid,
-  year: number,
   today: IsoDate,
   marks: Map<IsoDate, DayMark[]>,
   monthColors = false,
@@ -73,7 +71,7 @@ export function renderMonthRows(
     row.forEach((c, j) => {
       // A neighbour that is not a real day (30 Feb) has no line, so this cell draws its own.
       const open = { top: grid.rows[i - 1]?.[j]?.date === null, left: row[j - 1]?.date === null };
-      yearGrid.append(renderCell(c, year, today, c.date === null ? undefined : marks.get(c.date), open));
+      yearGrid.append(renderCell(c, today, c.date === null ? undefined : marks.get(c.date), open));
     });
   });
   return yearGrid;

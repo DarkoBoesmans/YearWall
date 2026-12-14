@@ -27,7 +27,7 @@ function titleOf(kind: BlockKind, doc: CalendarDocument): string {
   }
 }
 
-interface LegendRow { name: string; color: string; shape: 'dot' | 'band' | 'diamond' }
+interface LegendRow { name: string; color: string; adventure?: true }
 
 /** Legend rows in fixed order: used categories, holiday sources, dated adventures. */
 function legendRows(doc: CalendarDocument): LegendRow[] {
@@ -36,11 +36,11 @@ function legendRows(doc: CalendarDocument): LegendRow[] {
   for (const category of doc.categories) {
     const own = doc.events.filter((e) => (known.has(e.categoryId) ? e.categoryId : FALLBACK_CATEGORY) === category.id);
     if (own.length === 0) continue;
-    rows.push({ name: category.name, color: category.color, shape: own.some((e) => e.kind === 'range') ? 'band' : 'dot' });
+    rows.push({ name: category.name, color: category.color });
   }
-  if (doc.sources.publicHolidays) rows.push({ name: 'Public holidays', color: PUBLIC_HOLIDAY_COLOR, shape: 'dot' });
-  if (doc.sources.schoolHolidays.enabled) rows.push({ name: 'School holidays', color: SCHOOL_HOLIDAY_COLOR, shape: 'band' });
-  if (doc.plan.adventures.items.some((a) => a.start !== undefined)) rows.push({ name: 'Adventures', color: 'var(--color-accent)', shape: 'diamond' });
+  if (doc.sources.publicHolidays) rows.push({ name: 'Public holidays', color: PUBLIC_HOLIDAY_COLOR });
+  if (doc.sources.schoolHolidays.enabled) rows.push({ name: 'School holidays', color: SCHOOL_HOLIDAY_COLOR });
+  if (doc.plan.adventures.items.some((a) => a.start !== undefined)) rows.push({ name: 'Adventures', color: 'var(--color-accent)', adventure: true });
   return rows;
 }
 
@@ -50,7 +50,7 @@ function legendBody(doc: CalendarDocument): HTMLElement | undefined {
   const body = el('div', 'block__body legend');
   for (const row of rows) {
     const item = el('div', 'legend__item');
-    const swatch = el('span', `legend__swatch legend__swatch--${row.shape}`);
+    const swatch = el('span', row.adventure ? 'legend__swatch legend__swatch--adventure' : 'legend__swatch');
     swatch.style.setProperty('--swatch', row.color);
     item.append(swatch, el('span', 'legend__name', row.name));
     body.append(item);

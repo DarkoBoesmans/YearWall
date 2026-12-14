@@ -185,27 +185,38 @@ try {
 
   await seed(v2);
   check('v2 doc: title loads', (await page.textContent('.poster__title')) === 'Data poster');
-  check('birthday dot on 14 Mar', (await count(`${cell(iso(3, 14))} .day-marks__dot`)) >= 1);
-  check('event dot on 20 May', (await count(`${cell(iso(5, 20))} .day-marks__dot`)) >= 1);
-  check('vacation band on 8 Sep and 2 Oct (crosses month boundary)',
-    (await count(`${cell(iso(9, 8))} .day-marks__band`)) >= 1 && (await count(`${cell(iso(10, 2))} .day-marks__band`)) >= 1);
-  check('Belgian National Day dot on 21 Jul', (await page.locator(`${cell(iso(7, 21))} .day-marks`).getAttribute('aria-label')).includes('Belgian National Day')
-    && (await count(`${cell(iso(7, 21))} .day-marks__dot`)) >= 1);
-  check('school-holiday band present for BE-NL (15 Jul)', (await count(`${cell(iso(7, 15))} .day-marks__band`)) >= 1);
+  check('birthday fill on 14 Mar', (await count(`${cell(iso(3, 14))} .day-fill__stripe`)) === 1);
+  check('event fill on 20 May', (await count(`${cell(iso(5, 20))} .day-fill__stripe`)) === 1);
+  check('vacation fill on 8 Sep and 2 Oct (crosses month boundary)',
+    (await count(`${cell(iso(9, 8))} .day-fill__stripe`)) >= 1 && (await count(`${cell(iso(10, 2))} .day-fill__stripe`)) >= 1);
+  check('Belgian National Day fill on 21 Jul', (await page.locator(`${cell(iso(7, 21))} .day-fill`).getAttribute('aria-label')).includes('Belgian National Day')
+    && (await count(`${cell(iso(7, 21))} .day-fill__stripe`)) >= 1);
+  check('school-holiday fill present for BE-NL (15 Jul)', (await count(`${cell(iso(7, 15))} .day-fill__stripe`)) >= 1);
   const busy = cell(iso(9, 10));
-  check('4-mark day shows +N overflow', (await count(`${busy} .day-marks__more`)) === 1, await page.locator(`${busy} .day-marks`).getAttribute('aria-label'));
-  const busyBox = await page.evaluate((sel) => {
-    const c = document.querySelector(sel).getBoundingClientRect();
-    const m = document.querySelector(`${sel} .day-marks`).getBoundingClientRect();
-    return { cell: c.height, marks: m.height, top: m.top - c.top };
-  }, busy);
-  check('4-mark day: marks stay within the bottom 30% of the cell', busyBox.marks <= busyBox.cell * 0.3 + 1 && busyBox.top >= busyBox.cell * 0.7 - 1,
-    `marks ${busyBox.marks.toFixed(1)} of ${busyBox.cell.toFixed(1)}, top ${busyBox.top.toFixed(1)}`);
+  check('4-mark day shows +N overflow', (await count(`${busy} .day-fill__more`)) === 1 && (await count(`${busy} .day-fill__stripe`)) === 2, await page.locator(`${busy} .day-fill`).getAttribute('aria-label'));
+  const geometry = (sel) => page.evaluate((cellSel) => {
+    const c = document.querySelector(cellSel).getBoundingClientRect();
+    const f = document.querySelector(`${cellSel} .day-fill`).getBoundingClientRect();
+    const stripes = [...document.querySelectorAll(`${cellSel} .day-fill__stripe`)].map((e) => e.getBoundingClientRect());
+    const label = document.querySelector(`${cellSel} .day-marks__label`);
+    const l = label.getBoundingClientRect();
+    return {
+      fillMatchesCell: Math.abs(f.top - c.top) <= 1 && Math.abs(f.bottom - c.bottom) <= 1 && Math.abs(f.left - c.left) <= 1 && Math.abs(f.right - c.right) <= 1,
+      stripesInside: stripes.length > 0 && stripes.every((r) => r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5),
+      stripesStack: stripes.every((r, i) => i === 0 || Math.abs(r.top - (stripes[i - 1]?.bottom ?? 0)) <= 0.5),
+      labelShown: getComputedStyle(label).display !== 'none',
+      labelInBottom30: l.top >= c.top + c.height * 0.7 - 1 && l.bottom <= c.bottom + 0.5,
+    };
+  }, sel);
+  const busyBox = await geometry(busy);
+  check('4-mark day: stripes lie inside the cell and the label stays in the bottom 30%', busyBox.fillMatchesCell && busyBox.stripesInside && busyBox.stripesStack && busyBox.labelInBottom30, JSON.stringify(busyBox));
+  const soloBox = await geometry(cell(iso(5, 20)));
+  check('A1 year: one stripe covers the full day cell', soloBox.fillMatchesCell && soloBox.stripesInside, JSON.stringify(soloBox));
   await page.screenshot({ path: `${OUT}/yearwall-data.png` });
 
   await page.emulateMedia({ media: 'print' });
   check('print: marks still visible',
-    await page.evaluate(() => [...document.querySelectorAll('.day-marks__dot, .day-marks__band')].some((e) => {
+    await page.evaluate(() => [...document.querySelectorAll('.day-fill__stripe')].some((e) => {
       const r = e.getBoundingClientRect();
       return getComputedStyle(e).display !== 'none' && r.width > 0 && r.height > 0;
     })));
@@ -233,7 +244,7 @@ try {
   check('v1 doc: title intact', (await page.textContent('.poster__title')) === 'Old poster' && (await page.inputValue(TITLE)) === 'Old poster');
   check('v1 doc: subtitle and orientation intact', (await page.isChecked('[name=orientation][value=portrait]'))
     && (await page.textContent('.poster__subtitle')) === 'Phase one');
-  check('v1 doc: default sources give Belgian National Day', (await count(`${cell(iso(7, 21))} .day-marks__dot`)) >= 1);
+  check('v1 doc: default sources give Belgian National Day', (await count(`${cell(iso(7, 21))} .day-fill__stripe`)) >= 1);
 
   // g) layout and zoom (phase 2b)
   await seed(v2);
@@ -530,28 +541,24 @@ try {
   for (const [m, d] of [[1, 1], [4, 6], [7, 21], [8, 15], [12, 25]]) {
     const r = await page.evaluate((sel) => {
       const c = document.querySelector(sel).getBoundingClientRect();
-      const marks = document.querySelector(`${sel} .day-marks`).getBoundingClientRect();
-      const inside = (e, outer) => {
-        const r = e.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && r.top >= outer.top - 0.5 && r.bottom <= outer.bottom + 0.5 && r.left >= outer.left - 0.5 && r.right <= outer.right + 0.5;
-      };
-      const dot = document.querySelector(`${sel} .day-marks__dot`);
-      const band = document.querySelector(`${sel} .day-marks__band`);
+      const stripes = [...document.querySelectorAll(`${sel} .day-fill__stripe`)].map((e) => e.getBoundingClientRect());
       return {
-        dot: dot !== null && inside(dot, marks),
-        band: band !== null && inside(band, marks),
-        marksInCell: marks.height <= c.height * 0.3 + 1 && marks.bottom <= c.bottom + 0.5 && marks.top >= c.top,
+        stripes: stripes.length,
+        inside: stripes.every((r) => r.width > 0 && r.height > 0 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5),
         labelShown: getComputedStyle(document.querySelector(`${sel} .day-marks__label`)).display !== 'none',
       };
     }, weekCell(iso(m, d)));
-    check(`A4 portrait weeks ${iso(m, d)}: dot and band fully visible in the bottom 30%`, r.dot && r.band && r.marksInCell && !r.labelShown, JSON.stringify(r));
+    check(`A4 portrait weeks ${iso(m, d)}: stripes inside the cell, no label`, r.stripes >= 1 && r.inside && !r.labelShown, JSON.stringify(r));
   }
 
-  // week grid: a vacation crossing week lines shows start/middle/end bands
+  // week grid: a vacation crossing week lines is filled on every day, on at least two lines
   await seed(v3({ grid: 'weeks' }));
-  const bands = (kind) => count(`.week-grid__cell .day-marks__band--${kind}`);
-  const [bs, bm, be] = [await bands('start'), await bands('middle'), await bands('end')];
-  check('week grid: vacation shows start, middle and end bands', bs >= 1 && bm >= 1 && be >= 1, `start ${bs}, middle ${bm}, end ${be}`);
+  const trip = await page.evaluate(([start, end]) => {
+    const cells = [...document.querySelectorAll('.week-grid__cell[data-date]')].filter((c) => c.dataset.date >= start && c.dataset.date <= end);
+    const lines = new Set(cells.map((c) => `${Math.round(c.getBoundingClientRect().top)}/${Math.round(c.getBoundingClientRect().left)}`));
+    return { days: cells.length, filled: cells.filter((c) => c.querySelector('.day-fill__stripe')).length, cols: new Set(cells.map((c) => Math.round(c.getBoundingClientRect().left))).size, rows: new Set(cells.map((c) => Math.round(c.getBoundingClientRect().top))).size, lines: lines.size };
+  }, [iso(9, 8), iso(10, 2)]);
+  check('week grid: every vacation day is filled across week wraps', trip.days === 25 && trip.filled === 25 && (trip.rows >= 2 || trip.cols >= 2), JSON.stringify(trip));
 
   // month period: Grid field hidden, note visible, header shows the month
   await seed(v3({ poster: { period: { kind: 'month', index: 5 } }, grid: 'weeks' }));
@@ -568,10 +575,11 @@ try {
   await seed(v3({ poster: { paper: 'A4', orientation: 'landscape' } }));
   const a4 = await page.evaluate((sel) => {
     const c = document.querySelector(sel).getBoundingClientRect();
-    const m = document.querySelector(`${sel} .day-marks`).getBoundingClientRect();
-    return { cell: c.height, marks: m.height };
+    const stripes = [...document.querySelectorAll(`${sel} .day-fill__stripe`)].map((e) => e.getBoundingClientRect());
+    const label = document.querySelector(`${sel} .day-marks__label`).getBoundingClientRect();
+    return { inside: stripes.length > 0 && stripes.every((r) => r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5), labelBottom: label.top >= c.top + c.height * 0.7 - 1 };
   }, cell(iso(9, 10)));
-  check('A4 year: marks within 30% of the cell', a4.marks <= a4.cell * 0.3 + 0.5, `${a4.marks.toFixed(1)} of ${a4.cell.toFixed(1)}`);
+  check('A4 year: stripes inside the cell, label in the bottom 30%', a4.inside && a4.labelBottom, JSON.stringify(a4));
 
   // screenshots at deviceScaleFactor 2
   const shotPage = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });

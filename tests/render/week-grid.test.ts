@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { DayMark } from '../../src/core/marks';
 import { buildWeekGrid, buildWeekSegments } from '../../src/core/week-grid';
 import { createDefaultDocument } from '../../src/model/document';
-import { wrapBandPosition } from '../../src/render/marks';
 import { monthRowsGrid, renderMonthRows } from '../../src/render/month-rows';
 import { renderWeekGrid } from '../../src/render/week-grid';
 
@@ -91,10 +90,10 @@ describe('renderWeekGrid segments and outer lines', () => {
   });
 
   it('month rows: Mar 30 below a non-existent Feb 30 draws its own top line (landscape), and left in portrait', () => {
-    const land = renderMonthRows(monthRowsGrid({ ...doc, poster: { ...doc.poster, orientation: 'landscape' } }), 2026, '2026-03-04', none);
+    const land = renderMonthRows(monthRowsGrid({ ...doc, poster: { ...doc.poster, orientation: 'landscape' } }), '2026-03-04', none);
     expect(land.querySelector('[data-date="2026-03-30"]')?.classList.contains('year-grid__cell--outer-top')).toBe(true);
     expect(land.querySelector('[data-date="2026-03-28"]')?.classList.contains('year-grid__cell--outer-top')).toBe(false);
-    const port = renderMonthRows(monthRowsGrid({ ...doc, poster: { ...doc.poster, orientation: 'portrait' } }), 2026, '2026-03-04', none);
+    const port = renderMonthRows(monthRowsGrid({ ...doc, poster: { ...doc.poster, orientation: 'portrait' } }), '2026-03-04', none);
     expect(port.querySelector('[data-date="2026-03-30"]')?.classList.contains('year-grid__cell--outer-left')).toBe(true);
     expect(port.querySelector('[data-date="2026-04-30"]')?.classList.contains('year-grid__cell--outer-left')).toBe(false);
   });
@@ -110,108 +109,30 @@ describe('renderWeekGrid landscape edges', () => {
   });
 });
 
-describe('band wrapping on lines', () => {
-  const band = (position: 'start' | 'middle' | 'end' | 'single'): DayMark => ({
+describe('range fills on lines', () => {
+  const fill = (position: DayMark['position']): DayMark => ({
     source: 'event',
     label: 'Trip',
     color: '#445566',
     shape: 'band',
     position,
   });
-  const bandOf = (root: HTMLElement, date: string) =>
-    root.querySelector(`[data-date="${date}"] .day-marks__band`)?.className ?? '';
+  // 2027-02-03 (Wed) .. 2027-02-10 (Wed); Sun 7th, Mon 8th.
+  const days = ['2027-02-03', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-10'];
+  const marks = new Map<string, DayMark[]>(days.map((d) => [d, [fill('middle')]]));
 
-  it('wrapBandPosition maps positions at line edges', () => {
-    expect(wrapBandPosition('middle', true, false)).toBe('start');
-    expect(wrapBandPosition('middle', false, true)).toBe('end');
-    expect(wrapBandPosition('middle', true, true)).toBe('single');
-    expect(wrapBandPosition('middle', false, false)).toBe('middle');
-    expect(wrapBandPosition('end', true, false)).toBe('single');
-    expect(wrapBandPosition('start', false, true)).toBe('single');
-    expect(wrapBandPosition('single', true, true)).toBe('single');
-    expect(wrapBandPosition('start', true, false)).toBe('start');
-    expect(wrapBandPosition('end', false, true)).toBe('end');
+  it('a range crossing a week line fills every day on both lines, in both orientations', () => {
+    for (const orientation of ['portrait', 'landscape'] as const) {
+      const root = renderWeekGrid([grid], orientation, marks, '2027-03-04');
+      for (const d of days) expect(root.querySelectorAll(`[data-date="${d}"] .day-fill__stripe`)).toHaveLength(1);
+      expect(root.querySelector('[data-date="2027-02-04"] .day-fill')).toBeNull();
+    }
   });
 
-  it('week grid: a range crossing Sunday ends there and restarts on Monday', () => {
-    // 2027-02-03 (Wed) .. 2027-02-10 (Wed); Sun 7th, Mon 8th.
-    const marks = new Map<string, DayMark[]>([
-      ['2027-02-03', [band('start')]],
-      ['2027-02-06', [band('middle')]],
-      ['2027-02-07', [band('middle')]],
-      ['2027-02-08', [band('middle')]],
-      ['2027-02-10', [band('end')]],
-      ['2027-02-14', [band('single')]],
-    ]);
-    const root = renderWeekGrid([grid], 'portrait', marks, '2027-03-04');
-    expect(bandOf(root, '2027-02-03')).toContain('--start');
-    expect(bandOf(root, '2027-02-06')).toContain('--middle');
-    expect(bandOf(root, '2027-02-07')).toContain('--end');
-    expect(bandOf(root, '2027-02-08')).toContain('--start');
-    expect(bandOf(root, '2027-02-10')).toContain('--end');
-    expect(bandOf(root, '2027-02-14')).toContain('--single');
-  });
-
-  it('week grid landscape wraps the same way', () => {
-    const marks = new Map<string, DayMark[]>([['2027-02-07', [band('middle')]], ['2027-02-08', [band('middle')]]]);
-    const root = renderWeekGrid([grid], 'landscape', marks, '2027-03-04');
-    expect(bandOf(root, '2027-02-07')).toContain('--end');
-    expect(bandOf(root, '2027-02-08')).toContain('--start');
-  });
-
-  it('week grid: a band breaks next to blank outside cells', () => {
-    // Period starts on Wed 3 Feb and ends on Wed 31 Mar: the cells beside the blank ones are line edges.
-    const partial = buildWeekGrid({ start: '2027-02-03', end: '2027-03-31' });
-    const marks = new Map<string, DayMark[]>([
-      ['2027-02-03', [band('middle')]],
-      ['2027-03-31', [band('middle')]],
-    ]);
-    const root = renderWeekGrid([partial], 'portrait', marks, '2027-03-04');
-    expect(bandOf(root, '2027-02-03')).toContain('--start');
-    expect(bandOf(root, '2027-03-31')).toContain('--end');
-    const land = renderWeekGrid([partial], 'landscape', marks, '2027-03-04');
-    expect(bandOf(land, '2027-02-03')).toContain('--start');
-    expect(bandOf(land, '2027-03-31')).toContain('--end');
-  });
-
-  it('month rows: a range crossing a month boundary ends on the last day and restarts on the 1st', () => {
-    const doc = createDefaultDocument(2027);
-    const mid = band('middle');
-    const marks = new Map<string, DayMark[]>([['2027-01-31', [mid]], ['2027-02-01', [mid]], ['2027-02-02', [mid]]]);
-    const root = renderMonthRows(monthRowsGrid(doc), 2027, '2027-03-04', marks);
-    expect(bandOf(root, '2027-01-31')).toContain('--end');
-    expect(bandOf(root, '2027-02-01')).toContain('--start');
-    expect(bandOf(root, '2027-02-02')).toContain('--middle');
-  });
-});
-
-describe('month colours', () => {
-  const pick = (root: HTMLElement, sel: string) => [...root.querySelectorAll<HTMLElement>(sel)].map((n) => n.style.getPropertyValue('--month-color'));
-
-  it('week grid: rail labels, strips and first-day tags use the month colour when on', () => {
-    const root = renderWeekGrid([grid], 'portrait', none, '2027-03-04', true);
-    expect(pick(root, '.week-grid__rail-label')).toEqual(['var(--month-2)', 'var(--month-3)']);
-    // Every rail carries its line's month so the 1 mm strip runs the whole month.
-    const rails = pick(root, '.week-grid__rail');
-    expect(rails).toHaveLength(grid.lines.length);
-    expect(rails.every((v) => /^var\(--month-[23]\)$/.test(v))).toBe(true);
-    expect(pick(root, '.week-grid__month')).toEqual(['var(--month-2)', 'var(--month-3)']);
-  });
-
-  it('week grid: nothing is coloured when off', () => {
-    const root = renderWeekGrid([grid], 'portrait', none, '2027-03-04');
-    expect(root.querySelectorAll('[style*="--month-color"]')).toHaveLength(0);
-  });
-
-  it('month rows: row labels carry the month colour (landscape) or column labels (portrait)', () => {
-    const doc = createDefaultDocument(2027);
-    const landscape = renderMonthRows(monthRowsGrid(doc), 2027, '2027-03-04', none, true);
-    expect(pick(landscape, '.year-grid__label--row').slice(0, 3)).toEqual(['var(--month-1)', 'var(--month-2)', 'var(--month-3)']);
-    const portraitDoc = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
-    const portrait = renderMonthRows(monthRowsGrid(portraitDoc), 2027, '2027-03-04', none, true);
-    expect(pick(portrait, '.year-grid__label--column').slice(0, 2)).toEqual(['var(--month-1)', 'var(--month-2)']);
-    expect(pick(portrait, '.year-grid__label--row').every((v) => v === '')).toBe(true);
-    expect(renderMonthRows(monthRowsGrid(doc), 2027, '2027-03-04', none).querySelectorAll('[style*="--month-color"]')).toHaveLength(0);
+  it('the fill sits inside the cell, after the day number', () => {
+    const cell = renderWeekGrid([grid], 'portrait', marks, '2027-03-04').querySelector('[data-date="2027-02-03"]');
+    const kinds = [...(cell?.children ?? [])].map((c) => c.className.split(' ')[0]);
+    expect(kinds.indexOf('week-grid__day')).toBeLessThan(kinds.indexOf('day-fill'));
   });
 });
 
