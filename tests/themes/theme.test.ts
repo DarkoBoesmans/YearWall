@@ -38,6 +38,13 @@ describe('PRESETS', () => {
     expect(new Set(papers).size).toBe(papers.length);
     expect(PRESETS.retro.vars['--font-title']).toMatch(/Rockwell/);
     expect(PRESETS.retro.vars['--font-title']).not.toBe(PRESETS.soft.vars['--font-title']);
+    expect(PRESETS.retro.vars['--font-title']).not.toMatch(/Courier/);
+    expect(PRESETS.retro.vars['--font-title']).toMatch(/serif$/);
+  });
+
+  it('only Night asks the browser for dark form controls', () => {
+    expect(PRESETS.night.vars['--color-scheme']).toBe('dark');
+    for (const id of THEME_IDS.filter((t) => t !== 'night')) expect(PRESETS[id].vars['--color-scheme']).toBe('light');
   });
 
   it('has the labels and the Ink greyscale marks', () => {

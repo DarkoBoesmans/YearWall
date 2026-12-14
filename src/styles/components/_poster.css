@@ -5,6 +5,7 @@
   height: var(--sheet-h, var(--page-h));
   background: #fff;
   color: var(--color-ink);
+  color-scheme: var(--color-scheme, light);
   overflow: hidden;
   transform-origin: top left;
 }

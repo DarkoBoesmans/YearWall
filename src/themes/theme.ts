@@ -52,6 +52,7 @@ export type ThemeVarName =
   | '--color-accent'
   | '--font-title'
   | '--title-weight'
+  | '--color-scheme'
   | '--marks-filter'
   | '--mark-tint';
 export type ThemeVars = Record<ThemeVarName, string>;
@@ -81,7 +82,7 @@ const HEAVY_SANS = "'Arial Black', 'Helvetica Neue', Arial, sans-serif";
 
 const ROUNDED_SANS = "'Trebuchet MS', 'Gill Sans', 'Segoe UI', Verdana, sans-serif";
 const OLD_STYLE = "Palatino, 'Palatino Linotype', 'Book Antiqua', 'URW Palladio L', serif";
-const SLAB = "Rockwell, 'Roboto Slab', 'Courier New', Georgia, serif";
+const SLAB = "Rockwell, 'Roboto Slab', 'Zilla Slab', Bitter, Georgia, serif";
 
 /** Light presets have tinted but light paper, so the poster stays writable on glass; Night is the screen-only exception. */
 export const PRESETS: Record<ThemeId, Preset> = {
@@ -101,6 +102,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': SERIF,
       '--title-weight': '400',
       '--marks-filter': 'none',
+      '--color-scheme': 'light',
       '--mark-tint': '28%',
     },
   },
@@ -120,6 +122,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': HEAVY_SANS,
       '--title-weight': '900',
       '--marks-filter': 'none',
+      '--color-scheme': 'light',
       '--mark-tint': '28%',
     },
   },
@@ -139,6 +142,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': SERIF,
       '--title-weight': '400',
       '--marks-filter': 'grayscale(1)',
+      '--color-scheme': 'light',
       '--mark-tint': '28%',
     },
   },
@@ -158,6 +162,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': SERIF,
       '--title-weight': '400',
       '--marks-filter': 'none',
+      '--color-scheme': 'light',
       '--mark-tint': '28%',
     },
   },
@@ -177,6 +182,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': ROUNDED_SANS,
       '--title-weight': '700',
       '--marks-filter': 'none',
+      '--color-scheme': 'light',
       '--mark-tint': '28%',
     },
   },
@@ -196,6 +202,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': OLD_STYLE,
       '--title-weight': '600',
       '--marks-filter': 'none',
+      '--color-scheme': 'light',
       '--mark-tint': '28%',
     },
   },
@@ -215,6 +222,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': SLAB,
       '--title-weight': '700',
       '--marks-filter': 'none',
+      '--color-scheme': 'light',
       '--mark-tint': '28%',
     },
   },
@@ -235,6 +243,7 @@ export const PRESETS: Record<ThemeId, Preset> = {
       '--font-title': SERIF,
       '--title-weight': '400',
       '--marks-filter': 'none',
+      '--color-scheme': 'dark',
       '--mark-tint': '35%',
     },
   },
