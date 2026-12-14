@@ -3,7 +3,8 @@
 .poster__body {
   display: flex;
   --block-gap: max(4mm, calc(10mm * var(--paper-scale)));
-  --block-pitch: max(6mm, calc(9mm * var(--paper-scale)));
+  /* Fallback only: the poster sets --block-pitch from blockMetrics(scale, lines). */
+  --block-pitch: max(7mm, calc(12mm * var(--paper-scale)));
 }
 
 .poster__body--right {
@@ -132,26 +133,17 @@
 
 .legend__swatch {
   flex: none;
+  width: calc(var(--block-pitch) * 0.34);
+  height: calc(var(--block-pitch) * 0.34);
+  box-sizing: border-box;
   filter: var(--marks-filter);
-  background: var(--swatch);
+  background: color-mix(in srgb, var(--swatch) var(--mark-tint), transparent);
+  border: var(--line-width) solid color-mix(in srgb, var(--swatch) 70%, transparent);
 }
 
-.legend__swatch--dot {
-  width: calc(var(--block-pitch) * 0.3);
-  height: calc(var(--block-pitch) * 0.3);
-  border-radius: 50%;
-}
-
-.legend__swatch--band {
-  width: calc(var(--block-pitch) * 0.7);
-  height: calc(var(--block-pitch) * 0.22);
-  border-radius: 999px;
-}
-
-.legend__swatch--diamond {
-  width: calc(var(--block-pitch) * 0.28);
-  height: calc(var(--block-pitch) * 0.28);
-  transform: rotate(45deg);
+/* Adventures: the same bordered fill as on the grid. */
+.legend__swatch--adventure {
+  border: max(0.3mm, calc(0.6mm * var(--paper-scale))) solid var(--color-accent);
 }
 
 /* Year plan: rows sit on the same ruled lines as Notes. Every row is exactly one pitch high.
@@ -217,6 +209,7 @@
 }
 
 .plan__slot,
+.plan__more,
 .plan__habit {
   display: flex;
   align-items: baseline;
@@ -225,6 +218,11 @@
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.plan__more {
+  color: var(--color-ink-soft);
+  font-size: 0.85em;
 }
 
 .plan__slot-num,
@@ -369,6 +367,7 @@
 .todo__rows {
   overflow: hidden;
   height: 100%;
+  height: round(down, 100%, var(--block-pitch)); /* whole rows only: no half checkbox */
 }
 
 .todo__row {

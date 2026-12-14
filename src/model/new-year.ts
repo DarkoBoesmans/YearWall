@@ -8,7 +8,7 @@ export function pickPreviousYear(years: readonly number[], target: number): numb
   return earlier.length > 0 ? Math.max(...earlier) : null;
 }
 
-/** Starts `year` from `previous`: keeps setup, yearly events and ranges still running in `year`; drops other one-off events. Plan texts, to-dos, notes and the habit log start empty. */
+/** Starts `year` from `previous`: keeps setup, yearly events and ranges still running in `year`; drops other one-off events. Unfinished to-dos carry over; plan texts, notes and the habit log start empty. */
 export function createYearFrom(previous: CalendarDocument, year: number, now: Date = new Date()): CalendarDocument {
   const copy = structuredClone(previous);
   return {
@@ -19,7 +19,7 @@ export function createYearFrom(previous: CalendarDocument, year: number, now: Da
     events: copy.events.filter((e) => e.kind === 'yearly' || (e.kind === 'range' && e.end >= `${year}-01-01`)),
     plan: planStructure(copy.plan),
     habitLog: emptyHabitLog(),
-    todos: [],
+    todos: copy.todos.filter((t) => !t.done),
     notes: '',
     updatedAt: now.toISOString(),
   };

@@ -9,7 +9,6 @@ export interface DayMark {
   source: MarkSource;
   label: string;
   color: string;
-  shape: 'dot' | 'band';
   position: 'single' | 'start' | 'middle' | 'end';
   eventId?: string;
 }
@@ -59,7 +58,7 @@ function eventMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
     const base = { source: 'event' as const, color: colors.get(event.categoryId) ?? fallback, eventId: event.id };
     if (event.kind === 'range') {
       for (const [day, position] of clippedDays(event, doc.year)) {
-        result.push([day, { ...base, label: event.title, shape: 'band', position }]);
+        result.push([day, { ...base, label: event.title, position }]);
       }
       continue;
     }
@@ -73,7 +72,7 @@ function eventMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
       const age = event.sinceYear === undefined ? 0 : doc.year - event.sinceYear;
       if (age >= 1) label = `${event.title} (${age})`;
     }
-    result.push([date, { ...base, label, shape: 'dot', position: 'single' }]);
+    result.push([date, { ...base, label, position: 'single' }]);
   }
   return result;
 }
@@ -82,7 +81,7 @@ function schoolMarks(ranges: DateRange[], year: number): Array<[IsoDate, DayMark
   return ranges.flatMap((range) =>
     clippedDays(range, year).map(([day, position]): [IsoDate, DayMark] => [
       day,
-      { source: 'school-holiday', label: range.name, color: SCHOOL_HOLIDAY_COLOR, shape: 'band', position },
+      { source: 'school-holiday', label: range.name, color: SCHOOL_HOLIDAY_COLOR, position },
     ]),
   );
 }
@@ -93,18 +92,19 @@ function adventureMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
     if (start === undefined) continue;
     const base = { source: 'adventure' as const, label: title, color: ADVENTURE_COLOR };
     if (end === undefined || end === start) {
-      if (start.startsWith(`${doc.year}-`)) result.push([start, { ...base, shape: 'dot', position: 'single' }]);
+      if (start.startsWith(`${doc.year}-`)) result.push([start, { ...base, position: 'single' }]);
       continue;
     }
-    for (const [day, position] of clippedDays({ start, end }, doc.year)) result.push([day, { ...base, shape: 'band', position }]);
+    for (const [day, position] of clippedDays({ start, end }, doc.year)) result.push([day, { ...base, position }]);
   }
   return result;
 }
 
-const byShapeThenTitle = (a: DayMark, b: DayMark): number =>
-  (a.shape === b.shape ? 0 : a.shape === 'dot' ? -1 : 1) || a.label.localeCompare(b.label);
+/** One-day marks first, then ranges; by title within each. */
+const bySingleThenTitle = (a: DayMark, b: DayMark): number =>
+  Number(b.position === 'single') - Number(a.position === 'single') || a.label.localeCompare(b.label);
 
-/** Marks per day of `doc.year`. Order per day: public holiday, event dots, event bands, adventures, school holiday. */
+/** Marks per day of `doc.year`. Order per day: public holiday, single-day events, ranges, adventures, school holiday. */
 export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData): Map<IsoDate, DayMark[]> {
   const groups = new Map<IsoDate, { holiday: DayMark[]; events: DayMark[]; adventures: DayMark[]; school: DayMark[] }>();
   const group = (date: IsoDate) => {
@@ -115,7 +115,7 @@ export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData
 
   if (doc.sources.publicHolidays) {
     for (const h of belgianPublicHolidays(doc.year)) {
-      group(h.date).holiday.push({ source: 'public-holiday', label: h.name, color: PUBLIC_HOLIDAY_COLOR, shape: 'dot', position: 'single' });
+      group(h.date).holiday.push({ source: 'public-holiday', label: h.name, color: PUBLIC_HOLIDAY_COLOR, position: 'single' });
     }
   }
   for (const [date, mark] of eventMarks(doc)) group(date).events.push(mark);
@@ -127,7 +127,7 @@ export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData
 
   const result = new Map<IsoDate, DayMark[]>();
   for (const [date, g] of groups) {
-    result.set(date, [...g.holiday, ...g.events.sort(byShapeThenTitle), ...g.adventures, ...g.school]);
+    result.set(date, [...g.holiday, ...g.events.sort(bySingleThenTitle), ...g.adventures, ...g.school]);
   }
   return result;
 }

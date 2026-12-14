@@ -61,14 +61,13 @@ describe('notes and legend blocks', () => {
     expect(legend(d)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Adventures']);
   });
 
-  it('uses a band swatch for a category with a range and a dot otherwise', () => {
-    const other = doc.categories[1];
-    if (!other) throw new Error('no second category');
-    const d = withBlocks(doc, { events: [range, { ...day, categoryId: other.id }] });
-    const poster = renderPoster(d, '2027-03-04');
+  it('uses a filled square swatch, and a bordered one for adventures', () => {
+    const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps', start: '2027-08-01' as const }] } };
+    const poster = renderPoster(withBlocks(doc, { events: [range], plan: adv }), '2027-03-04');
     const swatches = [...poster.querySelectorAll('.legend__swatch')].map((s) => s.className);
-    expect(swatches[0]).toContain('legend__swatch--band');
-    expect(swatches[1]).toContain('legend__swatch--dot');
+    expect(swatches[0]).toBe('legend__swatch');
+    expect(swatches.at(-1)).toContain('legend__swatch--adventure');
+    expect(swatches.join(' ')).not.toMatch(/--(band|dot|diamond)/);
   });
 
   it('omits unused categories, undated adventures and switched-off sources', () => {
@@ -104,8 +103,20 @@ describe('year plan block', () => {
 
   it('grows to the item count and caps at 12', () => {
     expect(planDoc((p) => { p.adventures.items = adv(7); }).querySelectorAll('.plan__slot')).toHaveLength(7);
-    expect(planDoc((p) => { p.adventures.items = adv(13); }).querySelectorAll('.plan__slot')).toHaveLength(12);
+    const capped = planDoc((p) => { p.adventures.items = adv(13); });
+    expect(capped.querySelectorAll('.plan__slot').length + capped.querySelectorAll('.plan__more').length).toBe(12);
     expect(planDoc((p) => { p.adventures.slots = 3; }).querySelectorAll('.plan__slot')).toHaveLength(3);
+  });
+
+  it('says how many typed adventures do not fit with a quiet +N more line', () => {
+    const poster = planDoc((p) => { p.adventures.items = adv(13); });
+    const more = poster.querySelector('.plan__more');
+    expect(more).not.toBeNull();
+    const hidden = Number(more?.textContent?.match(/^\+(\d+) more$/)?.[1]);
+    expect(hidden).toBeGreaterThan(0);
+    expect(poster.querySelectorAll('.plan__slot').length + hidden).toBe(13);
+    expect(planDoc((p) => { p.adventures.items = adv(3); }).querySelector('.plan__more')).toBeNull();
+    expect(readFileSync('src/styles/components/_blocks.css', 'utf8')).toMatch(/\.plan__more\s*\{[^}]*color:\s*var\(--color-ink-soft\)/);
   });
 
   it('omits hidden parts and uses renamed labels', () => {
@@ -151,7 +162,7 @@ describe('year plan layout', () => {
     d.plan.habits.items = { q1: 'Swim', q2: 'Run', q3: 'Read', q4: 'Cook' };
     d.plan.tracking = true;
     d.poster = { ...d.poster, paper: 'A4', orientation: 'portrait' };
-    d.layout = { ...d.layout, blocks: { items: ['plan', 'notes', 'legend'], position: 'bottom', size: 'm' } };
+    d.layout = { ...d.layout, blocks: { items: ['plan', 'notes', 'legend'], position: 'bottom', size: 'm', lines: 'normal' } };
     return d;
   };
 
@@ -160,7 +171,7 @@ describe('year plan layout', () => {
     expect(bottom.querySelector('.plan--columns')).not.toBeNull();
     expect(bottom.querySelectorAll('.plan__column')).toHaveLength(2);
     expect(bottom.querySelector('.plan__column:last-child .plan__habit')).not.toBeNull();
-    const right = renderPoster({ ...full(), layout: { ...full().layout, blocks: { items: ['plan'], position: 'right', size: 'm' } } }, '2027-03-04');
+    const right = renderPoster({ ...full(), layout: { ...full().layout, blocks: { items: ['plan'], position: 'right', size: 'm', lines: 'normal' } } }, '2027-03-04');
     expect(right.querySelector('.plan--columns')).toBeNull();
     expect(right.querySelectorAll('.plan__habit')).toHaveLength(4);
   });

@@ -1,56 +1,68 @@
-import type { DayMark } from '../core/marks';
+import type { DayMark, MarkSource } from '../core/marks';
 
-const MAX_BANDS = 3;
-
-function mark(tag: string, className: string, color: string, text?: string, adventure = false): HTMLElement {
-  const node = document.createElement(tag);
-  node.className = adventure ? `${className} day-marks__item--adventure` : className;
-  node.style.setProperty('--mark-color', color);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+/** Up to this many marks get their own stripe; more show 2 stripes and a `+N`. */
+const MAX_STRIPES = 3;
+const SOURCE_ORDER: MarkSource[] = ['adventure', 'event', 'public-holiday', 'school-holiday'];
 
 export interface LineEdges {
+  /** First day of a line (week line, month row or column) or next to a blank day. */
   lineStart: boolean;
   lineEnd: boolean;
+  /** The line runs top to bottom (landscape weeks, portrait month columns). */
+  vertical?: boolean;
 }
 
-/** A band breaks at the end of a line (week or month) and restarts on the next one. */
-export function wrapBandPosition(position: DayMark['position'], lineStart: boolean, lineEnd: boolean): DayMark['position'] {
+/** A range breaks at the end of a line and restarts on the next one. */
+function wrapPosition(position: DayMark['position'], lineStart: boolean, lineEnd: boolean): DayMark['position'] {
   if (position === 'single') return 'single';
-  const continuesBack = position === 'middle' || position === 'end';
-  const continuesOn = position === 'middle' || position === 'start';
-  const hasBefore = continuesBack && !lineStart;
-  const hasAfter = continuesOn && !lineEnd;
+  const hasBefore = (position === 'middle' || position === 'end') && !lineStart;
+  const hasAfter = (position === 'middle' || position === 'start') && !lineEnd;
   if (hasBefore && hasAfter) return 'middle';
   if (hasBefore) return 'end';
   if (hasAfter) return 'start';
   return 'single';
 }
 
-/** Marks for one day cell: thin band stripes plus one line of dots with labels. */
-export function renderMarks(marks: DayMark[], maxVisible = 2, edges?: LineEdges): HTMLElement {
+function stripe(mark: DayMark, position: DayMark['position']): HTMLElement {
+  const node = document.createElement('div');
+  node.className = 'day-fill__stripe';
+  if (mark.source === 'adventure') node.classList.add('day-fill__stripe--adventure', `day-fill__stripe--${position}`);
+  node.style.setProperty('--mark-color', mark.color);
+  node.dataset['source'] = mark.source;
+  return node;
+}
+
+function text(tag: string, className: string, value: string): HTMLElement {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = value;
+  return node;
+}
+
+/**
+ * The fill of one day cell: school holidays as a base wash, one colour stripe per other mark (source order),
+ * a `+N` when there are too many, and the label line. A range is labelled on its first day and where it wraps.
+ */
+export function renderMarks(marks: DayMark[], edges?: LineEdges): HTMLElement {
   const root = document.createElement('div');
-  root.className = 'day-marks';
-  const labels = marks.map((m) => m.label).join(', ');
-  root.setAttribute('aria-label', labels);
+  root.className = edges?.vertical ? 'day-fill day-fill--vertical' : 'day-fill';
+  const ordered = [...marks].sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
+  root.setAttribute('aria-label', ordered.map((m) => m.label).join(', '));
   root.setAttribute('role', 'note');
 
-  const bands = marks.filter((m) => m.shape === 'band');
-  const dots = marks.filter((m) => m.shape === 'dot');
-  const visibleBands = bands.slice(0, MAX_BANDS);
-  const visibleDots = dots.slice(0, maxVisible);
-  const hidden = bands.length - visibleBands.length + dots.length - visibleDots.length;
-
-  if (visibleDots.length > 0 || hidden > 0) {
-    const line = document.createElement('div');
-    line.className = 'day-marks__line';
-    for (const d of visibleDots) {
-      line.append(mark('span', 'day-marks__dot', d.color, undefined, d.source === 'adventure'), mark('span', 'day-marks__label', d.color, d.label));
-    }
-    if (hidden > 0) line.append(mark('span', 'day-marks__more', 'currentColor', `+${hidden}`));
-    root.append(line);
+  const positionOf = (m: DayMark): DayMark['position'] => (edges ? wrapPosition(m.position, edges.lineStart, edges.lineEnd) : m.position);
+  const wash = ordered.find((m) => m.source === 'school-holiday');
+  if (wash) {
+    const node = text('div', 'day-fill__wash', '');
+    node.style.setProperty('--mark-color', wash.color);
+    root.append(node);
   }
-  for (const b of visibleBands) root.append(mark('div', `day-marks__band day-marks__band--${edges ? wrapBandPosition(b.position, edges.lineStart, edges.lineEnd) : b.position}`, b.color, undefined, b.source === 'adventure'));
+  const bars = ordered.filter((m) => m.source !== 'school-holiday');
+  const overflow = bars.length > MAX_STRIPES;
+  const visible = overflow ? bars.slice(0, MAX_STRIPES - 1) : bars;
+  for (const m of visible) root.append(stripe(m, positionOf(m)));
+  if (overflow) root.append(text('div', 'day-fill__more', `+${bars.length - visible.length}`));
+  const shown = ordered.filter((m) => positionOf(m) === 'start' || positionOf(m) === 'single');
+  root.append(text('div', 'day-marks__label', shown.map((m) => m.label).join(', ')));
   return root;
 }

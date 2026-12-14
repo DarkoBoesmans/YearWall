@@ -105,3 +105,16 @@
 .choice__input:checked + .choice__label .choice__swatch {
   border-color: var(--color-paper);
 }
+
+/* Grid variant for longer lists of swatch cards: separate cards, four to a row. */
+.choice--grid .choice__options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.choice--grid .choice__label,
+.choice--grid .choice__option + .choice__option .choice__label {
+  margin-left: 0;
+  border-radius: 4px;
+}

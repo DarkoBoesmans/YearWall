@@ -23,7 +23,7 @@ describe('buildMarks', () => {
   it('marks public holidays as dots', () => {
     const marks = buildMarks(docWith([]), fixture).get('2027-07-21');
     expect(marks).toEqual([
-      { source: 'public-holiday', label: 'Belgian National Day', color: '#8E6C8A', shape: 'dot', position: 'single' },
+      { source: 'public-holiday', label: 'Belgian National Day', color: '#8E6C8A', position: 'single' },
     ]);
   });
 
@@ -36,7 +36,7 @@ describe('buildMarks', () => {
   it('moves a 29 Feb yearly event to 28 Feb in non-leap years and appends the age', () => {
     const ev: CalendarEvent = { id: 'a', kind: 'yearly', title: 'Ana', categoryId: 'birthday', month: 2, day: 29, sinceYear: 1990 };
     const marks = buildMarks(docWith([ev]), fixture);
-    expect(marks.get('2027-02-28')?.[0]).toMatchObject({ label: 'Ana (37)', shape: 'dot', color: '#C8553D', eventId: 'a' });
+    expect(marks.get('2027-02-28')?.[0]).toMatchObject({ label: 'Ana (37)', color: '#C8553D', eventId: 'a' });
     expect(marks.get('2027-02-29')).toBeUndefined();
     const leap = buildMarks(docWith([ev], 2028), fixture);
     expect(leap.get('2028-02-29')?.[0]?.label).toBe('Ana (38)');
@@ -76,7 +76,7 @@ describe('buildMarks', () => {
       'middle',
       'end',
     ]);
-    expect(marks.get('2027-05-10')?.find((m) => m.eventId === 'r')?.shape).toBe('band');
+    expect(marks.get('2027-05-10')?.find((m) => m.eventId === 'r')?.position).toBe('start');
   });
 
   it('uses single for a one-day range', () => {
@@ -94,7 +94,7 @@ describe('buildMarks', () => {
     doc.sources.schoolHolidays.enabled = true;
     const marks = buildMarks(doc, fixture);
     expect(marks.get('2027-07-01')).toEqual([
-      { source: 'school-holiday', label: 'Summer', color: '#E0A458', shape: 'band', position: 'start' },
+      { source: 'school-holiday', label: 'Summer', color: '#E0A458', position: 'start' },
     ]);
     expect(marks.get('2027-01-01')?.at(-1)).toMatchObject({ label: 'Christmas', position: 'middle' });
     expect(marks.get('2027-01-02')?.at(-1)).toMatchObject({ position: 'end' });
@@ -109,12 +109,12 @@ describe('buildMarks', () => {
     ]);
     doc.sources.schoolHolidays.enabled = true;
     const marks = buildMarks(doc, fixture).get('2027-07-21') ?? [];
-    expect(marks.map((m) => `${m.source}:${m.shape}:${m.label}`)).toEqual([
-      'public-holiday:dot:Belgian National Day',
-      'event:dot:Alpha',
-      'event:dot:Bday',
-      'event:band:Vacation',
-      'school-holiday:band:Summer',
+    expect(marks.map((m) => `${m.source}:${m.position}:${m.label}`)).toEqual([
+      'public-holiday:single:Belgian National Day',
+      'event:single:Alpha',
+      'event:single:Bday',
+      'event:middle:Vacation',
+      'school-holiday:middle:Summer',
     ]);
   });
 });
@@ -129,7 +129,7 @@ describe('adventure marks', () => {
 
   it('turns a dated range into accent bands', () => {
     const marks = buildMarks(withAdventures([{ id: 'a', title: 'Alps', start: '2027-08-03', end: '2027-08-09' }]));
-    expect(marks.get('2027-08-03')).toEqual([{ source: 'adventure', label: 'Alps', color: 'var(--color-accent)', shape: 'band', position: 'start' }]);
+    expect(marks.get('2027-08-03')).toEqual([{ source: 'adventure', label: 'Alps', color: 'var(--color-accent)', position: 'start' }]);
     expect(marks.get('2027-08-06')?.[0]).toMatchObject({ source: 'adventure', position: 'middle' });
     expect(marks.get('2027-08-09')?.[0]).toMatchObject({ position: 'end' });
     expect(marks.get('2027-08-10')).toBeUndefined();
@@ -137,7 +137,7 @@ describe('adventure marks', () => {
 
   it('turns a single date into a dot', () => {
     const marks = buildMarks(withAdventures([{ id: 'a', title: 'Fest', start: '2027-05-16' }]));
-    expect(marks.get('2027-05-16')).toEqual([{ source: 'adventure', label: 'Fest', color: 'var(--color-accent)', shape: 'dot', position: 'single' }]);
+    expect(marks.get('2027-05-16')).toEqual([{ source: 'adventure', label: 'Fest', color: 'var(--color-accent)', position: 'single' }]);
   });
 
   it('gives no mark to an undated adventure and clips to the year', () => {

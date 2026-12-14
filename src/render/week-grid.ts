@@ -71,9 +71,10 @@ function renderCell(
   const dayMarks = marks.get(cell.date);
   if (dayMarks && dayMarks.length > 0) {
     node.title = dayMarks.map((m) => m.label).join(', ');
-    node.append(renderMarks(dayMarks, 2, {
+    node.append(renderMarks(dayMarks, {
       lineStart: weekday === 0 || line[weekday - 1]?.date === null,
       lineEnd: weekday === 6 || line[weekday + 1]?.date === null,
+      vertical: orientation === 'landscape',
     }));
   }
   return node;

@@ -1,4 +1,4 @@
-import { BLOCK_KINDS, type BlockKind, type BlockPosition, type BlockSize } from '../core/blocks';
+import { BLOCK_KINDS, type BlockKind, type BlockLines, type BlockPosition, type BlockSize } from '../core/blocks';
 import type { CalendarDocument } from '../model/document';
 import { choiceGroup } from './choice';
 import type { DocUpdate } from './editor';
@@ -10,12 +10,14 @@ export interface BlocksPanel {
 }
 
 const LABELS: Record<BlockKind, string> = { plan: 'Year plan', todo: 'To-do', notes: 'Notes', legend: 'Legend' };
+const LINES_HINT = 'Normal suits markers on glass.';
 const NOTES_HINT = 'Printed in the Notes block. Leave it empty to write on the glass.';
 
 /** Which blocks, where, how big, and the notes text. Emits updates touching only layout.blocks and notes. */
 export function mountBlocksPanel(doc: CalendarDocument, onChange: (update: DocUpdate) => void): BlocksPanel {
   let position: BlockPosition = doc.layout.blocks.position;
   let size: BlockSize = doc.layout.blocks.size;
+  let lines: BlockLines = doc.layout.blocks.lines;
 
   const root = document.createElement('section');
   root.className = 'editor__section blocks-panel';
@@ -69,15 +71,33 @@ export function mountBlocksPanel(doc: CalendarDocument, onChange: (update: DocUp
       emitBlocks();
     },
   );
+  const linesGroup = choiceGroup<BlockLines>(
+    'lines',
+    'Line spacing',
+    [
+      { value: 'narrow', label: 'Narrow' },
+      { value: 'normal', label: 'Normal' },
+      { value: 'wide', label: 'Wide' },
+    ],
+    lines,
+    (value) => {
+      lines = value;
+      emitBlocks();
+    },
+  );
+  const linesHint = document.createElement('p');
+  linesHint.className = 'editor__note';
+  linesHint.textContent = LINES_HINT;
   const syncDisabled = () => {
     const none = checkedKinds().length === 0;
     positionGroup.disabled = none;
     sizeGroup.disabled = none;
+    linesGroup.disabled = none;
   };
   syncDisabled();
 
   const emitBlocks = () => {
-    const owned = { items: checkedKinds(), position, size };
+    const owned = { items: checkedKinds(), position, size, lines };
     syncDisabled();
     onChange((d) => ({ ...d, layout: { ...d.layout, blocks: { ...owned, items: [...owned.items] } } }));
   };
@@ -104,12 +124,21 @@ export function mountBlocksPanel(doc: CalendarDocument, onChange: (update: DocUp
   hint.id = 'blocks-notes-hint';
   hint.textContent = NOTES_HINT;
 
-  root.append(heading, checks, positionGroup.root, sizeGroup.root, notesField, hint);
+  root.append(heading, checks, positionGroup.root, sizeGroup.root, linesGroup.root, linesHint, notesField, hint);
   return {
     root,
     refresh(next) {
       position = next.layout.blocks.position;
       size = next.layout.blocks.size;
+      lines = next.layout.blocks.lines;
+      positionGroup.value = position;
+      sizeGroup.value = size;
+      linesGroup.value = lines;
+      for (const kind of BLOCK_KINDS) {
+        const input = inputs.get(kind);
+        if (input) input.checked = next.layout.blocks.items.includes(kind);
+      }
+      syncDisabled();
       if (document.activeElement !== notes) notes.value = next.notes;
     },
   };

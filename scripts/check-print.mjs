@@ -79,8 +79,13 @@ try {
     const label = `${orientation} 120-char ${kind} title`;
     await page.check(`[name=orientation][value=${orientation}]`);
     await page.fill(TITLE, title);
-    const t = await page.$eval('.poster__title', (e) => ({ s: e.scrollHeight, c: e.clientHeight }));
-    check(`${label} not clipped`, t.s <= t.c + 1, `scrollHeight ${t.s}, clientHeight ${t.c}`);
+    // text-box-trim shrinks the title box, so scrollHeight is no clip test any more: count the laid-out lines instead.
+    const t = await page.$eval('.poster__title', (e) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    check(`${label} not clipped`, t <= 2, `${t} line(s)`);
     await page.emulateMedia({ media: 'print' });
     const inside = await page.evaluate(() => {
       const p = document.querySelector('.poster').getBoundingClientRect();
@@ -180,27 +185,38 @@ try {
 
   await seed(v2);
   check('v2 doc: title loads', (await page.textContent('.poster__title')) === 'Data poster');
-  check('birthday dot on 14 Mar', (await count(`${cell(iso(3, 14))} .day-marks__dot`)) >= 1);
-  check('event dot on 20 May', (await count(`${cell(iso(5, 20))} .day-marks__dot`)) >= 1);
-  check('vacation band on 8 Sep and 2 Oct (crosses month boundary)',
-    (await count(`${cell(iso(9, 8))} .day-marks__band`)) >= 1 && (await count(`${cell(iso(10, 2))} .day-marks__band`)) >= 1);
-  check('Belgian National Day dot on 21 Jul', (await page.locator(`${cell(iso(7, 21))} .day-marks`).getAttribute('aria-label')).includes('Belgian National Day')
-    && (await count(`${cell(iso(7, 21))} .day-marks__dot`)) >= 1);
-  check('school-holiday band present for BE-NL (15 Jul)', (await count(`${cell(iso(7, 15))} .day-marks__band`)) >= 1);
+  check('birthday fill on 14 Mar', (await count(`${cell(iso(3, 14))} .day-fill__stripe`)) === 1);
+  check('event fill on 20 May', (await count(`${cell(iso(5, 20))} .day-fill__stripe`)) === 1);
+  check('vacation fill on 8 Sep and 2 Oct (crosses month boundary)',
+    (await count(`${cell(iso(9, 8))} .day-fill__stripe`)) >= 1 && (await count(`${cell(iso(10, 2))} .day-fill__stripe`)) >= 1);
+  check('Belgian National Day fill on 21 Jul', (await page.locator(`${cell(iso(7, 21))} .day-fill`).getAttribute('aria-label')).includes('Belgian National Day')
+    && (await count(`${cell(iso(7, 21))} .day-fill__stripe`)) >= 1);
+  check('school-holiday wash present for BE-NL (15 Jul)', (await count(`${cell(iso(7, 15))} .day-fill__wash`)) >= 1);
   const busy = cell(iso(9, 10));
-  check('4-mark day shows +N overflow', (await count(`${busy} .day-marks__more`)) === 1, await page.locator(`${busy} .day-marks`).getAttribute('aria-label'));
-  const busyBox = await page.evaluate((sel) => {
-    const c = document.querySelector(sel).getBoundingClientRect();
-    const m = document.querySelector(`${sel} .day-marks`).getBoundingClientRect();
-    return { cell: c.height, marks: m.height, top: m.top - c.top };
-  }, busy);
-  check('4-mark day: marks stay within the bottom 30% of the cell', busyBox.marks <= busyBox.cell * 0.3 + 1 && busyBox.top >= busyBox.cell * 0.7 - 1,
-    `marks ${busyBox.marks.toFixed(1)} of ${busyBox.cell.toFixed(1)}, top ${busyBox.top.toFixed(1)}`);
+  check('4-mark day shows +N overflow', (await count(`${busy} .day-fill__more`)) === 1 && (await count(`${busy} .day-fill__stripe`)) === 2, await page.locator(`${busy} .day-fill`).getAttribute('aria-label'));
+  const geometry = (sel) => page.evaluate((cellSel) => {
+    const c = document.querySelector(cellSel).getBoundingClientRect();
+    const f = document.querySelector(`${cellSel} .day-fill`).getBoundingClientRect();
+    const stripes = [...document.querySelectorAll(`${cellSel} .day-fill__stripe`)].map((e) => e.getBoundingClientRect());
+    const label = document.querySelector(`${cellSel} .day-marks__label`);
+    const l = label.getBoundingClientRect();
+    return {
+      fillMatchesCell: Math.abs(f.top - c.top) <= 1 && Math.abs(f.bottom - c.bottom) <= 1 && Math.abs(f.left - c.left) <= 1 && Math.abs(f.right - c.right) <= 1,
+      stripesInside: stripes.length > 0 && stripes.every((r) => r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5),
+      stripesStack: stripes.every((r, i) => i === 0 || Math.abs(r.top - (stripes[i - 1]?.bottom ?? 0)) <= 0.5),
+      labelShown: getComputedStyle(label).display !== 'none',
+      labelInBottom30: l.top >= c.top + c.height * 0.7 - 1 && l.bottom <= c.bottom + 0.5,
+    };
+  }, sel);
+  const busyBox = await geometry(busy);
+  check('4-mark day: stripes lie inside the cell and the label stays in the bottom 30%', busyBox.fillMatchesCell && busyBox.stripesInside && busyBox.stripesStack && busyBox.labelInBottom30, JSON.stringify(busyBox));
+  const soloBox = await geometry(cell(iso(5, 20)));
+  check('A1 year: one stripe covers the full day cell', soloBox.fillMatchesCell && soloBox.stripesInside, JSON.stringify(soloBox));
   await page.screenshot({ path: `${OUT}/yearwall-data.png` });
 
   await page.emulateMedia({ media: 'print' });
   check('print: marks still visible',
-    await page.evaluate(() => [...document.querySelectorAll('.day-marks__dot, .day-marks__band')].some((e) => {
+    await page.evaluate(() => [...document.querySelectorAll('.day-fill__stripe')].some((e) => {
       const r = e.getBoundingClientRect();
       return getComputedStyle(e).display !== 'none' && r.width > 0 && r.height > 0;
     })));
@@ -228,7 +244,7 @@ try {
   check('v1 doc: title intact', (await page.textContent('.poster__title')) === 'Old poster' && (await page.inputValue(TITLE)) === 'Old poster');
   check('v1 doc: subtitle and orientation intact', (await page.isChecked('[name=orientation][value=portrait]'))
     && (await page.textContent('.poster__subtitle')) === 'Phase one');
-  check('v1 doc: default sources give Belgian National Day', (await count(`${cell(iso(7, 21))} .day-marks__dot`)) >= 1);
+  check('v1 doc: default sources give Belgian National Day', (await count(`${cell(iso(7, 21))} .day-fill__stripe`)) >= 1);
 
   // g) layout and zoom (phase 2b)
   await seed(v2);
@@ -407,7 +423,7 @@ try {
   })();
   const v4 = (over = {}) => {
     const base = v3(over);
-    base.version = 4;
+    base.version = 5;
     base.layout.blocks = { items: ['plan', 'todo', 'notes', 'legend'], position: 'right', size: 'm', ...over.blocks };
     base.plan = {
       title: 'Year plan',
@@ -498,12 +514,17 @@ try {
       const header = document.querySelector('.poster__header');
       const title = document.querySelector('.poster__title');
       const inTrim = (r) => r.l >= trim.l - 1 && r.r <= trim.r + 1 && r.t >= trim.t - 1 && r.b <= trim.b + 1;
+      const titleLines = (e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      };
       return {
         titleHit: hit(box('.poster__title'), label),
         subtitleHit: hit(box('.poster__subtitle'), label),
         inside: [label, box('.poster__title'), box('.poster__subtitle')].every(inTrim),
         headerOverflow: header.scrollWidth > header.clientWidth + 1 || header.scrollHeight > header.clientHeight + 1,
-        titleClipped: title.scrollHeight > title.clientHeight + 1,
+        titleClipped: titleLines(title) > 2,
       };
     });
     check(`${label}: title and subtitle clear of the period label`, !m.titleHit && !m.subtitleHit);
@@ -520,28 +541,24 @@ try {
   for (const [m, d] of [[1, 1], [4, 6], [7, 21], [8, 15], [12, 25]]) {
     const r = await page.evaluate((sel) => {
       const c = document.querySelector(sel).getBoundingClientRect();
-      const marks = document.querySelector(`${sel} .day-marks`).getBoundingClientRect();
-      const inside = (e, outer) => {
-        const r = e.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && r.top >= outer.top - 0.5 && r.bottom <= outer.bottom + 0.5 && r.left >= outer.left - 0.5 && r.right <= outer.right + 0.5;
-      };
-      const dot = document.querySelector(`${sel} .day-marks__dot`);
-      const band = document.querySelector(`${sel} .day-marks__band`);
+      const stripes = [...document.querySelectorAll(`${sel} .day-fill__stripe`)].map((e) => e.getBoundingClientRect());
       return {
-        dot: dot !== null && inside(dot, marks),
-        band: band !== null && inside(band, marks),
-        marksInCell: marks.height <= c.height * 0.3 + 1 && marks.bottom <= c.bottom + 0.5 && marks.top >= c.top,
+        stripes: stripes.length,
+        inside: stripes.every((r) => r.width > 0 && r.height > 0 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5),
         labelShown: getComputedStyle(document.querySelector(`${sel} .day-marks__label`)).display !== 'none',
       };
     }, weekCell(iso(m, d)));
-    check(`A4 portrait weeks ${iso(m, d)}: dot and band fully visible in the bottom 30%`, r.dot && r.band && r.marksInCell && !r.labelShown, JSON.stringify(r));
+    check(`A4 portrait weeks ${iso(m, d)}: stripes inside the cell, no label`, r.stripes >= 1 && r.inside && !r.labelShown, JSON.stringify(r));
   }
 
-  // week grid: a vacation crossing week lines shows start/middle/end bands
+  // week grid: a vacation crossing week lines is filled on every day, on at least two lines
   await seed(v3({ grid: 'weeks' }));
-  const bands = (kind) => count(`.week-grid__cell .day-marks__band--${kind}`);
-  const [bs, bm, be] = [await bands('start'), await bands('middle'), await bands('end')];
-  check('week grid: vacation shows start, middle and end bands', bs >= 1 && bm >= 1 && be >= 1, `start ${bs}, middle ${bm}, end ${be}`);
+  const trip = await page.evaluate(([start, end]) => {
+    const cells = [...document.querySelectorAll('.week-grid__cell[data-date]')].filter((c) => c.dataset.date >= start && c.dataset.date <= end);
+    const lines = new Set(cells.map((c) => `${Math.round(c.getBoundingClientRect().top)}/${Math.round(c.getBoundingClientRect().left)}`));
+    return { days: cells.length, filled: cells.filter((c) => c.querySelector('.day-fill__stripe')).length, cols: new Set(cells.map((c) => Math.round(c.getBoundingClientRect().left))).size, rows: new Set(cells.map((c) => Math.round(c.getBoundingClientRect().top))).size, lines: lines.size };
+  }, [iso(9, 8), iso(10, 2)]);
+  check('week grid: every vacation day is filled across week wraps', trip.days === 25 && trip.filled === 25 && (trip.rows >= 2 || trip.cols >= 2), JSON.stringify(trip));
 
   // month period: Grid field hidden, note visible, header shows the month
   await seed(v3({ poster: { period: { kind: 'month', index: 5 } }, grid: 'weeks' }));
@@ -558,10 +575,11 @@ try {
   await seed(v3({ poster: { paper: 'A4', orientation: 'landscape' } }));
   const a4 = await page.evaluate((sel) => {
     const c = document.querySelector(sel).getBoundingClientRect();
-    const m = document.querySelector(`${sel} .day-marks`).getBoundingClientRect();
-    return { cell: c.height, marks: m.height };
+    const stripes = [...document.querySelectorAll(`${sel} .day-fill__stripe`)].map((e) => e.getBoundingClientRect());
+    const label = document.querySelector(`${sel} .day-marks__label`).getBoundingClientRect();
+    return { inside: stripes.length > 0 && stripes.every((r) => r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5), labelBottom: label.top >= c.top + c.height * 0.7 - 1 };
   }, cell(iso(9, 10)));
-  check('A4 year: marks within 30% of the cell', a4.marks <= a4.cell * 0.3 + 0.5, `${a4.marks.toFixed(1)} of ${a4.cell.toFixed(1)}`);
+  check('A4 year: stripes inside the cell, label in the bottom 30%', a4.inside && a4.labelBottom, JSON.stringify(a4));
 
   // screenshots at deviceScaleFactor 2
   const shotPage = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
@@ -580,7 +598,30 @@ try {
   await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'blocks-right.png');
   await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'l' } }), 'blocks-bottom-a4.png');
   await shoot(v4({ theme: { preset: 'bold', overrides: {}, monthColors: false } }), 'theme-bold.png');
+  const a1 = { poster: { paper: 'A1', orientation: 'landscape' } };
+  await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-soft.png');
+  await shoot(v4({ ...a1, theme: { preset: 'bold', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-bold.png');
+  await shoot(v4({ ...a1, theme: { preset: 'sea', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-sea.png');
+  await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: { paper: '#e6efdf' }, monthColors: false, surfaces: false } }), 'surfaces-off-sage.png');
+  await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-panel-swatches.png` });
+  await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'polish-a1.png');
+  await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'm', lines: 'wide' } }), 'polish-a4.png');
+  // all 8 presets as small tiles in one image
+  const tiles = [];
+  for (const id of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
+    await shoot(v4({ ...a1, theme: { preset: id, overrides: {}, monthColors: id !== 'ink', surfaces: true } }), `theme-${id}.png`);
+    tiles.push(await shotPage.locator('.poster').screenshot());
+    if (id === 'night') {
+      await shotPage.setViewportSize({ width: 1400, height: 3200 });
+      await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-picker.png` });
+      await shotPage.setViewportSize({ width: 1400, height: 900 });
+    }
+  }
   await shoot(v4({ theme: { preset: 'ink', overrides: {}, monthColors: false } }), 'theme-ink.png');
+  const gridPage = await browser.newPage({ viewport: { width: 1600, height: 640 }, deviceScaleFactor: 2 });
+  await gridPage.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;background:#888">${tiles.map((t) => `<img style="width:100%" src="data:image/png;base64,${t.toString('base64')}">`).join('')}</body>`);
+  await gridPage.screenshot({ path: `${OUT}/theme-grid.png` });
+  await gridPage.close();
   await shotPage.close();
 
   // i) print set: one PDF, one page per period. window.print is stubbed (it cannot make a PDF here),
@@ -715,11 +756,34 @@ try {
       };
       const habits = [...document.querySelectorAll('.plan__habit')];
       const tick = document.querySelector('.plan__habit-tick');
-      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick), slots: document.querySelectorAll('.plan__slot').length };
+      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick), slots: document.querySelectorAll('.plan__slot, .plan__more').length, shown: document.querySelectorAll('.plan__slot-title').length, more: document.querySelector('.plan__more')?.textContent ?? '' };
     });
     check(`plan A4 portrait bottom ${size.toUpperCase()}: 4 habit rows inside the block`, m.habits === 4 && m.habitsIn, JSON.stringify(m));
     check(`plan A4 portrait bottom ${size.toUpperCase()}: Done today button inside the block`, m.tick, JSON.stringify(m));
-    check(`plan A4 portrait bottom ${size.toUpperCase()}: the 5 typed adventures are kept`, m.slots >= 5, `${m.slots} slots`);
+    // Roomier lines (12 mm at A1) leave M one adventure row fewer on A4; habits keep priority, so M only needs 4.
+    check(`plan A4 portrait bottom ${size.toUpperCase()}: the typed adventures are kept`, m.slots >= (size === 'm' ? 4 : 5), `${m.slots} slots`);
+    check(`plan A4 portrait bottom ${size.toUpperCase()}: adventures that do not fit say how many are left out`, m.shown + Number(m.more.match(/\d+/)?.[0] ?? 0) >= 5 && (m.shown >= 5 || m.more !== ''), JSON.stringify(m));
+  }
+
+  // Wide lines on the smallest paper: all blocks at the bottom, Large, still 1 page, habits and Done today inside
+  {
+    await seed(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'l', lines: 'wide' }, plan: fullPlan }));
+    const m = await page.evaluate(() => {
+      const block = document.querySelector('.block--plan').getBoundingClientRect();
+      const inside = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.top >= block.top - 0.5 && r.bottom <= block.bottom + 0.5 && r.left >= block.left - 0.5 && r.right <= block.right + 0.5;
+      };
+      const habits = [...document.querySelectorAll('.plan__habit')];
+      const tick = document.querySelector('.plan__habit-tick');
+      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick), blocks: document.querySelectorAll('.poster__blocks .block').length };
+    });
+    check('wide A4 portrait bottom L, all blocks: 4 habit rows inside the plan block', m.habits === 4 && m.habitsIn, JSON.stringify(m));
+    check('wide A4 portrait bottom L, all blocks: Done today inside the plan block', m.tick, JSON.stringify(m));
+    const path = `${OUT}/wide-a4-bottom.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check('wide A4 portrait bottom L, all blocks: PDF is 1 page', info.pages === 1, `${info.pages} page(s)`);
   }
 
   // long notes: the text area is a whole number of line pitches high (no half-clipped last line)
@@ -822,7 +886,7 @@ try {
   await page.emulateMedia({ media: null });
 
   // themes: each preset prints 1 page and its paper colour is applied to the trim
-  for (const preset of ['soft', 'bold', 'ink', 'sea']) {
+  for (const preset of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
     await seed(v4({ theme: { preset, overrides: {}, monthColors: false } }));
     const paper = await page.evaluate(() => {
       const probe = document.createElement('div');
@@ -837,6 +901,24 @@ try {
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
     const info = pdfInfo(path);
     check(`theme ${preset}: PDF 1 page`, info.pages === 1, `${info.pages} page(s)`);
+  }
+
+  // Night is screen-only: Print poster and Print set ask first; cancelling prints nothing
+  await seed(v4({ theme: { preset: 'night', overrides: {}, monthColors: false, surfaces: true } }));
+  for (const [answer, expected] of [[false, 0], [true, 2]]) {
+    const asked = await page.evaluate(([ok]) => {
+      window.__prints = 0;
+      window.__confirms = [];
+      window.print = () => { window.__prints += 1; };
+      window.confirm = (m) => { window.__confirms.push(m); return ok; };
+      return true;
+    }, [answer]);
+    await page.click('button:has-text("Print poster")');
+    await page.click('button:has-text("Print set")');
+    const r = await page.evaluate(() => ({ prints: window.__prints, confirms: window.__confirms }));
+    check(`Night print (confirm ${answer}): ${expected === 0 ? 'nothing printed' : 'both printed'}, asked twice`,
+      asked && r.prints === expected && r.confirms.length === 2 && r.confirms[0].startsWith('Night is made for screens'), JSON.stringify(r));
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   }
 
   // poster actions: tick a to-do on the poster, edit the title through the editor, reload (Review Focus 1)
@@ -855,6 +937,104 @@ try {
   const kinds = await page.$$eval('.poster__blocks .block', (els) => els.map((e) => e.className.replace('block block--', '')));
   check('v3 seed migrates to the default blocks (plan, notes, legend, right)',
     kinds.join() === 'plan,notes,legend' && (await count('.poster__blocks--right')) === 1, kinds.join());
+
+  // paper readout under the zoom toolbar follows the paper setting and the bleed
+  await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
+  const readoutText = () => page.textContent('.sheet-stage__paper');
+  check('paper readout: A1 landscape', (await readoutText()) === 'A1 · 841 × 594 mm', await readoutText());
+  await page.check('[name=paper][value=A4]');
+  check('paper readout updates on a paper change (A4)', (await readoutText()) === 'A4 · 297 × 210 mm', await readoutText());
+  await page.check('[name=orientation][value=portrait]');
+  check('paper readout updates on an orientation change', (await readoutText()) === 'A4 · 210 × 297 mm', await readoutText());
+
+  // migration: a real v4 doc (no blocks.lines, no theme.surfaces) opens as v5 with the defaults
+  const v4doc = v4({ theme: { preset: 'soft', overrides: {}, monthColors: false } });
+  v4doc.version = 4;
+  delete v4doc.layout.blocks.lines;
+  delete v4doc.theme.surfaces;
+  await seed(v4doc);
+  check('v4 seed: Line spacing defaults to Normal', await page.locator('[name=lines][value=normal]').isChecked());
+  check('v4 seed: Colour surfaces defaults on', await page.getByLabel('Colour surfaces').isChecked());
+  await page.fill(TITLE, 'Migrated');
+  await page.waitForTimeout(400);
+  const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
+  check('v4 seed: saved back as version 5 with lines and surfaces', migrated.version === 5 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.surfaces === true, `v${migrated.version} ${migrated.layout?.blocks?.lines} ${migrated.theme?.surfaces}`);
+
+  // equal white space (phase 4b): trim -> title cap top, grid left, content right, content bottom, all within 0.5 mm of the margin
+  for (const paper of ['A4', 'A1']) {
+    for (const orientation of ['portrait', 'landscape']) {
+      for (const [titleKind, title] of [['short', 'Year'], ['long', 'x'.repeat(120)]]) {
+        for (const position of ['right', 'bottom']) {
+          const label = `white space ${paper} ${orientation} ${titleKind} title, blocks ${position}`;
+          await seed({ ...v4({ poster: { paper, orientation }, blocks: { position, size: 'm' } }), title });
+          await page.emulateMedia({ media: 'print' });
+          const gaps = await page.evaluate(([pageMm]) => {
+            const box = (e) => e.getBoundingClientRect();
+            const trim = box(document.querySelector('.poster__trim'));
+            const grid = box(document.querySelector('.year-grid, .week-grid'));
+            const blocks = document.querySelector('.poster__blocks');
+            const b = blocks ? box(blocks) : grid;
+            const mmPerPx = pageMm / trim.width;
+            return {
+              top: (box(document.querySelector('.poster__title')).top - trim.top) * mmPerPx,
+              left: (grid.left - trim.left) * mmPerPx,
+              right: (trim.right - Math.max(grid.right, b.right)) * mmPerPx,
+              bottom: (trim.bottom - Math.max(grid.bottom, b.bottom)) * mmPerPx,
+            };
+          }, [sheetMm(paper, orientation)[0]]);
+          await page.emulateMedia({ media: null });
+          const off = Object.values(gaps).map((g) => Math.abs(g - 15));
+          check(label, off.every((o) => o <= 0.5), Object.entries(gaps).map(([k, g]) => `${k} ${g.toFixed(2)}`).join(', '));
+        }
+      }
+    }
+  }
+  await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
+  await page.screenshot({ path: `${OUT}/whitespace-a1-screen.png` });
+
+  // final review fixes: weekend shade shows under a fill, and every to-do row fits whole
+  for (const [media, label] of [[null, 'screen'], ['print', 'print']]) {
+    await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
+    await page.emulateMedia({ media });
+    const stripeColours = await page.evaluate(() => {
+      const single = [...document.querySelectorAll('.year-grid__cell[data-date]')].filter((c) => {
+        const s = c.querySelectorAll('.day-fill__stripe');
+        return s.length === 1 && s[0].style.getPropertyValue('--mark-color').toLowerCase() === '#3a7ca5' && c.querySelector('.day-fill__wash') === null && !c.classList.contains('year-grid__cell--today');
+      });
+      const colour = (c) => getComputedStyle(c.querySelector('.day-fill__stripe')).backgroundColor;
+      const weekend = single.find((c) => c.classList.contains('year-grid__cell--weekend'));
+      const weekday = single.find((c) => !c.classList.contains('year-grid__cell--weekend'));
+      return { weekend: weekend ? colour(weekend) : null, weekday: weekday ? colour(weekday) : null };
+    });
+    if (media === null) {
+      const box = await page.evaluate(() => {
+        const c = [...document.querySelectorAll('.year-grid__cell--weekend[data-date]')].find((e) => e.querySelector('.day-fill__stripe'));
+        const r = c?.getBoundingClientRect();
+        return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
+      });
+      if (box) await page.screenshot({ path: `${OUT}/fill-weekend-a1.png`, clip: { x: Math.max(0, box.x - box.w * 4), y: Math.max(0, box.y - box.h * 0.5), width: box.w * 9, height: box.h * 2 } });
+    }
+    await page.emulateMedia({ media: null });
+    check(`weekend under a fill (${label}): the stripe is shaded differently from a weekday stripe`, stripeColours.weekend !== null && stripeColours.weekday !== null && stripeColours.weekend !== stripeColours.weekday, JSON.stringify(stripeColours));
+  }
+  for (const [name, posterOver, blocks] of [['A4 portrait bottom wide', { paper: 'A4', orientation: 'portrait' }, { position: 'bottom', size: 'm', lines: 'wide' }], ['A1 default', { paper: 'A1', orientation: 'landscape' }, { position: 'right', size: 'm' }]]) {
+    for (const [media, label] of [[null, 'screen'], ['print', 'print']]) {
+      await seed(v4({ poster: posterOver, blocks: { ...blocks, items: ['plan', 'todo', 'notes', 'legend'] } }));
+      await page.emulateMedia({ media });
+      const todo = await page.evaluate(() => {
+        const block = document.querySelector('.block--todo').getBoundingClientRect();
+        const inside = (e) => {
+          const r = e.getBoundingClientRect();
+          return r.top >= block.top - 0.5 && r.bottom <= block.bottom + 0.5;
+        };
+        const rows = [...document.querySelectorAll('.todo__row')];
+        const boxes = [...document.querySelectorAll('.todo__box')];
+        return { rows: rows.length, rowsIn: rows.every(inside), boxesIn: boxes.every(inside), blockBottom: Math.round(block.bottom), lastRowBottom: Math.round(rows.at(-1)?.getBoundingClientRect().bottom ?? 0) };
+      });
+      await page.emulateMedia({ media: null });
+      check(`to-do rows ${name} (${label}): every row and box lies inside the block`, todo.rows > 0 && todo.rowsIn && todo.boxesIn, JSON.stringify(todo));
+    }
+  }
 
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {

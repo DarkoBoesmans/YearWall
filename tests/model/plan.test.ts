@@ -17,16 +17,16 @@ describe('isRealDate', () => {
 
 describe('parseBlocks', () => {
   it('defaults', () => {
-    expect(DEFAULT_BLOCKS).toEqual({ items: ['plan', 'notes', 'legend'], position: 'right', size: 'm' });
+    expect(DEFAULT_BLOCKS).toEqual({ items: ['plan', 'notes', 'legend'], position: 'right', size: 'm', lines: 'normal' });
     expect(parseBlocks(undefined)).toEqual(DEFAULT_BLOCKS);
     expect(BLOCK_KINDS).toEqual(['plan', 'todo', 'notes', 'legend']);
   });
   it('drops unknown kinds and duplicates, keeps canonical order', () => {
-    const r = parseBlocks({ items: ['legend', 'x', 'plan', 'legend', 7], position: 'bottom', size: 's' });
-    expect(r).toEqual({ items: ['plan', 'legend'], position: 'bottom', size: 's' });
+    const r = parseBlocks({ items: ['legend', 'x', 'plan', 'legend', 7], position: 'bottom', size: 's', lines: 'normal' });
+    expect(r).toEqual({ items: ['plan', 'legend'], position: 'bottom', size: 's', lines: 'normal' });
   });
   it('allows no items and falls back per invalid field', () => {
-    expect(parseBlocks({ items: [], position: 'left', size: 'xl' })).toEqual({ items: [], position: 'right', size: 'm' });
+    expect(parseBlocks({ items: [], position: 'left', size: 'xl' })).toEqual({ items: [], position: 'right', size: 'm', lines: 'normal' });
     expect(parseBlocks({ items: 'plan' }).items).toEqual(DEFAULT_BLOCKS.items);
   });
 });
@@ -107,9 +107,9 @@ describe('parseHabitLog', () => {
 
 describe('parseTheme', () => {
   it('defaults', () => {
-    expect(parseTheme(undefined)).toEqual({ preset: 'soft', overrides: {}, monthColors: false });
+    expect(parseTheme(undefined)).toEqual({ preset: 'soft', overrides: {}, monthColors: false, surfaces: true });
     expect(parseTheme({ preset: 'neon' }).preset).toBe('soft');
-    expect(parseTheme({ preset: 'sea', monthColors: true })).toEqual({ preset: 'sea', overrides: {}, monthColors: true });
+    expect(parseTheme({ preset: 'sea', monthColors: true, surfaces: true })).toEqual({ preset: 'sea', overrides: {}, monthColors: true, surfaces: true });
   });
   it('drops invalid colours and clamps scales', () => {
     const r = parseTheme({ overrides: { paper: 'red', ink: '#12345', accent: '#AABBCC', weekend: 5, titleScale: 9, dayScale: 0.1 } });

@@ -8,10 +8,15 @@
   --color-weekend: #f1eee8;
   --color-accent: #c8553d;
   --color-today: #e8dcc4;
+  --surface-header: var(--color-paper);
+  --surface-month: var(--color-paper);
+  --surface-weekend: var(--color-weekend);
   /* Theme hooks: the poster's inline custom properties (themeVars) override these per preset. */
   --font-title: var(--font-display);
   --title-weight: 400;
   --marks-filter: none;
+  --mark-tint: 28%;
+  --mark-wash: 14%;
   --day-scale: 1;
   --color-desk: #e9e6e0;
 

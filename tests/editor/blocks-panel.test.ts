@@ -41,7 +41,17 @@ describe('blocks panel', () => {
       [...root.querySelectorAll<HTMLInputElement>(`input[type=radio][name=${n}]`)].map((r) => r.value);
     expect(radios('position')).toEqual(['right', 'bottom']);
     expect(radios('size')).toEqual(['s', 'm', 'l']);
+    expect(radios('lines')).toEqual(['narrow', 'normal', 'wide']);
+    expect(root.textContent).toContain('Line spacing');
+    expect(root.textContent).toContain('Normal suits markers on glass.');
     expect(root.textContent).toContain('Printed in the Notes block. Leave it empty to write on the glass.');
+  });
+
+  it('emits the chosen line spacing', () => {
+    const { root, last } = setup();
+    root.querySelector<HTMLInputElement>('input[name=lines][value=wide]')?.click();
+    expect(last().layout.blocks.lines).toBe('wide');
+    expect(last().layout.blocks.items).toEqual(['plan', 'notes', 'legend']);
   });
 
   it('unchecking Notes drops it and keeps the order; checking To-do inserts in order', () => {
@@ -59,12 +69,12 @@ describe('blocks panel', () => {
     expect(last().layout.blocks).toMatchObject({ position: 'bottom', size: 'l' });
   });
 
-  it('disables position and size when no block is checked', () => {
+  it('disables position, size and line spacing when no block is checked', () => {
     const { root, click } = setup();
     const fieldsets = () => [...root.querySelectorAll<HTMLFieldSetElement>('.blocks-panel .choice')];
-    expect(fieldsets().map((f) => f.disabled)).toEqual([false, false]);
+    expect(fieldsets().map((f) => f.disabled)).toEqual([false, false, false]);
     for (const k of ['plan', 'notes', 'legend']) click(box(root, k));
-    expect(fieldsets().map((f) => f.disabled)).toEqual([true, true]);
+    expect(fieldsets().map((f) => f.disabled)).toEqual([true, true, true]);
   });
 
   it('typing notes emits notes', () => {
@@ -84,6 +94,17 @@ describe('blocks panel', () => {
     expect(out?.title).toBe('Newer');
     expect(out?.notes).toBe('kept');
     expect(out?.layout.blocks.position).toBe('right');
+  });
+
+  it('refresh resyncs the radios and checkboxes', () => {
+    const { root, handle } = setup();
+    const next = createDefaultDocument(2027);
+    next.layout.blocks = { items: ['todo'], position: 'bottom', size: 'l', lines: 'wide' };
+    handle.refresh(next);
+    const on = (name: string) => root.querySelector<HTMLInputElement>(`input[name=${name}]:checked`)?.value;
+    expect([on('position'), on('size'), on('lines')]).toEqual(['bottom', 'l', 'wide']);
+    expect(box(root, 'todo').checked).toBe(true);
+    expect(box(root, 'plan').checked).toBe(false);
   });
 
   it('refresh does not clobber a focused textarea but updates it otherwise', () => {

@@ -1,4 +1,4 @@
-import type { Orientation, Paper } from '../core/paper';
+import type { Orientation } from '../core/paper';
 import {
   PERIOD_KIND_LABELS,
   periodOptionLabel,
@@ -6,8 +6,7 @@ import {
   type Period,
   type PeriodKind,
 } from '../core/period';
-import { SPLIT_LABELS, periodsFor, type SplitKind } from '../export/print-set';
-import { MAX_BLEED_MM, type CalendarDocument, type GridKind } from '../model/document';
+import type { CalendarDocument, GridKind } from '../model/document';
 import { choiceGroup } from './choice';
 import type { DocUpdate } from './editor';
 
@@ -18,7 +17,6 @@ export interface LayoutPanel {
 }
 
 const KINDS = Object.keys(PERIOD_KIND_LABELS) as PeriodKind[];
-const PAPERS: Paper[] = ['A4', 'A3', 'A2', 'A1'];
 
 function field(label: string, control: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -44,24 +42,10 @@ function option(label: string, value: string): HTMLOptionElement {
   return node;
 }
 
-function checkbox(name: string, label: string, checked: boolean) {
-  const wrap = document.createElement('label');
-  wrap.className = 'layout-panel__check';
-  const input = document.createElement('input');
-  input.type = 'checkbox';
-  input.name = name;
-  input.checked = checked;
-  const text = document.createElement('span');
-  text.textContent = label;
-  wrap.append(input, text);
-  return { wrap, input };
-}
-
-/** Period, paper, orientation, grid, bleed and crop marks. Emits updates touching only those fields. */
+/** Period, which, orientation and grid. Emits updates touching only those fields. */
 export function mountLayoutPanel(
   doc: CalendarDocument,
   onChange: (update: DocUpdate) => void,
-  onPrintSet: (split: SplitKind) => void = () => {},
 ): LayoutPanel {
   let poster = structuredClone(doc.poster);
   let layout = structuredClone(doc.layout);
@@ -72,11 +56,8 @@ export function mountLayoutPanel(
       ...d,
       poster: {
         ...d.poster,
-        paper: owned.poster.paper,
         orientation: owned.poster.orientation,
         period: owned.poster.period,
-        bleed: owned.poster.bleed,
-        cropMarks: owned.poster.cropMarks,
       },
       layout: { ...d.layout, grid: owned.grid },
     }));
@@ -104,17 +85,6 @@ export function mountLayoutPanel(
     whichField.hidden = period.kind === 'year';
   };
   fillWhich(poster.period);
-
-  const paper = choiceGroup<Paper>(
-    'paper',
-    'Paper',
-    PAPERS.map((p) => ({ value: p, label: p })),
-    poster.paper,
-    (value) => {
-      poster = { ...poster, paper: value };
-      emit();
-    },
-  );
 
   const orientation = choiceGroup<Orientation>(
     'orientation',
@@ -169,97 +139,13 @@ export function mountLayoutPanel(
     if (option) setPeriod(option);
   });
 
-  const bleed = checkbox('bleed', 'Bleed for a print shop', poster.bleed.enabled);
-  const bleedMm = document.createElement('input');
-  bleedMm.type = 'number';
-  bleedMm.name = 'bleedMm';
-  bleedMm.className = 'editor__input';
-  bleedMm.min = '0';
-  bleedMm.max = String(MAX_BLEED_MM);
-  bleedMm.step = '0.5';
-  bleedMm.value = String(poster.bleed.mm);
-  bleedMm.disabled = !poster.bleed.enabled;
-  bleedMm.setAttribute('aria-label', 'Bleed size in millimetres');
-  const suffix = document.createElement('span');
-  suffix.className = 'editor__label';
-  suffix.textContent = 'mm';
-  const bleedRow = document.createElement('div');
-  bleedRow.className = 'layout-panel__bleed';
-  bleedRow.append(bleedMm, suffix);
-  const bleedHint = document.createElement('p');
-  bleedHint.className = 'editor__note';
-  bleedHint.textContent = 'Most print shops ask for 3 mm.';
-
-  bleed.input.addEventListener('change', () => {
-    bleedMm.disabled = !bleed.input.checked;
-    poster = { ...poster, bleed: { ...poster.bleed, enabled: bleed.input.checked } };
-    emit();
-  });
-  const setBleedMm = (n: number) => {
-    poster = { ...poster, bleed: { ...poster.bleed, mm: n } };
-    emit();
-  };
-  // While typing, only in-range numbers apply; on change/blur anything else is clamped and shown.
-  bleedMm.addEventListener('input', () => {
-    const n = Number(bleedMm.value);
-    if (bleedMm.value.trim() === '' || !Number.isFinite(n) || n < 0 || n > MAX_BLEED_MM) return;
-    setBleedMm(n);
-  });
-  bleedMm.addEventListener('change', () => {
-    const n = Number(bleedMm.value);
-    const clamped = bleedMm.value.trim() === '' || !Number.isFinite(n) ? poster.bleed.mm : Math.min(MAX_BLEED_MM, Math.max(0, n));
-    bleedMm.value = String(clamped);
-    if (clamped !== poster.bleed.mm) setBleedMm(clamped);
-  });
-
-  const crop = checkbox('cropMarks', 'Crop marks', poster.cropMarks);
-  crop.input.addEventListener('change', () => {
-    poster = { ...poster, cropMarks: crop.input.checked };
-    emit();
-  });
-
-  let split: SplitKind = 'month';
-  const printSetButton = document.createElement('button');
-  printSetButton.type = 'button';
-  printSetButton.className = 'editor__button';
-  const syncPrintSet = () => {
-    printSetButton.textContent = `Print set (${periodsFor(split).length} pages)`;
-  };
-  syncPrintSet();
-  printSetButton.addEventListener('click', () => onPrintSet(split));
-  const splitGroup = choiceGroup<SplitKind>(
-    'split',
-    'Split',
-    (Object.keys(SPLIT_LABELS) as SplitKind[]).map((k) => ({ value: k, label: SPLIT_LABELS[k] })),
-    split,
-    (value) => {
-      split = value;
-      syncPrintSet();
-    },
-  );
-  const printSetHint = document.createElement('p');
-  printSetHint.className = 'editor__note';
-  printSetHint.textContent = 'One PDF with one page per period, to print everything at once.';
-  const printSetBox = document.createElement('div');
-  printSetBox.className = 'layout-panel__print-set';
-  const printSetHeading = document.createElement('h4');
-  printSetHeading.className = 'editor__label';
-  printSetHeading.textContent = 'Print set';
-  printSetBox.append(printSetHeading, splitGroup.root, printSetButton, printSetHint);
-
   root.append(
     heading,
     field('Period', kind),
     whichField,
-    paper.root,
     orientation.root,
     grid.root,
     gridNote,
-    bleed.wrap,
-    bleedRow,
-    bleedHint,
-    crop.wrap,
-    printSetBox,
   );
   return {
     root,

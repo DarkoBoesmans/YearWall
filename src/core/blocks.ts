@@ -3,9 +3,11 @@ export const BLOCK_KINDS = ['plan', 'todo', 'notes', 'legend'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 export type BlockPosition = 'right' | 'bottom';
 export type BlockSize = 's' | 'm' | 'l';
-export interface Blocks { items: BlockKind[]; position: BlockPosition; size: BlockSize }
+export type BlockLines = 'narrow' | 'normal' | 'wide';
+export const BLOCK_LINES: readonly BlockLines[] = ['narrow', 'normal', 'wide'];
+export interface Blocks { items: BlockKind[]; position: BlockPosition; size: BlockSize; lines: BlockLines }
 
-export const DEFAULT_BLOCKS: Blocks = { items: ['plan', 'notes', 'legend'], position: 'right', size: 'm' };
+export const DEFAULT_BLOCKS: Blocks = { items: ['plan', 'notes', 'legend'], position: 'right', size: 'm', lines: 'normal' };
 
 /** Always returns a fresh object; unknown kinds and duplicates drop out and the order is canonical. */
 export function parseBlocks(value: unknown): Blocks {
@@ -15,13 +17,21 @@ export function parseBlocks(value: unknown): Blocks {
     : [...DEFAULT_BLOCKS.items];
   const position = input['position'] === 'right' || input['position'] === 'bottom' ? input['position'] : DEFAULT_BLOCKS.position;
   const size = input['size'] === 's' || input['size'] === 'm' || input['size'] === 'l' ? input['size'] : DEFAULT_BLOCKS.size;
-  return { items, position, size };
+  const lines = BLOCK_LINES.find((l) => l === input['lines']) ?? DEFAULT_BLOCKS.lines;
+  return { items, position, size, lines };
 }
 
 /** Block row sizes (mm) shared by the renderer and the area floor, so they cannot drift. Keep in step with _blocks.css. */
-export function blockMetrics(scale: number): { pitchMm: number; gapMm: number; titleMm: number } {
+const PITCH: Record<BlockLines, { mm: number; floorMm: number }> = {
+  narrow: { mm: 9, floorMm: 6 },
+  normal: { mm: 12, floorMm: 7 },
+  wide: { mm: 15, floorMm: 8 },
+};
+
+export function blockMetrics(scale: number, lines: BlockLines): { pitchMm: number; gapMm: number; titleMm: number } {
+  const pitch = PITCH[lines];
   return {
-    pitchMm: Math.max(6, 9 * scale),
+    pitchMm: Math.max(pitch.floorMm, pitch.mm * scale),
     gapMm: Math.max(4, 10 * scale),
     // Title row: font-size x line-height 1.2 + padding + rule (see .block__title).
     titleMm: 1.2 * Math.max(3.6, 8 * scale) + scale + 0.4,
@@ -40,7 +50,7 @@ const floorTenth = (value: number): number => Math.floor(value * 10 + 1e-6) / 10
  */
 export function blockArea(blocks: Blocks, page: SizeMm, marginMm: number, headerMm: number, scale: number): SizeMm {
   if (blocks.items.length === 0) return { widthMm: 0, heightMm: 0 };
-  const { gapMm: gap, pitchMm, titleMm } = blockMetrics(scale);
+  const { gapMm: gap, pitchMm, titleMm } = blockMetrics(scale, blocks.lines);
   const fraction = FRACTION[blocks.size];
   if (blocks.position === 'right') {
     return { widthMm: floorTenth((page.widthMm - 2 * marginMm) * fraction + gap), heightMm: 0 };

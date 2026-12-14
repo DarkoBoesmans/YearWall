@@ -27,10 +27,10 @@ describe('fitCells', () => {
     labelRowMm: 8,
   };
 
-  it('fits the A1 grid, rounding down to 0.1 mm', () => {
+  it('fits the A1 grid, rounding down to 0.01 mm', () => {
     const f = fitCells(base);
-    expect(f.widthMm).toBe(25.5);
-    expect(f.heightMm).toBe(41.3);
+    expect(f.widthMm).toBe(25.51);
+    expect(f.heightMm).toBe(41.33);
   });
 
   it('shrinks the cells by the reserved block space', () => {
@@ -42,8 +42,8 @@ describe('fitCells', () => {
   it('counts gutters columns-1 and rows-1 times', () => {
     const f = fitCells({ ...base, gutterMm: 1 });
     // (841-30-20-30*1)/31 = 24.54 ; (594-30-60-8-11*1)/12 = 40.41
-    expect(f.widthMm).toBe(24.5);
-    expect(f.heightMm).toBe(40.4);
+    expect(f.widthMm).toBe(24.54);
+    expect(f.heightMm).toBe(40.41);
   });
 
   it('does not floor exact values down by float error', () => {

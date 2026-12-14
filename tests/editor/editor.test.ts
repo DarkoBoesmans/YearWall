@@ -76,7 +76,7 @@ describe('mountEditor', () => {
 
   it('tells the user which browsers print best', () => {
     const { q } = setup();
-    expect(q('.editor__note').textContent).toBe('Best in Chrome or Edge \u2014 choose Save as PDF.');
+    expect(q('.export-panel').textContent).toContain('Best in Chrome or Edge \u2014 choose Save as PDF.');
   });
 
   it('shows the maximum cell size and updates it when the orientation changes', () => {
@@ -90,10 +90,11 @@ describe('mountEditor', () => {
   });
 
   it('calls onPrint from the Print poster button without submitting', () => {
-    const { q, onPrint } = setup();
-    q<HTMLButtonElement>('button').click();
+    const { onPrint } = setup();
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Print poster');
+    button?.click();
     expect(onPrint).toHaveBeenCalledTimes(1);
-    expect(q<HTMLButtonElement>('button').textContent).toBe('Print poster');
+    expect(button?.closest('.export-panel')).not.toBeNull();
   });
 
   it('shows and clears a status message', () => {

@@ -29,3 +29,23 @@ export function periodLabelWidthMm(label: string, scale = 1): number {
   if (label === '') return 0;
   return Math.round((label.length * periodFontMm(scale) * CHAR_EM + 4 * scale) * 10) / 10;
 }
+
+/** Subtitle font size (mm); keep in step with `.poster__subtitle` in components/_poster.css. */
+function subtitleFontMm(scale: number): number {
+  return Math.max(2.4, 6 * scale);
+}
+
+/** Lines the title takes at `sizeMm` in `textWidthMm`: 1 when the conservative estimate fits one line, else 2. */
+export function titleLines(length: number, sizeMm: number, textWidthMm: number): 1 | 2 {
+  return length * sizeMm * CHAR_EM <= textWidthMm ? 1 : 2;
+}
+
+/**
+ * Header height (mm) from its content: title lines at line-height 1.0, the subtitle line (1.2) and a gap of
+ * `max(3mm, 6mm x scale)` below. Pass `hasSubtitle = false` for an empty subtitle.
+ */
+export function headerHeightMm(sizeMm: number, lines: 1 | 2, scale: number, hasSubtitle = true): number {
+  const subtitle = hasSubtitle ? subtitleFontMm(scale) * 1.2 : 0;
+  const gap = Math.max(3, 6 * scale);
+  return Math.round((lines * sizeMm + subtitle + gap) * 10) / 10;
+}

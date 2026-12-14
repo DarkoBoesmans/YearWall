@@ -1,6 +1,6 @@
 import type { IsoDate } from '../core/dates';
 import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, type SizeMm } from '../core/paper';
-import { periodLabelWidthMm, titleSizeMm } from '../core/title';
+import { headerHeightMm, periodLabelWidthMm, titleLines, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodOptionLabel } from '../core/period';
@@ -12,7 +12,6 @@ import { monthRowsGrid, renderMonthRows } from './month-rows';
 import { segmentCandidates, type WeekGrid } from '../core/week-grid';
 import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from './week-grid';
 
-const HEADER_MM = 60;
 const LABEL_COLUMN_MM = 20;
 const LABEL_ROW_MM = 8;
 /** Cells shorter than this (mm) get the compact mark layout. */
@@ -20,13 +19,24 @@ const COMPACT_CELL_MM = 8;
 
 const tenth = (value: number): number => Math.round(value * 10) / 10;
 
-/** Header, label rail and label row (mm): A1 sizes scaled to the paper, with floors for A4. */
-export function chromeMm(scale: number): { headerMm: number; labelColumnMm: number; labelRowMm: number } {
+/** Label rail and label row (mm) plus the given header height: A1 sizes scaled to the paper, with floors for A4. */
+export function chromeMm(scale: number, headerMm: number): { headerMm: number; labelColumnMm: number; labelRowMm: number } {
   return {
-    headerMm: tenth(Math.max(22, HEADER_MM * scale)),
+    headerMm,
     labelColumnMm: tenth(Math.max(7, LABEL_COLUMN_MM * scale)),
     labelRowMm: tenth(Math.max(4, LABEL_ROW_MM * scale)),
   };
+}
+
+/** Title size (mm) and header height (mm) for a document, both from the title block. */
+export function headerOf(doc: CalendarDocument): { titleMm: number; headerMm: number } {
+  const { paper, orientation, marginMm, period } = doc.poster;
+  const scale = paperScale(paper, orientation);
+  const label = period.kind === 'year' ? '' : periodOptionLabel(period);
+  const widthMm = pageSize(paper, orientation).widthMm - 2 * marginMm - periodLabelWidthMm(label, scale);
+  const titleMm = titleSizeMm(doc.title.length, widthMm, scale, titleScaleOf(doc.theme));
+  const lines = titleLines(doc.title.length, titleMm, widthMm);
+  return { titleMm, headerMm: headerHeightMm(titleMm, lines, scale, doc.subtitle !== '') };
 }
 
 function usesWeeks(doc: CalendarDocument): boolean {
@@ -47,7 +57,7 @@ const TARGET_ASPECT = 1.2;
 function reservedMm(doc: CalendarDocument): { reservedWidthMm: number; reservedHeightMm: number } {
   const { paper, orientation, marginMm } = doc.poster;
   const scale = paperScale(paper, orientation);
-  const area = blockArea(doc.layout.blocks, pageSize(paper, orientation), marginMm, chromeMm(scale).headerMm, scale);
+  const area = blockArea(doc.layout.blocks, pageSize(paper, orientation), marginMm, headerOf(doc).headerMm, scale);
   return { reservedWidthMm: area.widthMm, reservedHeightMm: area.heightMm };
 }
 
@@ -55,7 +65,7 @@ function reservedMm(doc: CalendarDocument): { reservedWidthMm: number; reservedH
 function fitWeekCell(doc: CalendarDocument, segments: WeekGrid[]): SizeMm {
   const { paper, orientation, marginMm } = doc.poster;
   const { columns, rows } = weekGridShape(segments, weekOrientation(doc));
-  const chrome = chromeMm(paperScale(paper, orientation));
+  const chrome = chromeMm(paperScale(paper, orientation), headerOf(doc).headerMm);
   const portrait = weekOrientation(doc) === 'portrait';
   return fitCells({
     page: pageSize(paper, orientation),
@@ -111,7 +121,7 @@ export function fittedCell(doc: CalendarDocument): SizeMm {
     columns,
     rows,
     gutterMm: doc.layout.gutterMm,
-    ...chromeMm(paperScale(paper, orientation)),
+    ...chromeMm(paperScale(paper, orientation), headerOf(doc).headerMm),
     ...reservedMm(doc),
   });
 }
@@ -125,13 +135,13 @@ export function renderPoster(
   const page = pageSize(paper, orientation);
   const { columns, rows } = shapeOf(doc);
   const scale = paperScale(paper, orientation);
-  const chrome = chromeMm(scale);
+  const { titleMm, headerMm } = headerOf(doc);
+  const chrome = chromeMm(scale, headerMm);
   const cell = clampCells(doc.layout.cell, fittedCell(doc));
 
   const { sheet, trimOffsetMm } = sheetSize(paper, orientation, doc.poster.bleed, doc.poster.cropMarks);
 
   const periodLabel = doc.poster.period.kind === 'year' ? '' : periodOptionLabel(doc.poster.period);
-  const titleWidthMm = page.widthMm - 2 * marginMm - periodLabelWidthMm(periodLabel, scale);
 
   const poster = el('div', cell.heightMm < COMPACT_CELL_MM ? 'poster poster--compact' : 'poster');
   const vars: Record<string, string> = {
@@ -146,7 +156,7 @@ export function renderPoster(
     '--margin': `${marginMm}mm`,
     '--gutter': `${doc.layout.gutterMm}mm`,
     '--paper-scale': String(Math.round(scale * 1000) / 1000),
-    '--title-size': `${titleSizeMm(doc.title.length, titleWidthMm, scale, titleScaleOf(doc.theme))}mm`,
+    '--title-size': `${titleMm}mm`,
     '--day-scale': String(dayScaleOf(doc.theme)),
     '--header-h': `${chrome.headerMm}mm`,
     '--label-col-w': `${chrome.labelColumnMm}mm`,
@@ -165,7 +175,7 @@ export function renderPoster(
 
   const grid = usesWeeks(doc)
     ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors)
-    : renderMonthRows(monthRowsGrid(doc), doc.year, today, marks, doc.theme.monthColors);
+    : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors);
 
   if (periodLabel !== '') {
     const period = el('p', 'poster__period', periodLabel);
@@ -180,7 +190,8 @@ export function renderPoster(
     const area = reservedMm(doc);
     body.style.setProperty('--blocks-w', `${area.reservedWidthMm}mm`);
     body.style.setProperty('--blocks-h', `${area.reservedHeightMm}mm`);
-    const { pitchMm, gapMm: blockGapMm, titleMm } = blockMetrics(scale);
+    const { pitchMm, gapMm: blockGapMm, titleMm } = blockMetrics(scale, doc.layout.blocks.lines);
+    body.style.setProperty('--block-pitch', `${Math.round(pitchMm * 1000) / 1000}mm`);
     const availableMm = doc.layout.blocks.position === 'right' ? page.heightMm - 2 * marginMm - chrome.headerMm : area.reservedHeightMm;
     const heightMm = doc.layout.blocks.position === 'right' ? availableMm : area.reservedHeightMm - blockGapMm;
     body.append(renderBlocks(doc, Math.ceil(availableMm / pitchMm), today, { heightMm, pitchMm, gapMm: blockGapMm, titleMm }));

@@ -27,7 +27,7 @@ function titleOf(kind: BlockKind, doc: CalendarDocument): string {
   }
 }
 
-interface LegendRow { name: string; color: string; shape: 'dot' | 'band' | 'diamond' }
+interface LegendRow { name: string; color: string; adventure?: true }
 
 /** Legend rows in fixed order: used categories, holiday sources, dated adventures. */
 function legendRows(doc: CalendarDocument): LegendRow[] {
@@ -36,11 +36,11 @@ function legendRows(doc: CalendarDocument): LegendRow[] {
   for (const category of doc.categories) {
     const own = doc.events.filter((e) => (known.has(e.categoryId) ? e.categoryId : FALLBACK_CATEGORY) === category.id);
     if (own.length === 0) continue;
-    rows.push({ name: category.name, color: category.color, shape: own.some((e) => e.kind === 'range') ? 'band' : 'dot' });
+    rows.push({ name: category.name, color: category.color });
   }
-  if (doc.sources.publicHolidays) rows.push({ name: 'Public holidays', color: PUBLIC_HOLIDAY_COLOR, shape: 'dot' });
-  if (doc.sources.schoolHolidays.enabled) rows.push({ name: 'School holidays', color: SCHOOL_HOLIDAY_COLOR, shape: 'band' });
-  if (doc.plan.adventures.items.some((a) => a.start !== undefined)) rows.push({ name: 'Adventures', color: 'var(--color-accent)', shape: 'diamond' });
+  if (doc.sources.publicHolidays) rows.push({ name: 'Public holidays', color: PUBLIC_HOLIDAY_COLOR });
+  if (doc.sources.schoolHolidays.enabled) rows.push({ name: 'School holidays', color: SCHOOL_HOLIDAY_COLOR });
+  if (doc.plan.adventures.items.some((a) => a.start !== undefined)) rows.push({ name: 'Adventures', color: 'var(--color-accent)', adventure: true });
   return rows;
 }
 
@@ -50,7 +50,7 @@ function legendBody(doc: CalendarDocument): HTMLElement | undefined {
   const body = el('div', 'block__body legend');
   for (const row of rows) {
     const item = el('div', 'legend__item');
-    const swatch = el('span', `legend__swatch legend__swatch--${row.shape}`);
+    const swatch = el('span', row.adventure ? 'legend__swatch legend__swatch--adventure' : 'legend__swatch');
     swatch.style.setProperty('--swatch', row.color);
     item.append(swatch, el('span', 'legend__name', row.name));
     body.append(item);
@@ -80,14 +80,25 @@ export interface BlockGeometry { heightMm: number; pitchMm: number; gapMm: numbe
 /** Share of the stack the plan gets in the right position: flex-grow 2 against 1 for notes and to-do (the legend sizes to its rows). */
 const GROW = { plan: 2, notes: 1, todo: 1 } as const;
 
+/** Height (mm) of the plan or to-do block body: bottom blocks share the full height; right blocks split what the titles and legend leave. */
+function bodyMm(doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo'): number {
+  const { items, position } = doc.layout.blocks;
+  if (position === 'bottom') return g.heightMm - g.titleMm;
+  // The legend block is title + rows; the others split the rest by flex-grow, and each block's title is part of its share.
+  const legendMm = items.includes('legend') ? g.titleMm + legendRows(doc).length * g.pitchMm : 0;
+  const free = g.heightMm - (items.length - 1) * g.gapMm - legendMm;
+  const grow = items.reduce((sum, k) => sum + (k === 'legend' ? 0 : GROW[k]), 0);
+  return (free * GROW[kind]) / grow - g.titleMm;
+}
+
 /** Pitches the plan block body can show (an estimate; the CSS clips whatever still does not fit). */
 function planBudget(doc: CalendarDocument, g: BlockGeometry): number {
-  const { items, position } = doc.layout.blocks;
-  if (position === 'bottom') return Math.floor((g.heightMm - g.titleMm) / g.pitchMm);
-  const legendMm = items.includes('legend') ? legendRows(doc).length * g.pitchMm : 0;
-  const free = g.heightMm - (items.length - 1) * g.gapMm - items.length * g.titleMm - legendMm;
-  const grow = items.reduce((sum, kind) => sum + (kind === 'legend' ? 0 : GROW[kind]), 0);
-  return Math.floor(((free * GROW.plan) / grow) / g.pitchMm);
+  return Math.floor(bodyMm(doc, g, 'plan') / g.pitchMm);
+}
+
+/** Whole to-do rows that fit the block body: a partial row would print as a half checkbox. */
+function todoBudget(doc: CalendarDocument, g: BlockGeometry): number {
+  return Math.max(0, Math.floor(bodyMm(doc, g, 'todo') / g.pitchMm + 1e-6));
 }
 
 function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry): HTMLElement {
@@ -108,7 +119,10 @@ function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry
   if (adventures.show) {
     const node = section(first, 'adventures', adventures.label);
     const rows = planRows(doc.plan, planBudget(doc, geometry), twoColumns ? 2 : 1);
-    for (let i = 0; i < rows; i++) {
+    // Typed adventures that do not fit: the last row says how many are left out.
+    const more = rows >= 2 ? Math.max(0, adventures.items.length - rows) : 0;
+    const slots = more > 0 ? rows - 1 : rows;
+    for (let i = 0; i < slots; i++) {
       const item = adventures.items[i];
       const row = el('div', 'plan__slot');
       row.append(el('span', 'plan__slot-num', `${i + 1}.`), el('span', 'plan__slot-title', item?.title ?? ''));
@@ -116,6 +130,7 @@ function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry
       if (dates !== '') row.append(el('span', 'plan__slot-date', dates));
       node.append(row);
     }
+    if (more > 0) node.append(el('div', 'plan__more', `+${adventures.items.length - slots} more`));
   }
   if (habits.show) {
     const node = section(second, 'habits', habits.label);
@@ -193,7 +208,7 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
     }
     if (kind === 'todo') {
       const body = el('div', 'block__body');
-      body.append(todoBody(doc, today, lineCount));
+      body.append(todoBody(doc, today, todoBudget(doc, geometry)));
       const heading = el('h2', 'block__title', titleOf(kind, doc));
       heading.tabIndex = -1; // focus lands here when the last to-do is deleted
       block.append(heading, body);
