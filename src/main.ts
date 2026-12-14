@@ -12,6 +12,7 @@ import { renderPoster } from './render/poster';
 import { LocalStorageAdapter } from './storage/local-storage';
 import { isTyping } from './stage/is-typing';
 import { layoutKey } from './stage/layout-key';
+import { focusAfterDelete } from './stage/todo-focus';
 import { mountZoomControls } from './stage/zoom-controls';
 import type { Storage } from './storage/storage';
 
@@ -85,6 +86,15 @@ function stagePadding(): { x: number; y: number } {
   return { x: parseFloat(css.paddingLeft) || 0, y: parseFloat(css.paddingTop) || 0 };
 }
 
+/** Height (px) the zoom toolbar (plus its offset from the stage edge, once more as breathing room) takes from the fit height.
+ *  The bar sticks inside the stage's content box, so the stage padding is not free space. */
+function toolbarReserve(): number {
+  const bar = stage.querySelector<HTMLElement>('.zoom-controls');
+  const buttonH = bar?.firstElementChild?.getBoundingClientRect().height ?? 0;
+  const offset = bar ? parseFloat(getComputedStyle(bar).bottom) || 0 : 0;
+  return buttonH + 2 * offset;
+}
+
 const zoomControls = mountZoomControls(stage, {
   zoomIn: () => setZoom(nextZoom(scale * 100, 1)),
   zoomOut: () => setZoom(nextZoom(scale * 100, -1)),
@@ -102,13 +112,15 @@ function applyZoom(): void {
   const pad = stagePadding();
   const availW = Math.max(stage.clientWidth - pad.x * 2 - 1, 100);
   const availH = Math.max(stage.clientHeight - pad.y * 2 - 1, 100);
-  const fitScale = Math.min(availW / w, availH / h, 1);
+  // Fit keeps the poster clear of the zoom toolbar that floats over the bottom of the stage.
+  const fitH = zoom === 'fit' ? Math.max(availH - toolbarReserve(), 100) : availH;
+  const fitScale = Math.min(availW / w, fitH / h, 1);
   scale = zoom === 'fit' ? fitScale : zoom / 100;
   poster.style.transformOrigin = 'top left';
   poster.style.transform = `scale(${scale})`;
   // Centre when smaller than the stage; margin 0 when larger, so the top-left stays reachable.
   const spareX = Math.max(0, (availW - w * scale) / 2);
-  const spareY = Math.max(0, (availH - h * scale) / 2);
+  const spareY = Math.max(0, (fitH - h * scale) / 2);
   poster.style.marginLeft = `${spareX}px`;
   poster.style.marginTop = `${spareY}px`;
   poster.style.marginBottom = `${h * scale - h}px`;
@@ -244,8 +256,12 @@ stage.addEventListener('click', (e) => {
     onChange((d) => toggleTodo(d, id));
     selector += `[data-id="${CSS.escape(id)}"]`;
   } else if (id && action === 'todo-delete') {
+    const ids = [...stage.querySelectorAll<HTMLElement>('.poster .todo__check')].map((box) => box.dataset['id'] ?? '');
     onChange((d) => removeTodo(d, id));
-    selector += `[data-id="${CSS.escape(id)}"]`;
+    const target = focusAfterDelete(ids, id);
+    const next = target.kind === 'item' ? stage.querySelector<HTMLElement>(`.poster .todo__check[data-id="${CSS.escape(target.id)}"]`) : null;
+    (next ?? stage.querySelector<HTMLElement>('.poster .block--todo .block__title'))?.focus();
+    return;
   } else return;
   stage.querySelector<HTMLElement>(selector)?.focus();
 });
