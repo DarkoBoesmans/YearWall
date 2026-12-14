@@ -23,7 +23,9 @@ describe('pageRule with bleed and crop marks', () => {
     const bleed = { ...doc, poster: { ...doc.poster, paper: 'A3' as const, bleed: { enabled: true, mm: 3 } } };
     expect(pageRule(bleed)).toBe('@page { size: 426mm 303mm; margin: 0; }');
     const crop = { ...bleed, poster: { ...bleed.poster, cropMarks: true } };
-    expect(pageRule(crop)).toBe('@page { size: 434mm 311mm; margin: 0; }');
+    expect(pageRule(crop)).toBe('@page { size: 436mm 313mm; margin: 0; }');
+    const only = { ...crop, poster: { ...crop.poster, bleed: { enabled: false, mm: 3 } } };
+    expect(pageRule(only)).toBe('@page { size: 434mm 311mm; margin: 0; }');
   });
 });
 

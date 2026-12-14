@@ -31,18 +31,26 @@ export function pageSize(paper: Paper, orientation: Orientation): SizeMm {
     : { widthMm: heightMm, heightMm: widthMm };
 }
 
-const CROP_MARK_AREA_MM = 7;
+const CROP_MARK_LENGTH_MM = 5;
+const CROP_MARK_MIN_GAP_MM = 2;
+
+type Bleed = { enabled: boolean; mm: number };
+
+/** Distance from the trim corner to where a crop mark starts: at least 2 mm, and never inside the bleed. */
+export function cropMarkGapMm(bleed: Bleed): number {
+  return bleed.enabled ? Math.max(CROP_MARK_MIN_GAP_MM, bleed.mm) : CROP_MARK_MIN_GAP_MM;
+}
 
 /** The printed sheet: the page plus bleed and/or room for crop marks on every side. */
 export function sheetSize(
   paper: Paper,
   orientation: Orientation,
-  bleed: { enabled: boolean; mm: number },
+  bleed: Bleed,
   cropMarks: boolean,
 ): { sheet: SizeMm; trimOffsetMm: number } {
   const page = pageSize(paper, orientation);
   let trimOffsetMm = bleed.enabled ? bleed.mm : 0;
-  if (cropMarks) trimOffsetMm = Math.max(trimOffsetMm, CROP_MARK_AREA_MM);
+  if (cropMarks) trimOffsetMm = Math.max(trimOffsetMm, cropMarkGapMm(bleed) + CROP_MARK_LENGTH_MM);
   return {
     sheet: { widthMm: page.widthMm + 2 * trimOffsetMm, heightMm: page.heightMm + 2 * trimOffsetMm },
     trimOffsetMm,

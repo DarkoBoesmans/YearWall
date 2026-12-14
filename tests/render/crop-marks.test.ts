@@ -7,7 +7,7 @@ const mm = (el: HTMLElement, prop: 'left' | 'top' | 'width' | 'height'): number 
 describe('renderCropMarks', () => {
   const page = { widthMm: 420, heightMm: 297 };
   const offset = 7;
-  const marks = renderCropMarks(page, offset);
+  const marks = renderCropMarks(page, offset, 2);
   const lines = Array.from(marks.querySelectorAll<HTMLElement>('.crop-marks__line'));
 
   it('draws 8 lines', () => {
@@ -33,5 +33,15 @@ describe('renderCropMarks', () => {
     const h = lines.find((x) => mm(x, 'width') === 5 && mm(x, 'left') === 0);
     expect(h).toBeDefined();
     expect(mm(h as HTMLElement, 'left') + 5).toBe(offset - 2);
+  });
+});
+
+describe('renderCropMarks with bleed', () => {
+  it('starts the marks outside the bleed (3 mm gap, offset 8)', () => {
+    const marks = renderCropMarks({ widthMm: 420, heightMm: 297 }, 8, 3);
+    const lines = Array.from(marks.querySelectorAll<HTMLElement>('.crop-marks__line'));
+    const h = lines.find((x) => parseFloat(x.style.width) === 5 && parseFloat(x.style.left) === 0);
+    expect(h).toBeDefined();
+    expect(parseFloat((h as HTMLElement).style.left) + 5).toBe(8 - 3);
   });
 });

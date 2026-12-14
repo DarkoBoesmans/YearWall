@@ -202,4 +202,15 @@ describe('renderPoster paper scale', () => {
     const a4 = on('A4');
     expect(mm(a4, '--cell-w') * 31 + mm(a4, '--label-col-w')).toBeLessThanOrEqual(297 - 2 * doc.poster.marginMm);
   });
+
+  it('with bleed, a bleed box covers trim + bleed inside the sheet; marks come after it', () => {
+    const doc = createDefaultDocument(2027);
+    const bleed = renderPoster({ ...doc, poster: { ...doc.poster, bleed: { enabled: true, mm: 3 }, cropMarks: true } }, '2027-03-04');
+    expect(bleed.style.getPropertyValue('--sheet-w')).toBe('857mm');
+    expect(bleed.querySelector('.poster__bleed')).not.toBeNull();
+    expect(bleed.style.getPropertyValue('--bleed')).toBe('3mm');
+    expect(bleed.querySelector('.poster__trim')).not.toBeNull();
+    expect(bleed.querySelectorAll('.crop-marks__line')).toHaveLength(8);
+    expect(renderPoster(doc, '2027-03-04').querySelector('.poster__bleed')).toBeNull();
+  });
 });

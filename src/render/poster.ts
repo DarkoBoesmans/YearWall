@@ -1,5 +1,5 @@
 import type { IsoDate } from '../core/dates';
-import { clampCells, fitCells, pageSize, paperScale, sheetSize, type SizeMm } from '../core/paper';
+import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, type SizeMm } from '../core/paper';
 import { titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
@@ -68,12 +68,13 @@ export function renderPoster(
 
   const { sheet, trimOffsetMm } = sheetSize(paper, orientation, doc.poster.bleed, doc.poster.cropMarks);
 
-  const poster = el('div', doc.poster.bleed.enabled ? 'poster poster--bleed' : 'poster');
+  const poster = el('div', 'poster');
   const vars: Record<string, string> = {
     '--page-w': `${page.widthMm}mm`,
     '--page-h': `${page.heightMm}mm`,
     '--sheet-w': `${sheet.widthMm}mm`,
     '--sheet-h': `${sheet.heightMm}mm`,
+    '--bleed': `${doc.poster.bleed.enabled ? doc.poster.bleed.mm : 0}mm`,
     '--trim-offset': `${trimOffsetMm}mm`,
     '--cell-w': `${cell.widthMm}mm`,
     '--cell-h': `${cell.heightMm}mm`,
@@ -103,7 +104,8 @@ export function renderPoster(
 
   const trim = el('div', 'poster__trim');
   trim.append(header, body);
+  if (doc.poster.bleed.enabled) poster.append(el('div', 'poster__bleed'));
   poster.append(trim);
-  if (doc.poster.cropMarks) poster.append(renderCropMarks(page, trimOffsetMm));
+  if (doc.poster.cropMarks) poster.append(renderCropMarks(page, trimOffsetMm, cropMarkGapMm(doc.poster.bleed)));
   return poster;
 }

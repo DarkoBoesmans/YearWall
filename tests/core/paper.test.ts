@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampCells, fitCells, pageSize, sheetSize } from '../../src/core/paper';
+import { clampCells, cropMarkGapMm, fitCells, pageSize, sheetSize } from '../../src/core/paper';
 
 const a1 = { widthMm: 841, heightMm: 594 };
 
@@ -103,8 +103,14 @@ describe('sheetSize', () => {
     });
   });
 
-  it('crop marks with a small bleed still use 7 mm, a large bleed wins', () => {
-    expect(sheetSize('A3', 'landscape', on, true).trimOffsetMm).toBe(7);
-    expect(sheetSize('A3', 'landscape', { enabled: true, mm: 10 }, true).trimOffsetMm).toBe(10);
+  it('crop marks start outside the bleed: bleed 3 gives gap 3 and offset 8', () => {
+    expect(cropMarkGapMm(on)).toBe(3);
+    expect(cropMarkGapMm(off)).toBe(2);
+    expect(cropMarkGapMm({ enabled: true, mm: 1 })).toBe(2);
+    expect(sheetSize('A3', 'landscape', on, true)).toEqual({
+      sheet: { widthMm: 436, heightMm: 313 },
+      trimOffsetMm: 8,
+    });
+    expect(sheetSize('A3', 'landscape', { enabled: true, mm: 12 }, true).trimOffsetMm).toBe(17);
   });
 });

@@ -9,8 +9,13 @@
   transform-origin: top left;
 }
 
-/* Bleed on: the paper colour runs to the sheet edge. */
-.poster--bleed {
+/* Bleed on: the paper colour covers trim + bleed; the crop-mark area beyond it stays white. */
+.poster__bleed {
+  position: absolute;
+  left: calc(var(--trim-offset) - var(--bleed));
+  top: calc(var(--trim-offset) - var(--bleed));
+  width: calc(var(--page-w) + 2 * var(--bleed));
+  height: calc(var(--page-h) + 2 * var(--bleed));
   background: var(--color-paper);
 }
 
