@@ -110,6 +110,21 @@ describe('band wrapping on lines', () => {
     expect(bandOf(root, '2027-02-08')).toContain('--start');
   });
 
+  it('week grid: a band breaks next to blank outside cells', () => {
+    // Period starts on Wed 3 Feb and ends on Wed 31 Mar: the cells beside the blank ones are line edges.
+    const partial = buildWeekGrid({ start: '2027-02-03', end: '2027-03-31' });
+    const marks = new Map<string, DayMark[]>([
+      ['2027-02-03', [band('middle')]],
+      ['2027-03-31', [band('middle')]],
+    ]);
+    const root = renderWeekGrid(partial, 'portrait', marks, '2027-03-04');
+    expect(bandOf(root, '2027-02-03')).toContain('--start');
+    expect(bandOf(root, '2027-03-31')).toContain('--end');
+    const land = renderWeekGrid(partial, 'landscape', marks, '2027-03-04');
+    expect(bandOf(land, '2027-02-03')).toContain('--start');
+    expect(bandOf(land, '2027-03-31')).toContain('--end');
+  });
+
   it('month rows: a range crossing a month boundary ends on the last day and restarts on the 1st', () => {
     const doc = createDefaultDocument(2027);
     const mid = band('middle');
