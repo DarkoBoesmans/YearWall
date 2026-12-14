@@ -2,6 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Owner additions (2026-12-14, after the plan review):**
+- The stage opens on Fit and centres the poster, and re-fits on every layout change.
+- Week-grid fixes: borders next to blank cells, the February label, and readability for long periods by wrapping the weeks into segments.
+- Leap years are already covered by tests; no change.
+- An optional colour per month within a theme.
+- A "print set": the whole year as one PDF with one page per month, quarter, third or half, to take to a print shop in one go.
+
 **Goal:** The poster gets toggleable side blocks (Year plan, To-do, Notes, Legend), placed to the right of or below the grid. It also gets a motivational year plan (big goal, adventures marked boldly on the grid, a habit per quarter with optional tracking), a to-do list for today, and four editable themes (Soft, Bold, Ink, Sea).
 
 **Architecture:**
@@ -98,6 +105,34 @@
   - Switching preset clears overrides.
   - When ink-on-paper contrast drops below 4.5:1, show `Low contrast: text may be hard to read.`
 
+**Stage (owner)**
+- With nothing stored, zoom is Fit. The poster is centred horizontally and vertically when it is smaller than the stage; when it is larger it scrolls, with the top-left reachable.
+- Any layout change (paper, orientation, period, grid, cell size, blocks, bleed, crop marks) switches zoom back to Fit.
+
+**Week grid (owner)**
+- Every in-range cell draws a normal line on an edge whose neighbour is an outside cell or the grid edge, so no day ever lacks a top or left border. The same goes for month-rows cells next to non-existent days (e.g. 30 Feb).
+- The rail label for a month sits on the line where that month has the most days (the earlier line on a tie). This fixes "Feb" showing beside a week that is mostly January.
+- **Segments:** a period of more than one month is split into `k` equal groups of consecutive months, each its own week grid. Portrait places the segments side by side, each with its own weekday header and rail. Landscape stacks them, each with its own weekday rail.
+- `k` is chosen from the divisors of the month count (at most 6) as the one whose fitted cell aspect (width / height) is closest to 1.2, minimising `|ln(aspect / 1.2)|`. A month period always has `k = 1`.
+- A week that crosses a segment boundary appears in both segments; the days outside each segment are blank.
+
+**Month colours (owner)**
+- `theme.monthColors: boolean`, default `false`. Each preset has a 12-colour palette (`--month-1` … `--month-12`) that harmonises with the preset and is muted enough for marker writing.
+- When on, each month's colour is used for:
+  - its rail label and its first-day month tag;
+  - a 1 mm strip in the rail beside that month's lines (week grid) or beside its row (month rows);
+  - the period title of a month poster.
+- No cell fills. Ink keeps greyscale shades.
+- Panel checkbox `Colour per month`.
+
+**Print set (owner)**
+- Layout panel subsection `Print set`:
+  - choiceGroup `split` with `Months` / `Quarters` / `Thirds` / `Halves`;
+  - button `Print set (N pages)`.
+- It prints one PDF with one page per period of the current year, all with the current paper, orientation, grid, bleed, crop marks, blocks and theme. Each page equals the single-poster output for that period.
+- The page count is exactly N (12/4/3/2) at the sheet size.
+- The DOM is a hidden `.print-set` container of posters, used only during that print. The normal one-page print is unchanged.
+
 **Document and process**
 - `DOCUMENT_VERSION` = 4.
 - v3 (and older via the chain) migrates with defaults and no data loss.
@@ -107,32 +142,39 @@
 
 ## Review Focus
 
-1. **Stale copies:** tick a to-do on the poster, then edit the title or add an event. The to-do stays ticked. Every editor path emits update functions (Task 1 test, Task 6 test).
-2. **Small paper with big blocks:** A4 portrait, blocks at the bottom, size Large, every block on. Grid and blocks still fit on 1 page, nothing leaves the trim, and cells shrink instead (Task 3 fit test, Task 11 matrix).
+0. **Stage and week grid (owner reports):**
+   - a portrait poster is centred, not hugging the editor;
+   - Feb 2026 (starts on a Sunday) shows its label on the Feb 2 line;
+   - Jan 1 2026 has a top and a left line;
+   - a year week grid has cells close to square (Tasks 1, 2).
+1. **Stale copies:** tick a to-do on the poster, then edit the title or add an event. The to-do stays ticked. Every editor path emits update functions (Task 3 test, Task 8 test).
+2. **Small paper with big blocks:** A4 portrait, blocks at the bottom, size Large, every block on. Grid and blocks still fit on 1 page, nothing leaves the trim, and cells shrink instead (Task 5 fit test, Task 14 matrix).
 3. **Long content:**
    - a 2,000-character note;
    - 12 adventures with long titles;
    - long habit texts;
    - 30 open to-dos.
 
-   The blocks clip and never push the poster past one page (Task 4/5 tests, Task 11 check).
-4. **Contrast-breaking overrides:** ink equals paper, or an invalid colour in storage. The stored value falls back to the preset, and a low-contrast choice shows the warning (Task 2 parse test, Task 10 test).
+   The blocks clip and never push the poster past one page (Task 6/7 tests, Task 14 check).
+4. **Contrast-breaking overrides:** ink equals paper, or an invalid colour in storage. The stored value falls back to the preset, and a low-contrast choice shows the warning (Task 4 parse test, Task 12 test).
 5. **Today at year edges:**
    - Viewing a past or future year: no habit ticking, and to-dos only up to today.
    - Unfinished to-dos from earlier dates carry over.
-   - `test:tz` keeps "today" local (Task 6, Task 7 tests).
+   - `test:tz` keeps "today" local (Task 8, Task 9 tests).
 
 ## Skills to use while executing
 
 | Task | Skills |
 |---|---|
 | all | `superpowers:test-driven-development`, `superpowers:verification-before-completion` |
-| 1 | `ecc:typescript-patterns` |
-| 2 | `ecc:database-migrations` |
-| 3, 4, 5, 6, 7 | `official-skills-extras:frontend-design`, `ecc:accessibility` |
-| 8, 9 | `design:ux-copy`, `ecc:accessibility` |
-| 10 | `official-skills-extras:frontend-design`, `design:ux-copy` |
-| 11 | `playwright-cli` |
+| 1, 2 | `official-skills-extras:frontend-design`, `ecc:typescript-patterns` |
+| 3 | `ecc:typescript-patterns` |
+| 4 | `ecc:database-migrations` |
+| 5, 6, 7, 8, 9 | `official-skills-extras:frontend-design`, `ecc:accessibility` |
+| 10, 11 | `design:ux-copy`, `ecc:accessibility` |
+| 12 | `official-skills-extras:frontend-design`, `design:ux-copy` |
+| 13 | `ecc:accessibility` |
+| 14 | `playwright-cli` |
 | end | `superpowers:requesting-code-review` |
 
 ## File Structure
@@ -163,7 +205,60 @@ scripts/check-print.mjs        # (modify) blocks/themes matrix
 
 ---
 
-### Task 1: One owner for the document (editor emits updates)
+### Task 1: Stage opens on Fit, centred, re-fits on layout change
+
+**Files:**
+- Modify: `src/main.ts`, `src/core/zoom.ts` (if the default lives there), `src/styles/objects/_layout.css` and/or `_zoom.css`.
+- Test: `tests/core/zoom.test.ts`, plus check-print assertions.
+
+**Interfaces:**
+- `parseZoomSetting(undefined | invalid)` → Fit.
+- `layoutKey(doc): string` (in `main.ts` or `src/stage/layout-key.ts`): a string built from paper, orientation, period, grid, cell, blocks, bleed and cropMarks.
+- When the key changes after an update, the zoom setting becomes Fit.
+- Centring uses `margin: auto` on the poster inside the scroll container (not `justify-content: center`, which would cut off the left side when zoomed in).
+
+- [ ] **Step 1: Write failing tests**
+  - `parseZoomSetting(null)` is Fit.
+  - `layoutKey` changes on orientation and stays the same on a title change.
+  - check-print:
+    - with fresh storage, the portrait poster's left and right gaps inside `.sheet-stage` differ by ≤ 2 px;
+    - after switching orientation while zoomed to 100 %, the readout returns to Fit.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `npm test && npm run check:print`. Expected: PASS. Screenshot the portrait and landscape stage at 1400 px wide and LOOK.
+- [ ] **Step 5: Commit** `fix(stage): open on fit, centre the poster, re-fit on layout change`.
+
+---
+
+### Task 2: Week grid: borders, month labels, segments
+
+**Files:**
+- Modify: `src/core/week-grid.ts`, `src/render/week-grid.ts`, `src/render/poster.ts` (shape/fit), `src/render/month-rows.ts` and `_year-grid.css` (border next to non-existent days), `_week-grid.css`.
+- Test: `tests/core/week-grid.test.ts`, `tests/render/week-grid.test.ts`, `tests/render/poster.test.ts`.
+
+**Interfaces:**
+- `WeekCell` gains `outer: { top; right; bottom; left }`, true where the neighbour is outside or absent.
+- `WeekGrid.monthStarts` is replaced by `monthLabels: { month: number; line: number }[]` (the line with the most days of that month).
+- New `buildWeekSegments(year: number, period: Period, k: number): WeekGrid[]`.
+- New `chooseSegments(doc): number`, using the fit rule from Global Constraints.
+- `weekGridShape` returns columns and rows for all segments, so `fitCells` gets `labelColumnMm × k` for portrait (or `labelRowMm × k` for landscape).
+- `renderWeekGrid(segments: WeekGrid[], orientation, marks, today)` renders `.week-grid__segment` children.
+- Band wrapping (line start/end) and edges work per segment.
+
+- [ ] **Step 1: Write failing tests**
+  - 2026: Jan 1 has `outer.top` and `outer.left`; Jan 5 has `outer.top` (Monday of line 1 is outside).
+  - The Feb label is on the line with Feb 2–8, not Jan 26.
+  - `chooseSegments`: a year on A1 portrait gives k > 1 and an aspect within [0.8, 1.8]; a month period gives 1; a quarter on A1 landscape gives the k with the best aspect (assert it is the argmin over candidates).
+  - Segments of a year at k = 3 cover Jan–Apr, May–Aug and Sep–Dec. The Apr 27 – May 3 week is in segments 1 and 2, with outside cells.
+  - Month rows: Mar 30 2026 (landscape, below the non-existent Feb 30) gets a top border class.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.** Frontend-design: segments separated by the rail, not by heavy rules; the stepped month line stays the strongest line.
+- [ ] **Step 4: Run** `npm test && npm run test:tz && npm run lint && npm run check:print`. Expected: PASS. Screenshot the year weeks in portrait and landscape at A1 and A4, plus a quarter. LOOK: square-ish cells, Feb label right, no missing borders.
+- [ ] **Step 5: Commit** `fix(week-grid): outer borders, month labels and segments for long periods`.
+
+---
+
+### Task 3: One owner for the document (editor emits updates)
 
 **Files:**
 - Modify: `src/editor/editor.ts`, `src/editor/data-panel.ts`, `src/editor/layout-panel.ts`, `src/main.ts`.
@@ -181,7 +276,7 @@ scripts/check-print.mjs        # (modify) blocks/themes matrix
 
 - [ ] **Step 1: Write failing tests**
   - `editor emits updates that keep fields it does not own`: apply the title update to a doc whose `events` changed after mount; the events are kept.
-  - The same for a data-panel add after an external `todos`-like change (use `events` until Task 6) and for a layout-panel paper change.
+  - The same for a data-panel add after an external `todos`-like change (use `events` until Task 8) and for a layout-panel paper change.
   - `refresh(doc)` updates the cell `Max N mm` hints.
 - [ ] **Step 2: Run** `npm test -- tests/editor`. Expected: FAIL (onChange receives a document, not a function).
 - [ ] **Step 3: Implement** the refactor. Each emit becomes `onChange((d) => ({ ...d, <owned fields> }))`. Remove the panels' stale `current` reads from emits; keep `current` only to render.
@@ -190,7 +285,7 @@ scripts/check-print.mjs        # (modify) blocks/themes matrix
 
 ---
 
-### Task 2: Document v4 (blocks, plan, habits, todos, notes, theme)
+### Task 4: Document v4 (blocks, plan, habits, todos, notes, theme)
 
 **Files:**
 - Create: `src/model/plan.ts`, `src/model/todos.ts`, `src/model/habits.ts`, `src/themes/theme.ts` (types, defaults and parse only in this task), `src/core/blocks.ts` (types, defaults and parse only).
@@ -203,6 +298,7 @@ scripts/check-print.mjs        # (modify) blocks/themes matrix
 - `Todo`, `parseTodos(value: unknown): Todo[]` (`model/todos.ts`).
 - `HabitLog = Record<Quarter, IsoDate[]>`, `parseHabitLog(value: unknown): HabitLog` (`model/habits.ts`).
 - `ThemeId`, `THEME_IDS`, `ThemeOverrides`, `Theme`, `parseTheme(value: unknown): Theme` (`themes/theme.ts`).
+- `Theme` also has `monthColors: boolean` (default false).
 - `CalendarDocument` gains `layout.blocks: Blocks`, `theme: Theme`, `plan: YearPlan`, `habitLog: HabitLog`, `todos: Todo[]`, `notes: string`. `DOCUMENT_VERSION = 4`.
 
 Parse rules:
@@ -229,7 +325,7 @@ Parse rules:
 
 ---
 
-### Task 3: Block area, fitting and the empty blocks on the poster
+### Task 5: Block area, fitting and the empty blocks on the poster
 
 **Files:**
 - Modify: `src/core/blocks.ts`, `src/core/paper.ts`, `src/render/poster.ts`, `src/styles/components/_poster.css`.
@@ -242,7 +338,7 @@ Parse rules:
   - `FitInput` gains `reservedWidthMm?: number; reservedHeightMm?: number` (default 0).
   - `fittedCell(doc)` uses them.
   - `renderBlocks(doc: CalendarDocument, today: IsoDate, marks: Map<IsoDate, DayMark[]>): HTMLElement` → `.poster__blocks.poster__blocks--right|--bottom`, containing one `.block.block--<kind>`, each with `.block__title` and `.block__body`.
-  - In this task every body is ruled lines only (`.block__lines`); Tasks 4–7 fill them.
+  - In this task every body is ruled lines only (`.block__lines`); Tasks 6–9 fill them.
   - Plan has flex 2, the others flex 1, and Legend sizes to its content.
 - Poster DOM: `.poster__trim > header + .poster__body > (grid, .poster__blocks)`. `.poster__body` is a row for right and a column for bottom.
 
@@ -263,14 +359,14 @@ Parse rules:
 
 ---
 
-### Task 4: Notes and Legend blocks
+### Task 6: Notes and Legend blocks
 
 **Files:**
 - Modify: `src/render/blocks.ts`, `_blocks.css`.
 - Test: `tests/render/blocks.test.ts`.
 
 **Interfaces:**
-- Consumes: `renderBlocks` (Task 3), `buildMarks` and categories.
+- Consumes: `renderBlocks` (Task 5), `buildMarks` and categories.
 - Produces: the Notes body and the Legend body.
 - **Notes body:**
   - `.block__text` with `doc.notes` (pre-wrap), drawn over the ruled lines.
@@ -295,7 +391,7 @@ Parse rules:
 
 ---
 
-### Task 5: Year plan block and adventure marks
+### Task 7: Year plan block and adventure marks
 
 **Files:**
 - Modify: `src/render/blocks.ts`, `src/core/marks.ts`, `src/render/marks.ts`, `_blocks.css`, `_marks.css`.
@@ -332,7 +428,7 @@ Parse rules:
 
 ---
 
-### Task 6: To-do (model, block, add, poster actions)
+### Task 8: To-do (model, block, add, poster actions)
 
 **Files:**
 - Modify: `src/model/todos.ts`, `src/render/blocks.ts`, `src/editor/data-panel.ts`, `src/main.ts`, `src/styles/utilities/_print.css`, `_blocks.css`.
@@ -371,7 +467,7 @@ Parse rules:
 
 ---
 
-### Task 7: Habit tracking
+### Task 9: Habit tracking
 
 **Files:**
 - Modify: `src/model/habits.ts`, `src/render/blocks.ts`, `src/main.ts`, `_blocks.css`.
@@ -399,7 +495,7 @@ Parse rules:
 
 ---
 
-### Task 8: Blocks panel (which, where, size, notes)
+### Task 10: Blocks panel (which, where, size, notes)
 
 **Files:**
 - Create: `src/editor/blocks-panel.ts`.
@@ -428,7 +524,7 @@ Parse rules:
 
 ---
 
-### Task 9: Year plan panel
+### Task 11: Year plan panel
 
 **Files:**
 - Create: `src/editor/plan-panel.ts`.
@@ -461,7 +557,7 @@ Parse rules:
 
 ---
 
-### Task 10: Themes (presets, overrides, panel)
+### Task 12: Themes (presets, overrides, panel)
 
 **Files:**
 - Modify: `src/themes/theme.ts`, `src/render/poster.ts`, `src/styles/settings/_tokens.css` (add `--color-accent`, `--marks-filter: none`, `--title-weight`, `--title-font`, `--day-scale: 1`), poster, grid and marks CSS (use the vars).
@@ -491,10 +587,52 @@ Parse rules:
 - [ ] **Step 3: Implement.** Frontend-design: give each preset a clear character but keep them all writable on glass. Ink uses greyscale marks.
 - [ ] **Step 4: Run** `npm test && npm run lint && npm run build && npm run check:print`. Expected: PASS. Screenshot each preset at A1 landscape (deviceScaleFactor 1) and LOOK.
 - [ ] **Step 5: Commit** `feat(themes): soft, bold, ink and sea presets with overrides`.
+- [ ] **Step 6: Month colours** (Global Constraints).
+  - Failing tests first:
+    - every preset has `--month-1`…`--month-12`;
+    - with `monthColors` on, rail labels carry `style="color: var(--month-N)"` (or a class `--month-N`);
+    - with it off, they do not;
+    - the panel checkbox `Colour per month` emits the change.
+  - Implement, run `npm test`, and LOOK at Sea with month colours.
+  - Commit `feat(themes): colour per month`.
 
 ---
 
-### Task 11: Browser check matrix for blocks and themes
+### Task 13: Print set (one PDF, one page per period)
+
+**Files:**
+- Create: `src/export/print-set.ts`.
+- Modify: `src/editor/layout-panel.ts`, `src/export/print.ts`, `src/main.ts`, `utilities/_print.css`.
+- Test: `tests/export/print-set.test.ts`, `tests/editor/layout-panel.test.ts`.
+
+**Interfaces:**
+- `type SplitKind = 'month' | 'quarter' | 'third' | 'half'`.
+- `periodsFor(split): Period[]`, giving 12/4/3/2 periods in order.
+- `renderPrintSet(doc, split, today): HTMLElement` → `.print-set` holding one `renderPoster` per period, with `doc.poster.period` replaced.
+- `printSet(doc, split, win = window)`:
+  1. appends `.print-set` to `body`;
+  2. adds `html.is-printing-set`;
+  3. calls `print()`;
+  4. removes both on `afterprint`.
+- Print CSS:
+  - with `.is-printing-set`, only `.print-set` shows;
+  - every `.poster` there has `break-after: page` (except the last).
+  - Today has no highlight.
+- Layout panel subsection `Print set`: choiceGroup `split` (`Months`, `Quarters`, `Thirds`, `Halves`; default `Months`) and button `Print set (12 pages)`. The label follows the split.
+
+- [ ] **Step 1: Write failing tests**
+  - `periodsFor('third')` is the 3 thirds in order.
+  - `renderPrintSet` with quarter gives 4 posters whose `.poster__period` reads `Q1 (Jan – Mar)`…`Q4 (Oct – Dec)`.
+  - The button label updates to `Print set (4 pages)`.
+  - `printSet` calls `print` once and cleans up on `afterprint`.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `npm test && npm run check:print`. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(print): print a set of period posters as one PDF`.
+
+---
+
+### Task 14: Browser check matrix for blocks and themes
 
 **Files:**
 - Modify: `scripts/check-print.mjs`.
@@ -508,6 +646,10 @@ Add these cases:
 - **Print hides:** with print emulation, `.todo__list`, `.plan__habit-tick` and `.plan__habit-count` are not displayed, and today has no highlight.
 - **Themes:** each preset prints 1 page, and `--color-paper` is applied (the computed background of `.poster__trim`).
 - **Poster actions:** tick a to-do on the poster, edit the title through the editor, reload; it is still ticked (stored).
+- **Print set:**
+  - Months on A1 landscape gives a PDF with exactly 12 pages, each at the sheet size.
+  - Quarters with bleed and crop marks gives 4 pages.
+- **Stage (Task 1) and week grid (Task 2):** the assertions from those tasks stay in.
 - **Migration:** a v3 seed migrates and renders the default blocks.
 - **Screenshots** at deviceScaleFactor 2: `blocks-right.png`, `blocks-bottom-a4.png`, `theme-bold.png`, `theme-ink.png`.
 
