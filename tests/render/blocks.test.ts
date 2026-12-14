@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createDefaultDocument } from '../../src/model/document';
+import { contrastRatio, PRESETS, THEME_IDS } from '../../src/themes/theme';
 import { fittedCell, renderPoster } from '../../src/render/poster';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
@@ -142,7 +143,75 @@ describe('year plan block', () => {
   });
 });
 
+describe('year plan layout', () => {
+  const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+  const full = () => {
+    const d = createDefaultDocument(2027);
+    d.plan.adventures.items = Array.from({ length: 5 }, (_, i) => ({ id: `a${i}`, title: `Trip ${i}` }));
+    d.plan.habits.items = { q1: 'Swim', q2: 'Run', q3: 'Read', q4: 'Cook' };
+    d.plan.tracking = true;
+    d.poster = { ...d.poster, paper: 'A4', orientation: 'portrait' };
+    d.layout = { ...d.layout, blocks: { items: ['plan', 'notes', 'legend'], position: 'bottom', size: 'm' } };
+    return d;
+  };
+
+  it('lays out two columns (goal + adventures | habits) in the bottom position only', () => {
+    const bottom = renderPoster(full(), '2027-03-04');
+    expect(bottom.querySelector('.plan--columns')).not.toBeNull();
+    expect(bottom.querySelectorAll('.plan__column')).toHaveLength(2);
+    expect(bottom.querySelector('.plan__column:last-child .plan__habit')).not.toBeNull();
+    const right = renderPoster({ ...full(), layout: { ...full().layout, blocks: { items: ['plan'], position: 'right', size: 'm' } } }, '2027-03-04');
+    expect(right.querySelector('.plan--columns')).toBeNull();
+    expect(right.querySelectorAll('.plan__habit')).toHaveLength(4);
+  });
+
+  it('keeps all habits and drops blank slots first when rows run short', () => {
+    const d = full();
+    d.plan.adventures.items = [{ id: 'a', title: 'Alps' }];
+    d.plan.adventures.slots = 12;
+    const poster = renderPoster(d, '2027-03-04');
+    expect(poster.querySelectorAll('.plan__habit')).toHaveLength(4);
+    const slots = poster.querySelectorAll('.plan__slot').length;
+    expect(slots).toBeGreaterThanOrEqual(1);
+    expect(slots).toBeLessThan(12);
+  });
+
+  it('the adventures section shrinks before the habits can clip', () => {
+    expect(css).toMatch(/\.plan__section--adventures[^{]*\{[^}]*flex:\s*0 1 auto[^}]*\}/);
+    expect(css).toMatch(/\.plan__section--habits[^{]*\{[^}]*flex:\s*none/);
+  });
+
+  it('small text never uses the accent colour', () => {
+    expect(css).toMatch(/\.plan__slot-date\s*\{[^}]*color:\s*var\(--color-ink-soft\)/);
+    const pressed = css.match(/\.plan__habit-tick\[aria-pressed='true'\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(pressed).toMatch(/color:\s*var\(--color-ink\)/);
+    expect(pressed).not.toMatch(/(^|[\s;])color:\s*var\(--color-paper\)/);
+  });
+
+  it('pressed Done today text (ink on paper) and the small dates (ink-soft on paper) pass 4.5:1 in every preset', () => {
+    for (const id of THEME_IDS) {
+      const v = PRESETS[id].vars;
+      expect(contrastRatio(v['--color-ink'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(v['--color-ink-soft'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('notes text', () => {
+  it('is a whole number of line pitches high', () => {
+    const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+    expect(css).toMatch(/\.block__text\s*\{[^}]*round\(down,\s*100%,\s*var\(--block-pitch\)\)/);
+  });
+});
+
 describe('to-do block', () => {
+  it('the list scrolls on screen with a thin scrollbar', () => {
+    const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+    const list = css.match(/\.todo__list\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(list).toMatch(/overflow-y:\s*auto/);
+    expect(list).toMatch(/scrollbar-width:\s*thin/);
+  });
+
   const todoDoc = {
     ...doc,
     todos: [

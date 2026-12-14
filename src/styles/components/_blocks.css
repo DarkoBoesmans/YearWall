@@ -99,7 +99,9 @@
 /* Notes: typed text on the ruled lines. Line height equals the pitch, so rows align. */
 .block__text {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100%;
+  height: round(down, 100%, var(--block-pitch)); /* a whole number of lines: no half-clipped last line */
   overflow: hidden;
   font-size: calc(var(--block-pitch) * 0.5);
   line-height: var(--block-pitch);
@@ -152,13 +154,46 @@
   transform: rotate(45deg);
 }
 
-/* Year plan: rows sit on the same ruled lines as Notes. Every row is exactly one pitch high. */
+/* Year plan: rows sit on the same ruled lines as Notes. Every row is exactly one pitch high.
+   When rows do not fit, the adventures shrink first (blank slots, then the end of the list); goal and habits keep their rows. */
 .plan {
   position: absolute;
   inset: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   font-size: calc(var(--block-pitch) * 0.46);
   line-height: var(--block-pitch);
+}
+
+/* Bottom position: wide and short, so goal + adventures sit beside the habits. */
+.plan--columns {
+  flex-direction: row;
+  gap: var(--block-gap);
+}
+
+.plan__column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.plan__section {
+  flex: none;
+  min-width: 0;
+}
+
+.plan__section--adventures {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.plan__section--habits {
+  flex: none;
 }
 
 .plan__label {
@@ -212,12 +247,15 @@
   max-width: 50%;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--color-accent);
+  color: var(--color-ink-soft);
   font-size: 0.85em;
 }
 
 .plan__habit-count {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--color-ink-soft);
   font-size: 0.8em;
 }
@@ -237,10 +275,17 @@
   cursor: pointer;
 }
 
+/* Pressed: ink on paper (the accent is too light for small text) with an accent border and a check mark. */
 .plan__habit-tick[aria-pressed='true'] {
   border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-paper);
+  border-width: calc(var(--line-width) * 2);
+  background: none;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.plan__habit-tick[aria-pressed='true']::before {
+  content: '\2713\00a0';
 }
 
 .plan__habit-tick:focus-visible {
@@ -260,7 +305,9 @@
   z-index: 1;
   margin: 0;
   padding: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto; /* on screen the list scrolls; print hides it */
+  scrollbar-width: thin;
   list-style: none;
 }
 

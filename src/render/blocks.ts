@@ -2,7 +2,8 @@ import type { BlockKind } from '../core/blocks';
 import { PUBLIC_HOLIDAY_COLOR, SCHOOL_HOLIDAY_COLOR } from '../core/marks';
 import type { IsoDate } from '../core/dates';
 import { FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
-import { MAX_SLOTS, type Adventure } from '../model/plan';
+import { planRows } from '../core/plan-rows';
+import type { Adventure } from '../model/plan';
 import { daysInQuarter, QUARTERS, quarterOf } from '../model/habits';
 import { todayList } from '../model/todos';
 
@@ -73,19 +74,40 @@ export function adventureDates(a: Adventure): string {
   return s.month === e.month ? `${s.day} – ${e.day} ${e.month}` : `${s.day} ${s.month} – ${e.day} ${e.month}`;
 }
 
-function planBody(doc: CalendarDocument, today: IsoDate): HTMLElement {
+/** Sizes (mm) the plan's row budget is estimated from; `heightMm` is the height of the whole blocks area. */
+export interface BlockGeometry { heightMm: number; pitchMm: number; gapMm: number; titleMm: number }
+
+/** Share of the stack the plan gets in the right position: flex-grow 2 against 1 for notes and to-do (the legend sizes to its rows). */
+const GROW = { plan: 2, notes: 1, todo: 1 } as const;
+
+/** Pitches the plan block body can show (an estimate; the CSS clips whatever still does not fit). */
+function planBudget(doc: CalendarDocument, g: BlockGeometry): number {
+  const { items, position } = doc.layout.blocks;
+  if (position === 'bottom') return Math.floor((g.heightMm - g.titleMm) / g.pitchMm);
+  const legendMm = items.includes('legend') ? legendRows(doc).length * g.pitchMm : 0;
+  const free = g.heightMm - (items.length - 1) * g.gapMm - items.length * g.titleMm - legendMm;
+  const grow = items.reduce((sum, kind) => sum + (kind === 'legend' ? 0 : GROW[kind]), 0);
+  return Math.floor(((free * GROW.plan) / grow) / g.pitchMm);
+}
+
+function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry): HTMLElement {
   const { goal, adventures, habits } = doc.plan;
-  const body = el('div', 'plan');
-  const section = (label: string): HTMLElement => {
-    const node = el('div', 'plan__section');
+  // Bottom blocks are wide and short: goal + adventures | habits. Right blocks are narrow and tall: one column.
+  const twoColumns = doc.layout.blocks.position === 'bottom' && habits.show && (goal.show || adventures.show);
+  const body = el('div', twoColumns ? 'plan plan--columns' : 'plan');
+  const section = (parent: HTMLElement, name: string, label: string): HTMLElement => {
+    const node = el('div', `plan__section plan__section--${name}`);
     node.append(el('div', 'plan__label', label));
-    body.append(node);
+    parent.append(node);
     return node;
   };
-  if (goal.show) section(goal.label).append(el('div', 'plan__goal', goal.text));
+  const first = twoColumns ? el('div', 'plan__column') : body;
+  const second = twoColumns ? el('div', 'plan__column') : body;
+  if (twoColumns) body.append(first, second);
+  if (goal.show) section(first, 'goal', goal.label).append(el('div', 'plan__goal', goal.text));
   if (adventures.show) {
-    const node = section(adventures.label);
-    const rows = Math.min(MAX_SLOTS, Math.max(adventures.slots, adventures.items.length));
+    const node = section(first, 'adventures', adventures.label);
+    const rows = planRows(doc.plan, planBudget(doc, geometry), twoColumns ? 2 : 1);
     for (let i = 0; i < rows; i++) {
       const item = adventures.items[i];
       const row = el('div', 'plan__slot');
@@ -96,7 +118,7 @@ function planBody(doc: CalendarDocument, today: IsoDate): HTMLElement {
     }
   }
   if (habits.show) {
-    const node = section(habits.label);
+    const node = section(second, 'habits', habits.label);
     for (const q of QUARTERS) {
       const row = el('div', 'plan__habit');
       row.append(el('span', 'plan__habit-key', q.toUpperCase()), el('span', 'plan__habit-text', habits.items[q]));
@@ -157,7 +179,7 @@ function todoBody(doc: CalendarDocument, today: IsoDate, lineCount: number): HTM
 }
 
 /** The side blocks. For now bodies are ruled lines; notes text and the legend rows are filled in. */
-export function renderBlocks(doc: CalendarDocument, lineCount: number, today: IsoDate): HTMLElement {
+export function renderBlocks(doc: CalendarDocument, lineCount: number, today: IsoDate, geometry: BlockGeometry): HTMLElement {
   const { items, position } = doc.layout.blocks;
   const root = el('div', `poster__blocks poster__blocks--${position}`);
   for (const kind of items) {
@@ -172,7 +194,9 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
     if (kind === 'todo') {
       const body = el('div', 'block__body');
       body.append(todoBody(doc, today, lineCount));
-      block.append(el('h2', 'block__title', titleOf(kind, doc)), body);
+      const heading = el('h2', 'block__title', titleOf(kind, doc));
+      heading.tabIndex = -1; // focus lands here when the last to-do is deleted
+      block.append(heading, body);
       root.append(block);
       continue;
     }
@@ -182,7 +206,7 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
     for (let i = 0; i < lineCount; i++) lines.append(el('div', 'block__line'));
     body.append(lines);
     if (kind === 'notes') body.append(el('div', 'block__text', doc.notes));
-    if (kind === 'plan') body.append(planBody(doc, today));
+    if (kind === 'plan') body.append(planBody(doc, today, geometry));
     block.append(el('h2', 'block__title', titleOf(kind, doc)), body);
     root.append(block);
   }
