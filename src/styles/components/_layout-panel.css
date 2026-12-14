@@ -24,3 +24,15 @@
   border-style: dashed;
   cursor: not-allowed;
 }
+
+.blocks-panel__checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px var(--space-3, 12px);
+}
+
+.blocks-panel__notes {
+  resize: vertical;
+  font: inherit;
+  min-height: 5rem;
+}

@@ -1,6 +1,7 @@
 import type { IsoDate } from '../core/dates';
 import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
+import { mountBlocksPanel } from './blocks-panel';
 import { mountDataPanel } from './data-panel';
 import { mountLayoutPanel } from './layout-panel';
 
@@ -150,7 +151,8 @@ export function mountEditor(
     status,
   );
   const layoutPanel = mountLayoutPanel(doc, emit);
-  form.append(heading, settings, layoutPanel.root);
+  const blocksPanel = mountBlocksPanel(doc, emit);
+  form.append(heading, settings, layoutPanel.root, blocksPanel.root);
   const dataPanel = mountDataPanel(form, doc, emit);
 
   updateHints();
@@ -165,6 +167,7 @@ export function mountEditor(
       current = next;
       updateHints();
       layoutPanel.refresh(next);
+      blocksPanel.refresh(next);
       dataPanel.refresh(next);
     },
   };
