@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountEditor } from '../../src/editor/editor';
+import type { DocUpdate } from '../../src/editor/editor';
 import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
+
+const bases = new WeakMap<object, CalendarDocument>();
 
 function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
   const root = document.createElement('div');
   document.body.append(root);
-  const onChange = vi.fn<(d: CalendarDocument) => void>();
+  const onChange = vi.fn<(u: DocUpdate) => void>();
+  bases.set(onChange, doc);
   const onPrint = vi.fn();
   const editor = mountEditor(root, doc, onChange, onPrint);
   const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
@@ -17,10 +21,11 @@ function setup(doc: CalendarDocument = createDefaultDocument(2027)) {
   return { root, editor, onChange, onPrint, q, type };
 }
 
-const last = (fn: ReturnType<typeof vi.fn<(d: CalendarDocument) => void>>): CalendarDocument => {
-  const call = fn.mock.calls.at(-1);
-  if (!call) throw new Error('onChange was not called');
-  return call[0];
+/** Applies every emitted update in order to the document the panel was mounted with. */
+const last = (fn: ReturnType<typeof vi.fn<(u: DocUpdate) => void>>): CalendarDocument => {
+  const base = bases.get(fn);
+  if (fn.mock.calls.length === 0 || !base) throw new Error('onChange was not called');
+  return fn.mock.calls.reduce((d, [update]) => update(d), base);
 };
 
 describe('mountEditor', () => {
@@ -114,5 +119,27 @@ describe('mountEditor', () => {
     type(q<HTMLInputElement>('[name=title]'), 'New title');
     expect(onChange).toHaveBeenCalled();
     expect(q<HTMLInputElement>('[name=eventTitle]').value).toBe('Draft');
+  });
+
+  it('emits updates that keep fields it does not own', () => {
+    const { q, type, onChange } = setup();
+    type(q<HTMLInputElement>('[name=title]'), 'Mine');
+    const [call] = onChange.mock.calls;
+    if (!call) throw new Error('no update');
+    const live = createDefaultDocument(2027);
+    live.events = [{ id: 'e1', kind: 'day', title: 'Added later', categoryId: 'event', date: '2027-02-02' }];
+    const next = call[0](live);
+    expect(next.title).toBe('Mine');
+    expect(next.events).toEqual(live.events);
+  });
+
+  it('refresh updates the Max hints', () => {
+    const { q, editor } = setup();
+    const before = q('.editor__hint').textContent;
+    const next = createDefaultDocument(2027);
+    next.poster = { ...next.poster, paper: 'A4' };
+    editor.refresh(next);
+    expect(q('.editor__hint').textContent).not.toBe(before);
+    expect(q('.editor__hint').textContent).toMatch(/^Max \d/);
   });
 });

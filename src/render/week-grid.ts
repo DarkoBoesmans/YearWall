@@ -2,8 +2,7 @@ import type { IsoDate } from '../core/dates';
 import { MONTH_SHORT } from '../core/grid';
 import type { DayMark } from '../core/marks';
 import type { Orientation } from '../core/paper';
-import { periodRange } from '../core/period';
-import { buildWeekGrid, type WeekCell, type WeekGrid } from '../core/week-grid';
+import { buildWeekSegments, type WeekCell, type WeekGrid } from '../core/week-grid';
 import type { CalendarDocument } from '../model/document';
 import { renderMarks } from './marks';
 
@@ -17,9 +16,9 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
-/** The week model for the document's period. */
-export function weekGridModel(doc: CalendarDocument): WeekGrid {
-  return buildWeekGrid(periodRange(doc.year, doc.poster.period));
+/** The week segments for the document's period, split into `k` groups. */
+export function weekGridModel(doc: CalendarDocument, k: number): WeekGrid[] {
+  return buildWeekSegments(doc.year, doc.poster.period, k);
 }
 
 /** A month poster is a classic calendar (weekdays across) in both orientations. */
@@ -27,11 +26,11 @@ export function weekOrientation(doc: CalendarDocument): Orientation {
   return doc.poster.period.kind === 'month' ? 'portrait' : doc.poster.orientation;
 }
 
-/** Cell columns and rows once weeks are laid out for this orientation. */
-export function weekGridShape(grid: WeekGrid, orientation: Orientation): { columns: number; rows: number } {
-  return orientation === 'portrait'
-    ? { columns: 7, rows: grid.lines.length }
-    : { columns: grid.lines.length, rows: 7 };
+/** Cell columns and rows once every segment is laid out: portrait puts them side by side, landscape stacks them. */
+export function weekGridShape(segments: WeekGrid[], orientation: Orientation): { columns: number; rows: number } {
+  const lines = Math.max(0, ...segments.map((s) => s.lines.length));
+  const k = segments.length;
+  return orientation === 'portrait' ? { columns: 7 * k, rows: lines } : { columns: lines, rows: 7 * k };
 }
 
 /** Landscape transposes the model, so its top/left edges become visual left/top. */
@@ -44,6 +43,8 @@ function renderCell(
   marks: Map<IsoDate, DayMark[]>,
   weekday: number,
   line: WeekCell[],
+  lineIndex: number,
+  monthColors: boolean,
 ): HTMLElement {
   const node = el('div', 'week-grid__cell');
   if (cell.isWeekend) node.classList.add('week-grid__cell--weekend');
@@ -56,8 +57,17 @@ function renderCell(
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     if (cell.edges[side]) node.classList.add(`week-grid__cell--edge-${orientation === 'portrait' ? side : TRANSPOSED[side]}`);
   }
+  // Next to a blank day the cell draws its own top/left line; at the grid edge the label already does.
+  const open = { top: cell.outer.top && lineIndex > 0, left: cell.outer.left && weekday > 0 };
+  for (const side of ['top', 'left'] as const) {
+    if (open[side]) node.classList.add(`week-grid__cell--outer-${orientation === 'portrait' ? side : TRANSPOSED[side]}`);
+  }
   node.append(el('span', 'week-grid__day', String(cell.day)));
-  if (cell.isMonthStart) node.append(el('span', 'week-grid__month', MONTH_SHORT[cell.month - 1] ?? ''));
+  if (cell.isMonthStart) {
+    const tag = el('span', 'week-grid__month', MONTH_SHORT[cell.month - 1] ?? '');
+    if (monthColors) tag.style.setProperty('--month-color', monthColor(cell.month));
+    node.append(tag);
+  }
   const dayMarks = marks.get(cell.date);
   if (dayMarks && dayMarks.length > 0) {
     node.title = dayMarks.map((m) => m.label).join(', ');
@@ -69,10 +79,30 @@ function renderCell(
   return node;
 }
 
-function renderRail(grid: WeekGrid, line: number): HTMLElement {
+/** The month most of a line's days belong to (the earlier one on a tie): its colour strip runs beside the line. */
+function dominantMonth(line: WeekCell[]): number {
+  const counts = new Map<number, number>();
+  for (const c of line) if (c.date !== null) counts.set(c.month, (counts.get(c.month) ?? 0) + 1);
+  let best = 0;
+  for (const [month, n] of counts) if (n > (counts.get(best) ?? 0) || (n === (counts.get(best) ?? 0) && month < best)) best = month;
+  return best;
+}
+
+const monthColor = (month: number): string => `var(--month-${month})`;
+
+function renderRail(grid: WeekGrid, line: number, monthColors: boolean): HTMLElement {
   const rail = el('div', 'week-grid__rail');
-  const start = grid.monthStarts.find((s) => s.line === line);
-  if (start) rail.append(el('span', 'week-grid__rail-label', MONTH_SHORT[start.month - 1] ?? ''));
+  const label = grid.monthLabels.find((l) => l.line === line);
+  if (label) {
+    const name = el('span', 'week-grid__rail-label', MONTH_SHORT[label.month - 1] ?? '');
+    if (monthColors) name.style.setProperty('--month-color', monthColor(label.month));
+    rail.append(name);
+  }
+  const month = dominantMonth(grid.lines[line] ?? []);
+  if (monthColors && month > 0) {
+    rail.classList.add('week-grid__rail--month');
+    rail.style.setProperty('--month-color', monthColor(month));
+  }
   return rail;
 }
 
@@ -83,40 +113,74 @@ function renderWeekday(index: number): HTMLElement {
   return label;
 }
 
-/** Weeks as rows (portrait) or columns (landscape), 7 weekday tracks, month rail beside the weeks. */
-export function renderWeekGrid(
+function renderSegment(
   grid: WeekGrid,
+  index: number,
   orientation: Orientation,
   marks: Map<IsoDate, DayMark[]>,
   today: IsoDate,
+  monthColors: boolean,
+  longest: number,
 ): HTMLElement {
-  const root = el('div', `week-grid week-grid--${orientation}`);
+  const segment = el('div', 'week-grid__segment');
+  if (index > 0) segment.classList.add('week-grid__segment--next');
+  const lineCount = grid.lines.length;
+  // Every segment uses the longest one's line count, so all share the grid's width (landscape) or height (portrait).
+  segment.style.setProperty('--grid-cols', String(orientation === 'portrait' ? 7 : longest));
+  segment.style.setProperty('--grid-rows', String(orientation === 'portrait' ? longest : 7));
+  // Landscape fills row by row, so a shorter segment pads each row with blanks to keep the rows aligned.
+  const pad = (): void => {
+    for (let i = lineCount; i < longest; i++) {
+      const blank = el('div', 'week-grid__blank');
+      blank.setAttribute('aria-hidden', 'true');
+      segment.append(blank);
+    }
+  };
   const corner = el('div', 'week-grid__corner');
   corner.setAttribute('aria-hidden', 'true');
-  root.append(corner);
+  segment.append(corner);
   const cell = (line: number, day: number): HTMLElement | null => {
     const c = grid.lines[line]?.[day];
-    return c ? renderCell(c, orientation, today, marks, day, grid.lines[line] ?? []) : null;
+    return c ? renderCell(c, orientation, today, marks, day, grid.lines[line] ?? [], line, monthColors) : null;
   };
 
   if (orientation === 'portrait') {
-    for (let d = 0; d < 7; d++) root.append(renderWeekday(d));
+    for (let d = 0; d < 7; d++) segment.append(renderWeekday(d));
     grid.lines.forEach((_, line) => {
-      root.append(renderRail(grid, line));
+      segment.append(renderRail(grid, line, monthColors));
       for (let d = 0; d < 7; d++) {
         const c = cell(line, d);
-        if (c) root.append(c);
+        if (c) segment.append(c);
       }
     });
   } else {
-    grid.lines.forEach((_, line) => root.append(renderRail(grid, line)));
+    grid.lines.forEach((_, line) => segment.append(renderRail(grid, line, monthColors)));
+    pad();
     for (let d = 0; d < 7; d++) {
-      root.append(renderWeekday(d));
+      segment.append(renderWeekday(d));
       grid.lines.forEach((_, line) => {
         const c = cell(line, d);
-        if (c) root.append(c);
+        if (c) segment.append(c);
       });
+      pad();
     }
   }
+  return segment;
+}
+
+/**
+ * Weeks as rows (portrait) or columns (landscape), 7 weekday tracks, month rail beside the weeks.
+ * Segments sit side by side (portrait) or stacked (landscape), each with its own weekday and month labels.
+ */
+export function renderWeekGrid(
+  segments: WeekGrid[],
+  orientation: Orientation,
+  marks: Map<IsoDate, DayMark[]>,
+  today: IsoDate,
+  monthColors = false,
+): HTMLElement {
+  const root = el('div', `week-grid week-grid--${orientation}`);
+  const longest = Math.max(0, ...segments.map((g) => g.lines.length));
+  segments.forEach((grid, i) => root.append(renderSegment(grid, i, orientation, marks, today, monthColors, longest)));
   return root;
 }

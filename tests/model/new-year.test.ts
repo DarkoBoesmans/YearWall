@@ -70,3 +70,32 @@ describe('pickPreviousYear', () => {
     expect(pickPreviousYear([], 2027)).toBeNull();
   });
 });
+
+describe('createYearFrom v4 parts', () => {
+  it('keeps blocks, theme and plan structure; clears texts, todos, notes and habit log', () => {
+    const prev = previous();
+    prev.layout.blocks = { items: ['todo'], position: 'bottom', size: 's' };
+    prev.theme = { preset: 'ink', overrides: { accent: '#112233' }, monthColors: true };
+    prev.plan.title = 'My year';
+    prev.plan.goal = { label: 'Dream', text: 'Run a marathon', show: false };
+    prev.plan.adventures = { label: 'Trips', show: true, slots: 8, items: [{ id: 'a', title: 'Spain' }] };
+    prev.plan.habits = { label: 'Routines', show: true, items: { q1: 'Walk', q2: 'Read', q3: '', q4: 'Sleep' } };
+    prev.plan.tracking = true;
+    prev.habitLog.q1 = ['2026-01-05'];
+    prev.todos = [{ id: 't', date: '2026-12-01', text: 'x', done: false }];
+    prev.notes = 'note';
+    const next = createYearFrom(prev, 2027, LATER);
+    expect(next.layout.blocks).toEqual(prev.layout.blocks);
+    expect(next.theme).toEqual(prev.theme);
+    expect(next.plan).toEqual({
+      title: 'My year',
+      goal: { label: 'Dream', text: '', show: false },
+      adventures: { label: 'Trips', show: true, slots: 8, items: [] },
+      habits: { label: 'Routines', show: true, items: { q1: '', q2: '', q3: '', q4: '' } },
+      tracking: true,
+    });
+    expect(next.todos).toEqual([]);
+    expect(next.notes).toBe('');
+    expect(next.habitLog).toEqual({ q1: [], q2: [], q3: [], q4: [] });
+  });
+});

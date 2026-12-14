@@ -1,4 +1,4 @@
-/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone */
+/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone, window, Event */
 // Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
 // Usage: npm run check:print   (starts its own Vite dev server; --bypass-lock lets it run next to another one)
 // One-time setup: npx playwright install chromium
@@ -250,6 +250,17 @@ try {
 
   await setZoomSetting('fit');
   check('default zoom is Fit (aria-pressed)', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
+  await page.check('[name=orientation][value=portrait]');
+  const gaps = await page.evaluate(() => {
+    const st = document.querySelector('.sheet-stage');
+    const pos = document.querySelector('.poster').getBoundingClientRect();
+    const sb = st.getBoundingClientRect();
+    return { left: pos.left - sb.left, right: sb.left + st.clientWidth - pos.right };
+  });
+  check('portrait poster is centred in the stage (gaps within 2 px)', Math.abs(gaps.left - gaps.right) <= 2, `${gaps.left.toFixed(1)} / ${gaps.right.toFixed(1)}`);
+  await btn('Actual size').click();
+  await page.check('[name=orientation][value=landscape]');
+  check('changing orientation at 100% returns to Fit', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
   const fitPercent = await percent();
   await btn('Zoom in').click();
   const afterIn = await percent();
@@ -390,6 +401,28 @@ try {
     base.layout = { cell: {}, gutterMm: 0, grid: over.grid ?? 'months' };
     return base;
   };
+  const todayIso = (() => {
+    const n = new Date();
+    return iso(n.getMonth() + 1, n.getDate());
+  })();
+  const v4 = (over = {}) => {
+    const base = v3(over);
+    base.version = 4;
+    base.layout.blocks = { items: ['plan', 'todo', 'notes', 'legend'], position: 'right', size: 'm', ...over.blocks };
+    base.plan = {
+      title: 'Year plan',
+      goal: { label: 'Big goal', text: 'Run a marathon', show: true },
+      adventures: { label: 'Adventures', show: true, slots: 5, items: [{ id: 'a1', title: 'Alps', start: iso(7, 4), end: iso(7, 12) }, { id: 'a2', title: 'Rome', start: iso(10, 9) }] },
+      habits: { label: 'Habits', show: true, items: { q1: 'Walk', q2: 'Read', q3: 'Stretch', q4: 'Write' } },
+      tracking: true,
+      ...over.plan,
+    };
+    base.habitLog = { q1: [], q2: [], q3: [], q4: [] };
+    base.todos = over.todos ?? [{ id: 't1', date: todayIso, text: 'Buy paint', done: false }, { id: 't2', date: todayIso, text: 'Call Anna', done: false }];
+    base.notes = over.notes ?? 'Remember the print shop.';
+    if (over.theme) base.theme = over.theme;
+    return base;
+  };
   const sheetMm = (paper, orientation, bleedMm = 0, crop = false) => {
     const [pw, ph] = PAPER_MM[paper];
     const [w, h] = orientation === 'landscape' ? [ph, pw] : [pw, ph];
@@ -403,13 +436,18 @@ try {
       const t = trim.getBoundingClientRect();
       const g = document.querySelector('.year-grid, .week-grid').getBoundingClientRect();
       const inside = g.left >= t.left - 1 && g.top >= t.top - 1 && g.right <= t.right + 1 && g.bottom <= t.bottom + 1;
+      const cellsInside = [...document.querySelectorAll('.week-grid__cell, .year-grid__cell')].every((c) => {
+        const r = c.getBoundingClientRect();
+        return r.left >= g.left - 1 && r.top >= g.top - 1 && r.right <= g.right + 1 && r.bottom <= g.bottom + 1;
+      });
       const noOverflow = trim.scrollWidth <= trim.clientWidth + 1 && trim.scrollHeight <= trim.clientHeight + 1;
-      return { inside, noOverflow, g: [g.left, g.top, g.right, g.bottom].map(Math.round), t: [t.left, t.top, t.right, t.bottom].map(Math.round) };
+      return { inside, cellsInside, noOverflow, g: [g.left, g.top, g.right, g.bottom].map(Math.round), t: [t.left, t.top, t.right, t.bottom].map(Math.round) };
     });
   const matrixCase = async (label, doc, expected, tag) => {
     await seed(doc);
     const fit = await fitsTrim();
     check(`${label}: grid inside trim, no overflow`, fit.inside && fit.noOverflow, `grid ${fit.g} trim ${fit.t}`);
+    check(`${label}: every cell lies inside the grid box`, fit.cellsInside);
     const path = `${OUT}/matrix-${tag}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
     const info = pdfInfo(path);
@@ -473,8 +511,10 @@ try {
     check(`${label}: nothing overflows the trim or header${paper === 'A1' ? ', title not clipped' : ''}`, m.inside && !m.headerOverflow && (paper !== 'A1' || !m.titleClipped), JSON.stringify(m));
   }
 
-  // compact cells (A4 portrait weeks): holiday dot and school-holiday band both stay visible
-  await seed(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }));
+  // compact cells (A4 portrait weeks, cell height set to 7 mm; segments make the fitted cell taller than 8 mm): holiday dot and school-holiday band both stay visible
+  const compactDoc = v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' });
+  compactDoc.layout.cell = { heightMm: 7 };
+  await seed(compactDoc);
   check('A4 portrait weeks: poster is compact', await page.locator('.poster--compact').count() === 1);
   const weekCell = (date) => `.week-grid__cell[data-date="${date}"]`;
   for (const [m, d] of [[1, 1], [4, 6], [7, 21], [8, 15], [12, 25]]) {
@@ -537,7 +577,284 @@ try {
   await shoot(v3({ poster: { period: { kind: 'month', index: 5 } }, grid: 'weeks' }), 'month-may.png');
   await shoot(v3({ poster: { paper: 'A4', orientation: 'landscape' } }), 'a4-year.png');
   await shoot(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }), 'a4-weeks.png');
+  await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'blocks-right.png');
+  await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'l' } }), 'blocks-bottom-a4.png');
+  await shoot(v4({ theme: { preset: 'bold', overrides: {}, monthColors: false } }), 'theme-bold.png');
+  await shoot(v4({ theme: { preset: 'ink', overrides: {}, monthColors: false } }), 'theme-ink.png');
   await shotPage.close();
+
+  // i) print set: one PDF, one page per period. window.print is stubbed (it cannot make a PDF here),
+  // so the set stays in the DOM with .is-printing-set on, exactly as during a real print.
+  const printSetCase = async (label, doc, split, pages, expected, tag) => {
+    await seed(doc);
+    await page.evaluate(() => {
+      window.__prints = 0;
+      window.print = () => { window.__prints += 1; };
+    });
+    await page.check(`[name=split][value=${split}]`);
+    await page.click(`button:has-text("Print set (${pages} pages)")`);
+    check(`${label}: print called once, ${pages} posters in the set`,
+      (await page.evaluate(() => window.__prints)) === 1 && (await count('.print-set .poster')) === pages);
+    const path = `${OUT}/printset-${tag}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check(`${label}: PDF has exactly ${pages} pages, ${expected[0]} x ${expected[1]} mm`,
+      info.pages === pages && Math.abs(info.wMm - expected[0]) <= 0.5 && Math.abs(info.hMm - expected[1]) <= 0.5,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    check(`${label}: set removed after printing`, (await count('.print-set')) === 0 && (await count('html.is-printing-set')) === 0);
+  };
+  await printSetCase('print set 12 months A1 landscape', v3({ poster: { paper: 'A1', orientation: 'landscape' } }), 'month', 12, sheetMm('A1', 'landscape'), 'months');
+  await printSetCase('print set 4 quarters bleed 3 + crop marks', v3({ poster: { paper: 'A1', orientation: 'landscape', bleed: { enabled: true, mm: 3 }, cropMarks: true } }), 'quarter', 4, sheetMm('A1', 'landscape', 3, true), 'quarters');
+
+  // j) blocks matrix (phase 4): position x size x paper x orientation, all blocks on
+  const blockBoxes = () =>
+    page.evaluate(() => {
+      const box = (e) => {
+        const r = e.getBoundingClientRect();
+        return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+      };
+      const trim = box(document.querySelector('.poster__trim'));
+      const grid = box(document.querySelector('.year-grid, .week-grid'));
+      const area = document.querySelector('.poster__blocks');
+      const blocks = [...document.querySelectorAll('.poster__blocks .block')].map(box);
+      const inTrim = (r) => r.l >= trim.l - 1 && r.t >= trim.t - 1 && r.r <= trim.r + 1 && r.b <= trim.b + 1;
+      const a = box(area);
+      const apart = a.l >= grid.r - 0.5 || a.t >= grid.b - 0.5 || a.r <= grid.l + 0.5 || a.b <= grid.t + 0.5;
+      return { blocks: blocks.length, areaIn: inTrim(a), gridIn: inTrim(grid), apart, blocksIn: blocks.every(inTrim), a: [a.l, a.t, a.r, a.b].map(Math.round), g: [grid.l, grid.t, grid.r, grid.b].map(Math.round), t: [trim.l, trim.t, trim.r, trim.b].map(Math.round) };
+    });
+  const blocksCase = async (label, doc, expected, tag, kinds = 4) => {
+    await seed(doc);
+    const m = await blockBoxes();
+    check(`${label}: ${kinds} blocks, blocks area and grid inside trim`, m.blocks === kinds && m.areaIn && m.gridIn && m.blocksIn, `area ${m.a} grid ${m.g} trim ${m.t}`);
+    check(`${label}: blocks and grid do not intersect`, m.apart, `area ${m.a} grid ${m.g}`);
+    const path = `${OUT}/blocks-${tag}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check(`${label}: PDF 1 page, ${expected[0]} x ${expected[1]} mm`,
+      info.pages === 1 && Math.abs(info.wMm - expected[0]) <= 0.5 && Math.abs(info.hMm - expected[1]) <= 0.5,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+  };
+  for (const position of ['right', 'bottom']) {
+    for (const size of ['s', 'l']) {
+      for (const paper of ['A4', 'A1']) {
+        for (const orientation of ['landscape', 'portrait']) {
+          const tag = `${position}-${size}-${paper}-${orientation}`;
+          await blocksCase(`blocks ${tag}`, v4({ poster: { paper, orientation }, blocks: { position, size } }), sheetMm(paper, orientation), tag);
+        }
+      }
+    }
+  }
+
+  // long content: 2,000-char note, 12 long adventures, long habits, 30 open to-dos (Review Focus 2 + 3)
+  const longPlan = {
+    goal: { label: 'Big goal', text: 'G'.repeat(300), show: true },
+    adventures: {
+      label: 'Adventures', show: true, slots: 12,
+      items: Array.from({ length: 12 }, (_, i) => ({ id: `a${i}`, title: `Adventure ${i + 1} ${'long title '.repeat(12)}`, start: iso(i + 1, 5), end: iso(i + 1, 9) })),
+    },
+    habits: { label: 'Habits', show: true, items: { q1: 'H'.repeat(200), q2: 'I'.repeat(200), q3: 'J'.repeat(200), q4: 'K'.repeat(200) } },
+  };
+  const longTodos = Array.from({ length: 30 }, (_, i) => ({ id: `t${i}`, date: todayIso, text: `Open to-do ${i + 1} ${'with a rather long text '.repeat(4)}`, done: false }));
+  const longCases = [
+    ['A1 landscape right m', { paper: 'A1', orientation: 'landscape' }, { position: 'right', size: 'm' }],
+    ['A4 portrait bottom l', { paper: 'A4', orientation: 'portrait' }, { position: 'bottom', size: 'l' }],
+    ['A4 landscape right l', { paper: 'A4', orientation: 'landscape' }, { position: 'right', size: 'l' }],
+  ];
+  for (const [name, posterOver, blocks] of longCases) {
+    const label = `long content ${name}`;
+    await seed(v4({ poster: posterOver, blocks, notes: 'N'.repeat(2000), plan: longPlan, todos: longTodos }));
+    const m = await blockBoxes();
+    const trimBottom = await page.$eval('.poster__trim', (e) => e.getBoundingClientRect().bottom);
+    const bottoms = await page.$$eval('.poster__blocks .block', (els) => els.map((e) => e.getBoundingClientRect().bottom));
+    check(`${label}: every block bottom at or above the trim bottom`, bottoms.every((b) => b <= trimBottom + 1), `max ${Math.max(...bottoms).toFixed(1)} trim ${trimBottom.toFixed(1)}`);
+    check(`${label}: blocks and grid inside trim, apart`, m.areaIn && m.gridIn && m.blocksIn && m.apart, `area ${m.a} grid ${m.g} trim ${m.t}`);
+    const path = `${OUT}/long-${posterOver.paper}-${posterOver.orientation}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    const want = sheetMm(posterOver.paper, posterOver.orientation);
+    check(`${label}: PDF 1 page, ${want[0]} x ${want[1]} mm`, info.pages === 1 && Math.abs(info.wMm - want[0]) <= 0.5 && Math.abs(info.hMm - want[1]) <= 0.5,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+  }
+
+  // to-dos beyond the block height scroll: with 30 open to-dos the last one can be reached and ticked on the poster
+  await seed(v4({ poster: { paper: 'A4', orientation: 'landscape' }, blocks: { position: 'right', size: 'm' }, todos: longTodos }));
+  const scrollable = await page.$eval('.todo__list', (e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY === 'auto');
+  check('30 to-dos: the list scrolls (overflow-y auto, content taller than the box)', scrollable);
+  const lastBox = page.locator('.todo__check').last();
+  await lastBox.scrollIntoViewIfNeeded();
+  const reachable = await page.evaluate(() => {
+    const list = document.querySelector('.todo__list').getBoundingClientRect();
+    const box = [...document.querySelectorAll('.todo__check')].at(-1).getBoundingClientRect();
+    return box.top >= list.top - 1 && box.bottom <= list.bottom + 1;
+  });
+  check('30 to-dos: the last item scrolls into view inside the list', reachable);
+  await lastBox.click();
+  await page.waitForTimeout(400);
+  const lastStored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}').todos?.find((t) => t.id === 't29'), key);
+  check('30 to-dos: ticking the last item on the poster is stored', lastStored?.done === true, JSON.stringify(lastStored));
+  check('30 to-dos: the data panel lists all 30 with a Done box and Delete', (await count('.data-panel__todo')) === 30 && (await count('.data-panel__todo button')) === 30);
+
+  // Year plan on A4 portrait with blocks at the bottom: every habit row and the Done today button stay inside the block
+  const fullPlan = {
+    goal: { label: 'Big goal', text: 'Run a marathon', show: true },
+    adventures: {
+      label: 'Adventures', show: true, slots: 5,
+      items: Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, title: `Adventure ${i + 1}`, start: iso(i + 2, 3), end: iso(i + 2, 8) })),
+    },
+    habits: { label: 'Habits', show: true, items: { q1: 'Walk the dog', q2: 'Read a chapter', q3: 'Stretch daily', q4: 'Write a page' } },
+    tracking: true,
+  };
+  for (const size of ['m', 'l']) {
+    await seed(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size }, plan: fullPlan }));
+    const m = await page.evaluate(() => {
+      const block = document.querySelector('.block--plan').getBoundingClientRect();
+      const inside = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.top >= block.top - 0.5 && r.bottom <= block.bottom + 0.5 && r.left >= block.left - 0.5 && r.right <= block.right + 0.5;
+      };
+      const habits = [...document.querySelectorAll('.plan__habit')];
+      const tick = document.querySelector('.plan__habit-tick');
+      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick), slots: document.querySelectorAll('.plan__slot').length };
+    });
+    check(`plan A4 portrait bottom ${size.toUpperCase()}: 4 habit rows inside the block`, m.habits === 4 && m.habitsIn, JSON.stringify(m));
+    check(`plan A4 portrait bottom ${size.toUpperCase()}: Done today button inside the block`, m.tick, JSON.stringify(m));
+    check(`plan A4 portrait bottom ${size.toUpperCase()}: the 5 typed adventures are kept`, m.slots >= 5, `${m.slots} slots`);
+  }
+
+  // long notes: the text area is a whole number of line pitches high (no half-clipped last line)
+  for (const [paper, orientation, position] of [['A4', 'portrait', 'bottom'], ['A4', 'landscape', 'right'], ['A1', 'landscape', 'right']]) {
+    await seed(v4({ poster: { paper, orientation }, blocks: { position, size: 'm' }, notes: 'N'.repeat(2000) }));
+    const lines = await page.evaluate(() => {
+      const text = document.querySelector('.block__text');
+      const pitch = parseFloat(getComputedStyle(text).lineHeight);
+      return { ratio: text.getBoundingClientRect().height / (pitch * (text.getBoundingClientRect().height / text.offsetHeight)) , h: text.offsetHeight, pitch };
+    });
+    check(`notes ${paper} ${orientation} ${position}: text height is a whole number of lines`, Math.abs(lines.ratio - Math.round(lines.ratio)) < 0.02 && Math.round(lines.ratio) >= 1, JSON.stringify(lines));
+  }
+
+  // short bottom blocks: habits and Done today stay inside the plan block
+  for (const [paper, orientation] of [['A4', 'landscape'], ['A4', 'portrait']]) {
+    await seed(v4({ poster: { paper, orientation }, blocks: { position: 'bottom', size: 's' }, plan: fullPlan }));
+    const m = await page.evaluate(() => {
+      const block = document.querySelector('.block--plan').getBoundingClientRect();
+      const inside = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.top >= block.top - 0.5 && r.bottom <= block.bottom + 0.5 && r.left >= block.left - 0.5 && r.right <= block.right + 0.5;
+      };
+      const habits = [...document.querySelectorAll('.plan__habit')];
+      const tick = document.querySelector('.plan__habit-tick');
+      return { habits: habits.length, habitsIn: habits.every(inside), tick: tick !== null && inside(tick) };
+    });
+    check(`plan ${paper} ${orientation} bottom S: 4 habit rows and Done today inside the block`, m.habits === 4 && m.habitsIn && m.tick, JSON.stringify(m));
+  }
+
+  // dragging the to-do list's scrollbar does not pan the stage (100 % zoom, A1 so the stage is pannable)
+  await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' }, todos: longTodos }));
+  await page.keyboard.press('1');
+  await page.locator('.todo__list').scrollIntoViewIfNeeded();
+  const listBox = await page.locator('.todo__list').boundingBox();
+  const panBefore = await page.evaluate(() => [document.querySelector('.sheet-stage').scrollLeft, document.querySelector('.sheet-stage').scrollTop]);
+  if (listBox) {
+    await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + 80, { steps: 5 });
+    await page.mouse.up();
+  }
+  const panAfter = await page.evaluate(() => [document.querySelector('.sheet-stage').scrollLeft, document.querySelector('.sheet-stage').scrollTop]);
+  check('dragging inside the to-do list (text area) does not pan the stage', listBox !== null && panBefore.join() === panAfter.join(), `${panBefore} -> ${panAfter}`);
+
+  // Fit: the zoom toolbar never covers the poster
+  for (const [paper, orientation] of [['A4', 'portrait'], ['A4', 'landscape'], ['A1', 'landscape']]) {
+    await seed(v4({ poster: { paper, orientation } }));
+    await page.keyboard.press('0');
+    await page.evaluate(() => document.activeElement?.blur());
+    const fit = await page.evaluate(() => {
+      const bar = [...document.querySelectorAll('.zoom-controls > *')].map((e) => e.getBoundingClientRect());
+      const p = document.querySelector('.poster').getBoundingClientRect();
+      return { hit: bar.some((b) => b.left < p.right && b.right > p.left && b.top < p.bottom && b.bottom > p.top), p: [p.left, p.top, p.right, p.bottom].map(Math.round), b: bar.map((b) => [b.left, b.top, b.right, b.bottom].map(Math.round)) };
+    });
+    check(`Fit ${paper} ${orientation}: the zoom toolbar does not intersect the poster`, !fit.hit, JSON.stringify(fit));
+  }
+  await seed(v4({ poster: { paper: 'A4', orientation: 'portrait' } }));
+  await page.keyboard.press('0');
+  await page.screenshot({ path: `${OUT}/stage-fit.png` });
+
+  // weeks grid + bottom + Large, A4 and A1; a print set (Quarters) with all blocks on
+  for (const paper of ['A4', 'A1']) {
+    for (const orientation of ['portrait', 'landscape']) {
+      await blocksCase(`weeks bottom l ${paper} ${orientation}`, v4({ poster: { paper, orientation }, grid: 'weeks', blocks: { position: 'bottom', size: 'l' } }), sheetMm(paper, orientation), `weeks-bottom-l-${paper}-${orientation}`);
+    }
+  }
+  await seed(v4({ poster: { paper: 'A4', orientation: 'portrait' } }));
+  await page.evaluate(() => {
+    window.print = () => {};
+  });
+  await page.check('[name=split][value=quarter]');
+  await page.click('button:has-text("Print set (4 pages)")');
+  const setBlocks = await page.evaluate(() => [...document.querySelectorAll('.print-set .poster')].map((p) => p.querySelectorAll('.block').length));
+  check('print set quarters with all blocks: 4 posters, 4 blocks each', setBlocks.length === 4 && setBlocks.every((n) => n === 4), setBlocks.join());
+  const setPath = `${OUT}/printset-quarters-blocks.pdf`;
+  writeFileSync(setPath, await page.pdf({ preferCSSPageSize: true }));
+  const setInfo = pdfInfo(setPath);
+  check('print set quarters with all blocks: PDF has exactly 4 pages', setInfo.pages === 4 && Math.abs(setInfo.wMm - 210) <= 0.5 && Math.abs(setInfo.hMm - 297) <= 0.5, `${setInfo.pages} page(s), ${setInfo.wMm.toFixed(1)} x ${setInfo.hMm.toFixed(1)} mm`);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+
+  // print hides screen-only parts; today has no highlight
+  await seed(v4());
+  const onScreen = [await count('.todo__list'), await count('.plan__habit-tick'), await count('.plan__habit-count')];
+  check('screen: to-do list, habit tick and count exist', onScreen.every((n) => n > 0), onScreen.join(', '));
+  await page.emulateMedia({ media: 'print' });
+  const hidden = await page.evaluate(() =>
+    ['.todo__list', '.plan__habit-tick', '.plan__habit-count'].map((sel) => [...document.querySelectorAll(sel)].some((e) => getComputedStyle(e).display !== 'none')));
+  check('print: to-do list, habit tick and habit count are not displayed', hidden.every((shown) => !shown), hidden.join(', '));
+  const todayLook = await page.evaluate(() => {
+    const look = (e) => {
+      const c = getComputedStyle(e);
+      return [c.backgroundColor, c.border, c.outline, c.boxShadow].join(' | ');
+    };
+    const today = document.querySelector('.year-grid__cell--today');
+    const weekend = today?.classList.contains('year-grid__cell--weekend');
+    const normal = document.querySelector(`.year-grid__cell${weekend ? '' : ':not(.year-grid__cell--weekend)'}${weekend ? '.year-grid__cell--weekend' : ''}:not(.year-grid__cell--today):not(.year-grid__cell--empty)`);
+    return today && normal ? look(today) === look(normal) : false;
+  });
+  check('print with blocks: today has no highlight', todayLook);
+  await page.emulateMedia({ media: null });
+
+  // themes: each preset prints 1 page and its paper colour is applied to the trim
+  for (const preset of ['soft', 'bold', 'ink', 'sea']) {
+    await seed(v4({ theme: { preset, overrides: {}, monthColors: false } }));
+    const paper = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.background = getComputedStyle(document.querySelector('.poster')).getPropertyValue('--color-paper').trim();
+      document.body.append(probe);
+      const expected = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { expected, actual: getComputedStyle(document.querySelector('.poster__trim')).backgroundColor };
+    });
+    check(`theme ${preset}: --color-paper is the trim background`, paper.expected !== 'rgba(0, 0, 0, 0)' && paper.expected === paper.actual, `${paper.expected} vs ${paper.actual}`);
+    const path = `${OUT}/theme-${preset}.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check(`theme ${preset}: PDF 1 page`, info.pages === 1, `${info.pages} page(s)`);
+  }
+
+  // poster actions: tick a to-do on the poster, edit the title through the editor, reload (Review Focus 1)
+  await seed(v4({ poster: { paper: 'A4', orientation: 'landscape' } }));
+  await page.locator('.todo__check').first().click();
+  await page.fill(TITLE, 'Edited after tick');
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector('.poster');
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
+  check('poster action: to-do stays done in storage after a title edit and reload', stored.todos?.some((t) => t.id === 't1' && t.done === true) && stored.title === 'Edited after tick', JSON.stringify(stored.todos));
+  check('poster action: the checkbox is still ticked after reload', await page.locator('.todo__check').first().isChecked());
+
+  // migration: a v3 seed gets the default blocks
+  await seed(v3({}));
+  const kinds = await page.$$eval('.poster__blocks .block', (els) => els.map((e) => e.className.replace('block block--', '')));
+  check('v3 seed migrates to the default blocks (plan, notes, legend, right)',
+    kinds.join() === 'plan,notes,legend' && (await count('.poster__blocks--right')) === 1, kinds.join());
 
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {

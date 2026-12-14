@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { MONTH_SHORT } from '../../src/core/grid';
 import { createDefaultDocument } from '../../src/model/document';
 import { fitCells, pageSize } from '../../src/core/paper';
-import { renderPoster } from '../../src/render/poster';
+import { buildWeekSegments } from '../../src/core/week-grid';
+import { paperScale } from '../../src/core/paper';
+import { chooseSegments, chromeMm, fittedCell, renderPoster } from '../../src/render/poster';
+import { weekGridShape } from '../../src/render/week-grid';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 
@@ -87,7 +90,7 @@ describe('renderPoster', () => {
   });
 
   it('marks cells shorter than 8 mm as compact', () => {
-    const small = { ...doc, poster: { ...doc.poster, paper: 'A4' as const, orientation: 'portrait' as const }, layout: { ...doc.layout, grid: 'weeks' as const } };
+    const small = { ...doc, poster: { ...doc.poster, paper: 'A4' as const, orientation: 'portrait' as const }, layout: { ...doc.layout, grid: 'months' as const } };
     expect(renderPoster(small, '2027-03-04').classList.contains('poster--compact')).toBe(true);
     expect(renderPoster(doc, '2027-03-04').classList.contains('poster--compact')).toBe(false);
   });
@@ -109,6 +112,7 @@ describe('renderPoster', () => {
         gutterMm: 0,
         labelColumnMm: 20,
         labelRowMm: 8,
+        reservedWidthMm: 156.6, // default blocks: right, medium: (594 - 30) x 0.26 + 10 gap
       });
     };
 
@@ -162,8 +166,34 @@ describe('renderPoster layouts', () => {
     const poster = renderPoster({ ...portrait, layout: { ...portrait.layout, grid: 'weeks' } }, '2027-03-04');
     expect(poster.querySelector('.year-grid')).toBeNull();
     expect(poster.querySelector('.week-grid--portrait')).not.toBeNull();
-    expect(poster.style.getPropertyValue('--grid-cols')).toBe('7');
-    expect(poster.style.getPropertyValue('--grid-rows')).toBe('53');
+    // A year no longer fits one 53-line grid: it is split into segments side by side.
+    const k = chooseSegments({ ...portrait, layout: { ...portrait.layout, grid: 'weeks' } });
+    expect(k).toBeGreaterThan(1);
+    expect(poster.querySelectorAll('.week-grid__segment')).toHaveLength(k);
+    expect(poster.style.getPropertyValue('--grid-cols')).toBe(String(7 * k));
+    expect(Number(poster.style.getPropertyValue('--grid-rows'))).toBeLessThan(53);
+  });
+
+  it('chooseSegments: a year on A1 portrait is split so cells stay near square', () => {
+    const d = { ...portrait, layout: { ...portrait.layout, grid: 'weeks' as const } };
+    const cell = fittedCell(d);
+    expect(cell.widthMm / cell.heightMm).toBeGreaterThanOrEqual(0.8);
+    expect(cell.widthMm / cell.heightMm).toBeLessThanOrEqual(1.8);
+  });
+
+  it('chooseSegments: a month is never split, a quarter takes the divisor with the best aspect', () => {
+    const month = { ...doc, poster: { ...doc.poster, period: { kind: 'month' as const, index: 5 } } };
+    expect(chooseSegments(month)).toBe(1);
+    const q = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, poster: { ...doc.poster, paper: 'A1' as const, orientation: 'landscape' as const, period: { kind: 'quarter' as const, index: 1 as const } } };
+    const score = (k: number): number => {
+      const segs = buildWeekSegments(q.year, q.poster.period, k);
+      const { columns, rows } = weekGridShape(segs, 'landscape');
+      const chrome = chromeMm(paperScale('A1', 'landscape'));
+      const cell = fitCells({ page: pageSize('A1', 'landscape'), marginMm: q.poster.marginMm, columns, rows, gutterMm: q.layout.gutterMm, ...chrome, labelRowMm: chrome.labelRowMm * k });
+      return Math.abs(Math.log(cell.widthMm / cell.heightMm / 1.2));
+    };
+    const best = [1, 3].reduce((a, b) => (score(b) < score(a) - 1e-9 ? b : a));
+    expect(chooseSegments(q)).toBe(best);
   });
 
   it('always uses the week grid for a month period', () => {
@@ -234,5 +264,51 @@ describe('renderPoster paper scale', () => {
     expect(bleed.querySelector('.poster__trim')).not.toBeNull();
     expect(bleed.querySelectorAll('.crop-marks__line')).toHaveLength(8);
     expect(renderPoster(doc, '2027-03-04').querySelector('.poster__bleed')).toBeNull();
+  });
+});
+
+describe('renderPoster theme', () => {
+  it('puts the theme variables inline and the preset on data-theme', () => {
+    const sea = { ...doc, theme: { ...doc.theme, preset: 'sea' as const } };
+    const poster = renderPoster(sea, '2027-03-04');
+    expect(poster.dataset['theme']).toBe('sea');
+    expect(poster.style.getPropertyValue('--color-accent')).toBe('#0f8b8d');
+    expect(poster.style.getPropertyValue('--marks-filter')).toBe('none');
+    expect(poster.style.getPropertyValue('--day-scale')).toBe('1');
+  });
+
+  it('an override wins over the preset', () => {
+    const custom = { ...doc, theme: { ...doc.theme, overrides: { accent: '#123456', dayScale: 1.2 } } };
+    const poster = renderPoster(custom, '2027-03-04');
+    expect(poster.style.getPropertyValue('--color-accent')).toBe('#123456');
+    expect(poster.style.getPropertyValue('--day-scale')).toBe('1.2');
+  });
+
+  it('titleScale multiplies the title size', () => {
+    const base = parseFloat(renderPoster(doc, '2027-03-04').style.getPropertyValue('--title-size'));
+    const big = { ...doc, theme: { ...doc.theme, overrides: { titleScale: 1.5 } } };
+    expect(parseFloat(renderPoster(big, '2027-03-04').style.getPropertyValue('--title-size'))).toBeCloseTo(base * 1.5, 1);
+  });
+
+  it('Bold scales the title by its preset default', () => {
+    const base = parseFloat(renderPoster(doc, '2027-03-04').style.getPropertyValue('--title-size'));
+    const bold = { ...doc, theme: { ...doc.theme, preset: 'bold' as const } };
+    expect(parseFloat(renderPoster(bold, '2027-03-04').style.getPropertyValue('--title-size'))).toBeCloseTo(base * 1.15, 1);
+  });
+});
+
+describe('renderPoster month colours', () => {
+  const on = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, theme: { ...doc.theme, monthColors: true } };
+
+  it('colours the rail labels only when on', () => {
+    expect(renderPoster(on, '2027-03-04').querySelector<HTMLElement>('.week-grid__rail-label')?.style.getPropertyValue('--month-color')).toBe('var(--month-1)');
+    expect(renderPoster({ ...on, theme: { ...on.theme, monthColors: false } }, '2027-03-04').querySelectorAll('[style*="--month-color"]')).toHaveLength(0);
+  });
+
+  it('colours the period title of a month poster', () => {
+    const month = { ...on, poster: { ...on.poster, period: { kind: 'month' as const, index: 5 } } };
+    expect(renderPoster(month, '2027-03-04').querySelector<HTMLElement>('.poster__period')?.style.getPropertyValue('--month-color')).toBe('var(--month-5)');
+    const plain = { ...month, theme: { ...month.theme, monthColors: false } };
+    expect(renderPoster(plain, '2027-03-04').querySelector<HTMLElement>('.poster__period')?.style.getPropertyValue('--month-color')).toBe('');
   });
 });

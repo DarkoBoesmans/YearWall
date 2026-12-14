@@ -40,6 +40,13 @@
     break-after: avoid;
   }
 
+  /* To-do items and habit tracking are screen-only; the empty checkbox rows stay. */
+  .plan__habit-tick,
+  .plan__habit-count,
+  .todo__list {
+    display: none;
+  }
+
   /* Keep backgrounds (weekend tint) and borders in the PDF. */
   * {
     -webkit-print-color-adjust: exact;
@@ -55,5 +62,30 @@
   .year-grid__cell--today.year-grid__cell--weekend,
   .week-grid__cell--today.week-grid__cell--weekend {
     background: var(--color-weekend);
+  }
+
+  /* Print set: lift the one-page cap, show only the posters, one per page. */
+  .is-printing-set,
+  .is-printing-set body {
+    height: auto;
+    overflow: visible;
+  }
+
+  .is-printing-set #app {
+    display: none;
+  }
+
+  .is-printing-set .print-set {
+    display: block;
+  }
+
+  .print-set .poster {
+    break-after: page;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .print-set .poster:last-child {
+    break-after: auto;
   }
 }

@@ -118,3 +118,32 @@ describe('buildMarks', () => {
     ]);
   });
 });
+
+describe('adventure marks', () => {
+  const withAdventures = (items: CalendarDocument['plan']['adventures']['items']) => {
+    const doc = docWith([]);
+    doc.sources.publicHolidays = false;
+    doc.plan.adventures.items = items;
+    return doc;
+  };
+
+  it('turns a dated range into accent bands', () => {
+    const marks = buildMarks(withAdventures([{ id: 'a', title: 'Alps', start: '2027-08-03', end: '2027-08-09' }]));
+    expect(marks.get('2027-08-03')).toEqual([{ source: 'adventure', label: 'Alps', color: 'var(--color-accent)', shape: 'band', position: 'start' }]);
+    expect(marks.get('2027-08-06')?.[0]).toMatchObject({ source: 'adventure', position: 'middle' });
+    expect(marks.get('2027-08-09')?.[0]).toMatchObject({ position: 'end' });
+    expect(marks.get('2027-08-10')).toBeUndefined();
+  });
+
+  it('turns a single date into a dot', () => {
+    const marks = buildMarks(withAdventures([{ id: 'a', title: 'Fest', start: '2027-05-16' }]));
+    expect(marks.get('2027-05-16')).toEqual([{ source: 'adventure', label: 'Fest', color: 'var(--color-accent)', shape: 'dot', position: 'single' }]);
+  });
+
+  it('gives no mark to an undated adventure and clips to the year', () => {
+    expect(buildMarks(withAdventures([{ id: 'a', title: 'Someday' }])).size).toBe(0);
+    const clipped = buildMarks(withAdventures([{ id: 'a', title: 'Far', start: '2027-12-30', end: '2028-01-05' }]));
+    expect(clipped.get('2027-12-31')?.[0]).toMatchObject({ position: 'middle' });
+    expect(clipped.get('2028-01-01')).toBeUndefined();
+  });
+});

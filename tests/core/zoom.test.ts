@@ -70,3 +70,10 @@ describe('normalizeWheelDelta', () => {
     expect(normalizeWheelDelta(1, 2)).toBe(400);
   });
 });
+
+describe('parseZoomSetting defaults', () => {
+  it('is Fit for nothing stored or garbage', () => {
+    expect(parseZoomSetting(null)).toBe('fit');
+    expect(parseZoomSetting('abc')).toBe('fit');
+  });
+});

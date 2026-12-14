@@ -1,6 +1,8 @@
 export interface ChoiceOption<T extends string> {
   value: T;
   label: string;
+  /** Optional colour chips shown above the label (preset cards). */
+  swatch?: readonly string[];
 }
 
 export interface ChoiceGroup<T extends string> {
@@ -43,7 +45,20 @@ export function choiceGroup<T extends string>(
     });
     const label = document.createElement('label');
     label.className = 'choice__label';
-    label.textContent = option.label;
+    if (option.swatch) {
+      label.classList.add('choice__label--swatch');
+      const chips = document.createElement('span');
+      chips.className = 'choice__swatch';
+      chips.setAttribute('aria-hidden', 'true');
+      for (const colour of option.swatch) {
+        const chip = document.createElement('span');
+        chip.className = 'choice__chip';
+        chip.style.backgroundColor = colour;
+        chips.append(chip);
+      }
+      label.append(chips);
+    }
+    label.append(option.label);
     input.id = `choice-${name}-${option.value}`;
     label.htmlFor = input.id;
     wrap.append(input, label);

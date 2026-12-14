@@ -55,8 +55,8 @@
 }
 
 .poster__title {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--font-title);
+  font-weight: var(--title-weight);
   flex-shrink: 0;
   font-size: var(--title-size, 20mm);
   line-height: 1.05;
@@ -82,9 +82,10 @@
 /* Non-year posters: the period label sits bottom-right of the header; the title block gives way to it. */
 .poster__period {
   flex: none;
-  font-family: var(--font-display);
+  font-family: var(--font-title);
+  font-weight: var(--title-weight);
   font-size: max(9mm, calc(26mm * var(--paper-scale)));
   line-height: 1;
   white-space: nowrap;
-  color: var(--color-ink);
+  color: var(--month-color, var(--color-ink));
 }

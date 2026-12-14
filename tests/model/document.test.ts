@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_BLOCKS } from '../../src/core/blocks';
+import { defaultPlan } from '../../src/model/plan';
 import {
   DEFAULT_CATEGORIES,
   DOCUMENT_VERSION,
@@ -25,14 +27,18 @@ describe('createDefaultDocument', () => {
         bleed: { enabled: false, mm: 3 },
         cropMarks: false,
       },
-      layout: { cell: {}, gutterMm: 0, grid: 'months' },
-      theme: { preset: 'soft' },
+      layout: { cell: {}, gutterMm: 0, grid: 'months', blocks: DEFAULT_BLOCKS },
+      theme: { preset: 'soft', overrides: {}, monthColors: false },
       categories: DEFAULT_CATEGORIES,
       events: [],
       sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' } },
+      plan: defaultPlan(),
+      habitLog: { q1: [], q2: [], q3: [], q4: [] },
+      todos: [],
+      notes: '',
       updatedAt: '2026-12-10T10:00:00.000Z',
     });
-    expect(DOCUMENT_VERSION).toBe(3);
+    expect(DOCUMENT_VERSION).toBe(4);
     expect(DEFAULT_CATEGORIES.map((c) => c.id)).toEqual(['birthday', 'vacation', 'event']);
   });
 });
@@ -60,7 +66,7 @@ describe('parseDocument', () => {
       year: 2027,
       layout: { cell: { widthMm: 12, heightMm: -1 }, gutterMm: 2 },
     });
-    expect(result.ok && result.doc.layout).toEqual({ cell: { widthMm: 12 }, gutterMm: 2, grid: 'months' });
+    expect(result.ok && result.doc.layout).toEqual({ cell: { widthMm: 12 }, gutterMm: 2, grid: 'months', blocks: DEFAULT_BLOCKS });
   });
 
   it('drops unknown fields', () => {
@@ -131,7 +137,7 @@ describe('migration', () => {
     const r = parseDocument({ version: 1, year: 2027, title: 'Old', poster: { paper: 'A3' } });
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.doc.version).toBe(3);
+      expect(r.doc.version).toBe(4);
       expect(r.doc.title).toBe('Old');
       expect(r.doc.poster.paper).toBe('A3');
       expect(r.doc.categories).toEqual(DEFAULT_CATEGORIES);
@@ -141,7 +147,7 @@ describe('migration', () => {
   });
 
   it('rejects a newer version', () => {
-    expect(parseDocument({ version: 4, year: 2027 })).toEqual({
+    expect(parseDocument({ version: 5, year: 2027 })).toEqual({
       ok: false,
       error: 'Document is from a newer version of YearWall',
     });
@@ -263,7 +269,7 @@ describe('migration v2 -> v3 and v3 fields', () => {
     const r = parseDocument(v2);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.doc.version).toBe(3);
+    expect(r.doc.version).toBe(4);
     expect(r.doc.poster).toEqual({
       paper: 'A3',
       orientation: 'portrait',
@@ -272,8 +278,9 @@ describe('migration v2 -> v3 and v3 fields', () => {
       bleed: { enabled: false, mm: 3 },
       cropMarks: false,
     });
-    expect(r.doc.layout).toEqual({ cell: { widthMm: 12 }, gutterMm: 2, grid: 'months' });
-    expect(r.doc).toEqual({ ...v2, version: 3, poster: r.doc.poster, layout: r.doc.layout });
+    expect(r.doc.layout).toEqual({ cell: { widthMm: 12 }, gutterMm: 2, grid: 'months', blocks: DEFAULT_BLOCKS });
+    expect(r.doc).toMatchObject({ ...v2, version: 4, poster: r.doc.poster, layout: r.doc.layout, theme: r.doc.theme });
+    expect(r.doc.theme.preset).toBe('soft');
   });
 
   it('round-trips valid v3 fields', () => {
@@ -314,5 +321,66 @@ describe('migration v2 -> v3 and v3 fields', () => {
     expect(mm(25)).toEqual({ enabled: true, mm: 10 });
     expect(mm(-2)).toEqual({ enabled: true, mm: 0 });
     expect(mm('a')).toEqual({ enabled: true, mm: 3 });
+  });
+});
+
+describe('migration v3 -> v4', () => {
+  const v3 = {
+    version: 3,
+    year: 2027,
+    title: 'Three',
+    subtitle: 's',
+    poster: {
+      paper: 'A3', orientation: 'portrait', marginMm: 10, period: { kind: 'half', index: 1 },
+      bleed: { enabled: true, mm: 4 }, cropMarks: true,
+    },
+    layout: { cell: { widthMm: 12 }, gutterMm: 2, grid: 'weeks' },
+    theme: { preset: 'soft' },
+    categories: DEFAULT_CATEGORIES,
+    events: [{ id: 'e1', kind: 'day', title: 'T', categoryId: 'event', date: '2027-03-04' }],
+    sources: { publicHolidays: false, schoolHolidays: { enabled: false, community: 'BE-FR' } },
+    updatedAt: '2026-01-02T03:04:05.000Z',
+  };
+
+  it('adds the v4 defaults and keeps everything else', () => {
+    const r = parseDocument(v3);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.doc).toEqual({
+      ...v3,
+      version: 4,
+      layout: { ...v3.layout, blocks: DEFAULT_BLOCKS },
+      theme: { preset: 'soft', overrides: {}, monthColors: false },
+      plan: defaultPlan(),
+      habitLog: { q1: [], q2: [], q3: [], q4: [] },
+      todos: [],
+      notes: '',
+    });
+  });
+
+  it('round-trips a full v4 document', () => {
+    const doc = createDefaultDocument(2027, NOW);
+    doc.layout.blocks = { items: ['todo', 'legend'], position: 'bottom', size: 'l' };
+    doc.theme = { preset: 'sea', overrides: { paper: '#ffffff', titleScale: 1.2 }, monthColors: true };
+    doc.plan.goal.text = 'Run';
+    doc.plan.adventures.items = [{ id: 'a1', title: 'Trip', start: '2027-05-01', end: '2027-05-09' }];
+    doc.plan.habits.items.q2 = 'Walk';
+    doc.plan.tracking = true;
+    doc.habitLog.q2 = ['2027-04-02', '2027-04-03'];
+    doc.todos = [{ id: 't1', date: '2027-01-02', text: 'Call', done: true }];
+    doc.notes = 'hello';
+    const r = parseDocument(JSON.parse(JSON.stringify(doc)));
+    expect(r).toEqual({ ok: true, doc });
+  });
+
+  it('falls back to defaults for invalid new parts', () => {
+    const r = parseDocument({ ...v3, layout: { ...v3.layout, blocks: 5 }, theme: 'x', plan: [], habitLog: 3, todos: 'a', notes: 4 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.doc.layout.blocks).toEqual(DEFAULT_BLOCKS);
+    expect(r.doc.theme).toEqual({ preset: 'soft', overrides: {}, monthColors: false });
+    expect(r.doc.plan).toEqual(defaultPlan());
+    expect(r.doc.todos).toEqual([]);
+    expect(r.doc.notes).toBe('');
   });
 });

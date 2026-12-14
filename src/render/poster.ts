@@ -3,9 +3,13 @@ import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, t
 import { periodLabelWidthMm, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
-import { periodOptionLabel } from '../core/period';
+import { periodMonths, periodOptionLabel } from '../core/period';
+import { blockArea, blockMetrics } from '../core/blocks';
+import { dayScaleOf, themeVars, titleScaleOf } from '../themes/theme';
+import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
+import { segmentCandidates, type WeekGrid } from '../core/week-grid';
 import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from './week-grid';
 
 const HEADER_MM = 60;
@@ -36,14 +40,69 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
+/** Cell aspect (width / height) the segment count aims for: a little wider than tall, so day numbers and marks have room. */
+const TARGET_ASPECT = 1.2;
+
+/** Space the side blocks take from the grid (mm), so cells are fitted to the real grid area. */
+function reservedMm(doc: CalendarDocument): { reservedWidthMm: number; reservedHeightMm: number } {
+  const { paper, orientation, marginMm } = doc.poster;
+  const scale = paperScale(paper, orientation);
+  const area = blockArea(doc.layout.blocks, pageSize(paper, orientation), marginMm, chromeMm(scale).headerMm, scale);
+  return { reservedWidthMm: area.widthMm, reservedHeightMm: area.heightMm };
+}
+
+/** Fitted cell for week segments: portrait repeats the label column per segment, landscape the label row. */
+function fitWeekCell(doc: CalendarDocument, segments: WeekGrid[]): SizeMm {
+  const { paper, orientation, marginMm } = doc.poster;
+  const { columns, rows } = weekGridShape(segments, weekOrientation(doc));
+  const chrome = chromeMm(paperScale(paper, orientation));
+  const portrait = weekOrientation(doc) === 'portrait';
+  return fitCells({
+    page: pageSize(paper, orientation),
+    marginMm,
+    columns,
+    rows,
+    gutterMm: doc.layout.gutterMm,
+    ...chrome,
+    ...reservedMm(doc),
+    labelColumnMm: portrait ? chrome.labelColumnMm * segments.length : chrome.labelColumnMm,
+    labelRowMm: portrait ? chrome.labelRowMm : chrome.labelRowMm * segments.length,
+  });
+}
+
+/**
+ * How many equal groups of months the week grid is split into: the divisor of the
+ * month count (at most 6) whose fitted cell aspect is closest to 1.2. A month is never split.
+ */
+export function chooseSegments(doc: CalendarDocument): number {
+  if (doc.poster.period.kind === 'month') return 1;
+  let best = 1;
+  let bestScore = Infinity;
+  for (const k of segmentCandidates(periodMonths(doc.poster.period).length)) {
+    const cell = fitWeekCell(doc, weekGridModel(doc, k));
+    if (cell.widthMm <= 0 || cell.heightMm <= 0) continue;
+    const score = Math.abs(Math.log(cell.widthMm / cell.heightMm / TARGET_ASPECT));
+    if (score < bestScore - 1e-9) {
+      best = k;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function weekSegments(doc: CalendarDocument): WeekGrid[] {
+  return weekGridModel(doc, chooseSegments(doc));
+}
+
 function shapeOf(doc: CalendarDocument): { columns: number; rows: number } {
-  if (usesWeeks(doc)) return weekGridShape(weekGridModel(doc), weekOrientation(doc));
+  if (usesWeeks(doc)) return weekGridShape(weekSegments(doc), weekOrientation(doc));
   const grid = monthRowsGrid(doc);
   return { columns: grid.columnLabels.length, rows: grid.rowLabels.length };
 }
 
 /** Largest cell size that keeps the grid on the page for this document. */
 export function fittedCell(doc: CalendarDocument): SizeMm {
+  if (usesWeeks(doc)) return fitWeekCell(doc, weekSegments(doc));
   const { paper, orientation, marginMm } = doc.poster;
   const { columns, rows } = shapeOf(doc);
   return fitCells({
@@ -53,6 +112,7 @@ export function fittedCell(doc: CalendarDocument): SizeMm {
     rows,
     gutterMm: doc.layout.gutterMm,
     ...chromeMm(paperScale(paper, orientation)),
+    ...reservedMm(doc),
   });
 }
 
@@ -86,13 +146,15 @@ export function renderPoster(
     '--margin': `${marginMm}mm`,
     '--gutter': `${doc.layout.gutterMm}mm`,
     '--paper-scale': String(Math.round(scale * 1000) / 1000),
-    '--title-size': `${titleSizeMm(doc.title.length, titleWidthMm, scale)}mm`,
+    '--title-size': `${titleSizeMm(doc.title.length, titleWidthMm, scale, titleScaleOf(doc.theme))}mm`,
+    '--day-scale': String(dayScaleOf(doc.theme)),
     '--header-h': `${chrome.headerMm}mm`,
     '--label-col-w': `${chrome.labelColumnMm}mm`,
     '--label-row-h': `${chrome.labelRowMm}mm`,
     '--grid-cols': String(columns),
     '--grid-rows': String(rows),
   };
+  Object.assign(vars, themeVars(doc.theme));
   for (const [name, value] of Object.entries(vars)) poster.style.setProperty(name, value);
   poster.dataset['theme'] = doc.theme.preset;
 
@@ -101,13 +163,28 @@ export function renderPoster(
   headline.append(el('h1', 'poster__title', doc.title), el('p', 'poster__subtitle', doc.subtitle));
   header.append(headline);
 
-  const body = usesWeeks(doc)
-    ? renderWeekGrid(weekGridModel(doc), weekOrientation(doc), marks, today)
-    : renderMonthRows(monthRowsGrid(doc), doc.year, today, marks);
+  const grid = usesWeeks(doc)
+    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors)
+    : renderMonthRows(monthRowsGrid(doc), doc.year, today, marks, doc.theme.monthColors);
 
-  if (periodLabel !== '') header.append(el('p', 'poster__period', periodLabel));
+  if (periodLabel !== '') {
+    const period = el('p', 'poster__period', periodLabel);
+    if (doc.theme.monthColors && doc.poster.period.kind === 'month') period.style.setProperty('--month-color', `var(--month-${doc.poster.period.index})`);
+    header.append(period);
+  }
 
   const trim = el('div', 'poster__trim');
+  const body = el('div', `poster__body poster__body--${doc.layout.blocks.position}`);
+  body.append(grid);
+  if (doc.layout.blocks.items.length > 0) {
+    const area = reservedMm(doc);
+    body.style.setProperty('--blocks-w', `${area.reservedWidthMm}mm`);
+    body.style.setProperty('--blocks-h', `${area.reservedHeightMm}mm`);
+    const { pitchMm, gapMm: blockGapMm, titleMm } = blockMetrics(scale);
+    const availableMm = doc.layout.blocks.position === 'right' ? page.heightMm - 2 * marginMm - chrome.headerMm : area.reservedHeightMm;
+    const heightMm = doc.layout.blocks.position === 'right' ? availableMm : area.reservedHeightMm - blockGapMm;
+    body.append(renderBlocks(doc, Math.ceil(availableMm / pitchMm), today, { heightMm, pitchMm, gapMm: blockGapMm, titleMm }));
+  }
   trim.append(header, body);
   if (doc.poster.bleed.enabled) poster.append(el('div', 'poster__bleed'));
   poster.append(trim);

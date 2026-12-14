@@ -1,0 +1,268 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { createDefaultDocument } from '../../src/model/document';
+import { contrastRatio, PRESETS, THEME_IDS } from '../../src/themes/theme';
+import { fittedCell, renderPoster } from '../../src/render/poster';
+
+const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
+const text = (nodes: NodeListOf<Element>): (string | null)[] => [...nodes].map((n) => n.textContent);
+
+describe('poster blocks', () => {
+  it('renders the default blocks in order next to the grid', () => {
+    const poster = renderPoster(doc, '2027-03-04');
+    const blocks = poster.querySelector('.poster__trim > .poster__body > .poster__blocks--right');
+    expect(blocks).not.toBeNull();
+    expect([...poster.querySelectorAll('.block')].map((b) => b.className)).toEqual(['block block--plan', 'block block--notes', 'block block--legend']);
+    expect(text(poster.querySelectorAll('.block__title'))).toEqual(['Year plan', 'Notes', 'Legend']);
+    expect(poster.querySelectorAll('.block__body .block__lines')).toHaveLength(2);
+  });
+
+  it('renders no block area without items', () => {
+    const empty = { ...doc, layout: { ...doc.layout, blocks: { ...doc.layout.blocks, items: [] } } };
+    expect(renderPoster(empty, '2027-03-04').querySelector('.poster__blocks')).toBeNull();
+  });
+
+  it('places blocks below and shrinks the cells', () => {
+    const bottom = { ...doc, layout: { ...doc.layout, blocks: { ...doc.layout.blocks, position: 'bottom' as const, size: 'l' as const } } };
+    const poster = renderPoster(bottom, '2027-03-04');
+    expect(poster.querySelector('.poster__blocks--bottom')).not.toBeNull();
+    const none = { ...doc, layout: { ...doc.layout, blocks: { ...doc.layout.blocks, items: [] } } };
+    expect(fittedCell(bottom).heightMm).toBeLessThan(fittedCell(none).heightMm);
+    expect(fittedCell(doc).widthMm).toBeLessThan(fittedCell(none).widthMm);
+  });
+});
+
+describe('notes and legend blocks', () => {
+  const withBlocks = (d: typeof doc, over: Partial<typeof doc> = {}) => ({ ...d, ...over });
+  const legend = (d: typeof doc): (string | null)[] => text(renderPoster(d, '2027-03-04').querySelectorAll('.legend__item'));
+  const cat = doc.categories[0];
+  if (!cat) throw new Error('no categories');
+  const day = { id: 'e1', kind: 'day' as const, title: 'Dentist', categoryId: cat.id, date: '2027-03-05' };
+  const range = { id: 'e2', kind: 'range' as const, title: 'Trip', categoryId: cat.id, start: '2027-07-01', end: '2027-07-10' };
+
+  it('renders notes text over the ruled lines', () => {
+    const poster = renderPoster(withBlocks(doc, { notes: 'Call Sam\nBook train' }), '2027-03-04');
+    const note = poster.querySelector('.block--notes .block__body > .block__text');
+    expect(note?.textContent).toBe('Call Sam\nBook train');
+    expect(poster.querySelectorAll('.block--notes .block__line').length).toBeGreaterThan(0);
+  });
+
+  it('clips a 2,000-character note inside the body', () => {
+    const poster = renderPoster(withBlocks(doc, { notes: 'word '.repeat(400) }), '2027-03-04');
+    expect(poster.querySelector('.block--notes .block__text')?.textContent).toHaveLength(2000);
+    const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+    expect(css).toMatch(/\.block__body\s*\{[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\.block__text\s*\{[^}]*line-height:\s*var\(--block-pitch\)/);
+  });
+
+  it('lists used categories, then holidays, then adventures', () => {
+    const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps', start: '2027-08-01' as const }] } };
+    const d = withBlocks(doc, { events: [day, range], plan: adv });
+    expect(legend(d)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Adventures']);
+  });
+
+  it('uses a band swatch for a category with a range and a dot otherwise', () => {
+    const other = doc.categories[1];
+    if (!other) throw new Error('no second category');
+    const d = withBlocks(doc, { events: [range, { ...day, categoryId: other.id }] });
+    const poster = renderPoster(d, '2027-03-04');
+    const swatches = [...poster.querySelectorAll('.legend__swatch')].map((s) => s.className);
+    expect(swatches[0]).toContain('legend__swatch--band');
+    expect(swatches[1]).toContain('legend__swatch--dot');
+  });
+
+  it('omits unused categories, undated adventures and switched-off sources', () => {
+    const off = { ...doc.sources, publicHolidays: false, schoolHolidays: { ...doc.sources.schoolHolidays, enabled: false } };
+    const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps' }] } };
+    expect(legend(withBlocks(doc, { sources: off, plan: adv }))).toEqual([]);
+    expect(legend(withBlocks(doc, { sources: off, events: [day] }))).toEqual([cat.name]);
+  });
+
+  it('shows only the title for an empty legend', () => {
+    const off = { ...doc.sources, publicHolidays: false, schoolHolidays: { ...doc.sources.schoolHolidays, enabled: false } };
+    const block = renderPoster(withBlocks(doc, { sources: off }), '2027-03-04').querySelector('.block--legend');
+    expect(block?.querySelector('.block__body')).toBeNull();
+    expect(block?.querySelector('.block__title')?.textContent).toBe('Legend');
+  });
+});
+
+describe('year plan block', () => {
+  const planDoc = (mut: (p: typeof doc.plan) => void) => {
+    const d = structuredClone(doc);
+    mut(d.plan);
+    return renderPoster(d, '2027-03-04');
+  };
+  const adv = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `a${i}`, title: `Trip ${i + 1}` }));
+
+  it('renders goal, 5 empty slots and 4 habit rows by default', () => {
+    const poster = planDoc(() => undefined);
+    expect(text(poster.querySelectorAll('.plan__label'))).toEqual(['Big goal', 'Adventures', 'Habits']);
+    expect(poster.querySelectorAll('.plan__slot')).toHaveLength(5);
+    expect(text(poster.querySelectorAll('.plan__habit-key'))).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+    expect(text(poster.querySelectorAll('.plan__slot-num'))).toEqual(['1.', '2.', '3.', '4.', '5.']);
+  });
+
+  it('grows to the item count and caps at 12', () => {
+    expect(planDoc((p) => { p.adventures.items = adv(7); }).querySelectorAll('.plan__slot')).toHaveLength(7);
+    expect(planDoc((p) => { p.adventures.items = adv(13); }).querySelectorAll('.plan__slot')).toHaveLength(12);
+    expect(planDoc((p) => { p.adventures.slots = 3; }).querySelectorAll('.plan__slot')).toHaveLength(3);
+  });
+
+  it('omits hidden parts and uses renamed labels', () => {
+    const poster = planDoc((p) => {
+      p.goal.show = false;
+      p.habits.show = false;
+      p.adventures.label = 'Trips';
+      p.title = 'My year';
+    });
+    expect(text(poster.querySelectorAll('.plan__label'))).toEqual(['Trips']);
+    expect(poster.querySelector('.block--plan .block__title')?.textContent).toBe('My year');
+  });
+
+  it('shows goal, titles, dates and habits', () => {
+    const poster = planDoc((p) => {
+      p.goal.text = 'Run a marathon';
+      p.adventures.items = [
+        { id: 'a', title: 'Alps', start: '2027-08-03', end: '2027-08-09' },
+        { id: 'b', title: 'Fest', start: '2027-05-16' },
+        { id: 'c', title: 'Cross', start: '2027-07-28', end: '2027-08-03' },
+        { id: 'd', title: 'Someday' },
+      ];
+      p.habits.items.q2 = 'Swim';
+    });
+    expect(poster.querySelector('.plan__goal')?.textContent).toBe('Run a marathon');
+    expect(text(poster.querySelectorAll('.plan__slot-date'))).toEqual(['3 – 9 Aug', '16 May', '28 Jul – 3 Aug']);
+    expect(text(poster.querySelectorAll('.plan__slot-title')).slice(0, 4)).toEqual(['Alps', 'Fest', 'Cross', 'Someday']);
+    expect(text(poster.querySelectorAll('.plan__habit-text'))).toEqual(['', 'Swim', '', '']);
+  });
+
+  it('clamps rows to one pitch with an ellipsis', () => {
+    const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+    expect(css).toMatch(/\.plan__slot[^{]*\{[^}]*height:\s*var\(--block-pitch\)/);
+    expect(css).toMatch(/\.plan__slot-title[^{]*\{[^}]*text-overflow:\s*ellipsis/);
+  });
+});
+
+describe('year plan layout', () => {
+  const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+  const full = () => {
+    const d = createDefaultDocument(2027);
+    d.plan.adventures.items = Array.from({ length: 5 }, (_, i) => ({ id: `a${i}`, title: `Trip ${i}` }));
+    d.plan.habits.items = { q1: 'Swim', q2: 'Run', q3: 'Read', q4: 'Cook' };
+    d.plan.tracking = true;
+    d.poster = { ...d.poster, paper: 'A4', orientation: 'portrait' };
+    d.layout = { ...d.layout, blocks: { items: ['plan', 'notes', 'legend'], position: 'bottom', size: 'm' } };
+    return d;
+  };
+
+  it('lays out two columns (goal + adventures | habits) in the bottom position only', () => {
+    const bottom = renderPoster(full(), '2027-03-04');
+    expect(bottom.querySelector('.plan--columns')).not.toBeNull();
+    expect(bottom.querySelectorAll('.plan__column')).toHaveLength(2);
+    expect(bottom.querySelector('.plan__column:last-child .plan__habit')).not.toBeNull();
+    const right = renderPoster({ ...full(), layout: { ...full().layout, blocks: { items: ['plan'], position: 'right', size: 'm' } } }, '2027-03-04');
+    expect(right.querySelector('.plan--columns')).toBeNull();
+    expect(right.querySelectorAll('.plan__habit')).toHaveLength(4);
+  });
+
+  it('keeps all habits and drops blank slots first when rows run short', () => {
+    const d = full();
+    d.plan.adventures.items = [{ id: 'a', title: 'Alps' }];
+    d.plan.adventures.slots = 12;
+    const poster = renderPoster(d, '2027-03-04');
+    expect(poster.querySelectorAll('.plan__habit')).toHaveLength(4);
+    const slots = poster.querySelectorAll('.plan__slot').length;
+    expect(slots).toBeGreaterThanOrEqual(1);
+    expect(slots).toBeLessThan(12);
+  });
+
+  it('the adventures section shrinks before the habits can clip', () => {
+    expect(css).toMatch(/\.plan__section--adventures[^{]*\{[^}]*flex:\s*0 1 auto[^}]*\}/);
+    expect(css).toMatch(/\.plan__section--habits[^{]*\{[^}]*flex:\s*none/);
+  });
+
+  it('small text never uses the accent colour', () => {
+    expect(css).toMatch(/\.plan__slot-date\s*\{[^}]*color:\s*var\(--color-ink-soft\)/);
+    const pressed = css.match(/\.plan__habit-tick\[aria-pressed='true'\]\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(pressed).toMatch(/color:\s*var\(--color-ink\)/);
+    expect(pressed).not.toMatch(/(^|[\s;])color:\s*var\(--color-paper\)/);
+  });
+
+  it('pressed Done today text (ink on paper) and the small dates (ink-soft on paper) pass 4.5:1 in every preset', () => {
+    for (const id of THEME_IDS) {
+      const v = PRESETS[id].vars;
+      expect(contrastRatio(v['--color-ink'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(v['--color-ink-soft'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('notes text', () => {
+  it('is a whole number of line pitches high', () => {
+    const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+    expect(css).toMatch(/\.block__text\s*\{[^}]*round\(down,\s*100%,\s*var\(--block-pitch\)\)/);
+  });
+});
+
+describe('to-do block', () => {
+  it('the list scrolls on screen with a thin scrollbar', () => {
+    const css = readFileSync('src/styles/components/_blocks.css', 'utf8');
+    const list = css.match(/\.todo__list\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(list).toMatch(/overflow-y:\s*auto/);
+    expect(list).toMatch(/scrollbar-width:\s*thin/);
+  });
+
+  const todoDoc = {
+    ...doc,
+    todos: [
+      { id: 'a', date: '2027-03-01', text: 'Old', done: false },
+      { id: 'b', date: '2027-03-04', text: 'Today', done: true },
+      { id: 'c', date: '2027-03-02', text: 'Gone', done: true },
+    ],
+    layout: { ...doc.layout, blocks: { ...doc.layout.blocks, items: ['todo' as const] } },
+  };
+  it('renders checkboxes with actions, earlier dates and empty print rows', () => {
+    const poster = renderPoster(todoDoc, '2027-03-04');
+    const boxes = [...poster.querySelectorAll<HTMLInputElement>('.todo__item input[data-action="todo-toggle"]')];
+    expect(boxes.map((b) => [b.dataset['id'], b.checked])).toEqual([['a', false], ['b', true]]);
+    expect(text(poster.querySelectorAll('.todo__date'))).toEqual(['1 Mar']);
+    expect(poster.querySelectorAll('.todo__item button[data-action="todo-delete"][aria-label="Delete to-do"]')).toHaveLength(2);
+    expect(poster.querySelectorAll('.todo__rows .todo__row').length).toBeGreaterThan(0);
+    expect(poster.querySelector('.todo__item--done')).not.toBeNull();
+  });
+});
+
+describe('habit tracking tick', () => {
+  const tracked = (tracking: boolean, log: string[] = []) => {
+    const d = createDefaultDocument(2027);
+    return { ...d, plan: { ...d.plan, tracking }, habitLog: { ...d.habitLog, q1: log } };
+  };
+
+  it('shows the tick only on the current quarter row, pressed once logged', () => {
+    const poster = renderPoster(tracked(true, ['2027-03-04']), '2027-03-04');
+    const ticks = poster.querySelectorAll<HTMLElement>('.plan__habit-tick');
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0]?.dataset['action']).toBe('habit-toggle');
+    expect(ticks[0]?.dataset['quarter']).toBe('q1');
+    expect(ticks[0]?.getAttribute('aria-pressed')).toBe('true');
+    expect(ticks[0]?.textContent).toBe('Done today');
+    expect(text(poster.querySelectorAll('.plan__habit-count'))).toEqual(['1 day this quarter', '0 days this quarter', '0 days this quarter', '0 days this quarter']);
+  });
+
+  it('is not pressed when today is not logged', () => {
+    const tick = renderPoster(tracked(true), '2027-03-04').querySelector('.plan__habit-tick');
+    expect(tick?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('shows no tick when the year differs, but still the counts', () => {
+    const poster = renderPoster(tracked(true), '2026-03-04');
+    expect(poster.querySelector('.plan__habit-tick')).toBeNull();
+    expect(poster.querySelectorAll('.plan__habit-count')).toHaveLength(4);
+  });
+
+  it('shows nothing with tracking off', () => {
+    const poster = renderPoster(tracked(false), '2027-03-04');
+    expect(poster.querySelector('.plan__habit-tick')).toBeNull();
+    expect(poster.querySelector('.plan__habit-count')).toBeNull();
+  });
+});

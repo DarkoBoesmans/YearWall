@@ -3,10 +3,16 @@
   --color-paper: #fdfcfa;
   --color-registration: #000;
   --color-ink: #2b2a28;
-  --color-ink-soft: #7a766f;
+  --color-ink-soft: #6b665f;
   --color-line: #d9d5cd;
   --color-weekend: #f1eee8;
+  --color-accent: #c8553d;
   --color-today: #e8dcc4;
+  /* Theme hooks: the poster's inline custom properties (themeVars) override these per preset. */
+  --font-title: var(--font-display);
+  --title-weight: 400;
+  --marks-filter: none;
+  --day-scale: 1;
   --color-desk: #e9e6e0;
 
   --font-body: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;

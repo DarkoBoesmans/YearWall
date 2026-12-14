@@ -15,6 +15,9 @@ export interface FitInput {
   gutterMm: number;
   labelColumnMm: number;
   labelRowMm: number;
+  /** Space kept free for the side blocks (gap included). */
+  reservedWidthMm?: number;
+  reservedHeightMm?: number;
 }
 
 const PORTRAIT_MM: Record<Paper, SizeMm> = {
@@ -69,9 +72,9 @@ function floorTenth(value: number): number {
 }
 
 export function fitCells(input: FitInput): SizeMm {
-  const { page, marginMm, headerMm, columns, rows, gutterMm, labelColumnMm, labelRowMm } = input;
-  const gridWidth = page.widthMm - 2 * marginMm - labelColumnMm - (columns - 1) * gutterMm;
-  const gridHeight = page.heightMm - 2 * marginMm - headerMm - labelRowMm - (rows - 1) * gutterMm;
+  const { page, marginMm, headerMm, columns, rows, gutterMm, labelColumnMm, labelRowMm, reservedWidthMm = 0, reservedHeightMm = 0 } = input;
+  const gridWidth = page.widthMm - 2 * marginMm - labelColumnMm - reservedWidthMm - (columns - 1) * gutterMm;
+  const gridHeight = page.heightMm - 2 * marginMm - headerMm - labelRowMm - reservedHeightMm - (rows - 1) * gutterMm;
   return {
     widthMm: floorTenth(gridWidth / columns),
     heightMm: floorTenth(gridHeight / rows),

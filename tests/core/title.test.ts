@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { periodLabelWidthMm, titleSizeMm } from '../../src/core/title';
 
+describe('titleSizeMm with a title scale', () => {
+  const fits = (length: number, width: number, size: number) => length * size * 0.72 <= 2 * width * 0.9 + 1e-6;
+  it('is the final size, fitted after scaling', () => {
+    expect(titleSizeMm(80, 811, 1, 1)).toBe(20);
+    expect(titleSizeMm(80, 811, 1, 1.6)).toBe(22.4);
+    expect(fits(80, 811, titleSizeMm(80, 811, 1, 1.6))).toBe(true);
+  });
+  it('keeps a long title within two lines at 160 %', () => {
+    for (const length of [40, 80, 100, 120]) {
+      const size = titleSizeMm(length, 564, 1, 1.6);
+      // the smallest step times the multiplier is the floor; above it the title must fit
+      if (size > 10 * 1.6 + 1e-9) expect(fits(length, 564, size)).toBe(true);
+    }
+    expect(titleSizeMm(100, 811, 1, 1.6)).toBeLessThan(20 * 1.6);
+  });
+  it('defaults to a multiplier of 1', () => {
+    expect(titleSizeMm(110, 811)).toBe(14);
+  });
+});
+
 describe('titleSizeMm', () => {
   it('keeps short titles at 20 mm', () => {
     expect(titleSizeMm(10, 811)).toBe(20);

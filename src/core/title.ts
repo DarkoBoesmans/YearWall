@@ -6,13 +6,17 @@ const CHAR_EM = 0.72;
 /** Share of two full lines we allow ourselves to fill (word wrap wastes space). */
 const FILL = 0.9;
 
-/** Largest title size (mm) at which `length` characters fit in two lines of `textWidthMm`; steps scale with `scale`, never below 8 mm. */
-export function titleSizeMm(length: number, textWidthMm: number, scale = 1): number {
+/**
+ * Final title size (mm): the largest step that, times `titleScale`, still fits `length` characters in two lines of
+ * `textWidthMm`. Steps scale with `scale`, never below 8 mm before the multiplier.
+ */
+export function titleSizeMm(length: number, textWidthMm: number, scale = 1, titleScale = 1): number {
   const sizes = SIZES_MM.map((size) => Math.max(MIN_TITLE_MM, Math.round(size * scale * 10) / 10));
+  const final = (size: number): number => Math.round(size * titleScale * 100) / 100;
   for (const size of sizes) {
-    if (length * size * CHAR_EM <= 2 * textWidthMm * FILL) return size;
+    if (length * final(size) * CHAR_EM <= 2 * textWidthMm * FILL) return final(size);
   }
-  return sizes[sizes.length - 1] as number;
+  return final(sizes[sizes.length - 1] as number);
 }
 
 /** Period label font size (mm); keep in step with `.poster__period` in components/_poster.css. */

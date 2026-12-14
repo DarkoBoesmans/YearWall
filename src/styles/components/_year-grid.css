@@ -34,8 +34,17 @@
   border-bottom: var(--line-width) solid var(--color-line);
 }
 
+/* Beside a non-existent day (30 Feb) the cell draws its own top/left line. */
+.year-grid__cell--outer-top {
+  border-top: var(--line-width) solid var(--color-line);
+}
+
+.year-grid__cell--outer-left {
+  border-left: var(--line-width) solid var(--color-line);
+}
+
 .year-grid__day {
-  font-size: max(2.2mm, calc(3.4mm * var(--paper-scale)));
+  font-size: max(2.2mm, calc(3.4mm * var(--paper-scale) * var(--day-scale)));
   line-height: 1;
   color: var(--color-ink);
 }
@@ -73,4 +82,30 @@
 
 .sheet-stage .year-grid__cell[data-date] {
   cursor: pointer;
+}
+
+/* Colour per month: the month label (row or column) and a 1 mm strip beside its row. */
+.year-grid__label--month {
+  position: relative;
+  color: var(--month-color);
+}
+
+.year-grid__label--month::after {
+  content: '';
+  position: absolute;
+  background: var(--month-color);
+}
+
+.year-grid__label--row.year-grid__label--month::after {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1mm;
+}
+
+.year-grid__label--column.year-grid__label--month::after {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1mm;
 }

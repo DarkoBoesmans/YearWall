@@ -1,0 +1,52 @@
+import type { SizeMm } from './paper';
+export const BLOCK_KINDS = ['plan', 'todo', 'notes', 'legend'] as const;
+export type BlockKind = (typeof BLOCK_KINDS)[number];
+export type BlockPosition = 'right' | 'bottom';
+export type BlockSize = 's' | 'm' | 'l';
+export interface Blocks { items: BlockKind[]; position: BlockPosition; size: BlockSize }
+
+export const DEFAULT_BLOCKS: Blocks = { items: ['plan', 'notes', 'legend'], position: 'right', size: 'm' };
+
+/** Always returns a fresh object; unknown kinds and duplicates drop out and the order is canonical. */
+export function parseBlocks(value: unknown): Blocks {
+  const input = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  const items = Array.isArray(input['items'])
+    ? BLOCK_KINDS.filter((kind) => (input['items'] as unknown[]).includes(kind))
+    : [...DEFAULT_BLOCKS.items];
+  const position = input['position'] === 'right' || input['position'] === 'bottom' ? input['position'] : DEFAULT_BLOCKS.position;
+  const size = input['size'] === 's' || input['size'] === 'm' || input['size'] === 'l' ? input['size'] : DEFAULT_BLOCKS.size;
+  return { items, position, size };
+}
+
+/** Block row sizes (mm) shared by the renderer and the area floor, so they cannot drift. Keep in step with _blocks.css. */
+export function blockMetrics(scale: number): { pitchMm: number; gapMm: number; titleMm: number } {
+  return {
+    pitchMm: Math.max(6, 9 * scale),
+    gapMm: Math.max(4, 10 * scale),
+    // Title row: font-size x line-height 1.2 + padding + rule (see .block__title).
+    titleMm: 1.2 * Math.max(3.6, 8 * scale) + scale + 0.4,
+  };
+}
+
+/** Rows the Year plan's habits column needs: its label, Q1-Q4 and one spare row. */
+export const PLAN_MIN_ROWS = 6;
+
+const FRACTION: Record<BlockSize, number> = { s: 0.2, m: 0.26, l: 0.32 };
+const floorTenth = (value: number): number => Math.floor(value * 10 + 1e-6) / 10;
+
+/**
+ * Space reserved for the blocks next to (right) or under (bottom) the grid, gap included.
+ * A fraction of the content box (page minus margins; for bottom also minus the header). Zero without items.
+ */
+export function blockArea(blocks: Blocks, page: SizeMm, marginMm: number, headerMm: number, scale: number): SizeMm {
+  if (blocks.items.length === 0) return { widthMm: 0, heightMm: 0 };
+  const { gapMm: gap, pitchMm, titleMm } = blockMetrics(scale);
+  const fraction = FRACTION[blocks.size];
+  if (blocks.position === 'right') {
+    return { widthMm: floorTenth((page.widthMm - 2 * marginMm) * fraction + gap), heightMm: 0 };
+  }
+  const fractional = (page.heightMm - 2 * marginMm - headerMm) * fraction;
+  // The plan block must always have room for its habits: the cells shrink instead.
+  const floor = blocks.items.includes('plan') ? titleMm + PLAN_MIN_ROWS * pitchMm : 0;
+  return { widthMm: 0, heightMm: floorTenth(Math.max(fractional, floor) + gap) };
+}

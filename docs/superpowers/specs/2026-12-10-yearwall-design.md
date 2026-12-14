@@ -109,7 +109,7 @@ One JSON document **per year** (unit of storage, import and export). Conceptuall
 
 - **Year, half, third, quarter:** months × days 1–31. Landscape: months as rows. Portrait: months as columns.
 - **Month:** classic week grid, 7 columns, weeks start on Monday — big cells to write in.
-- **Week grid** (alternative to month rows for year, half, third, quarter): one week per line, Mon–Sun. Months flow into each other, so there are no empty days at month ends. A heavier stepped line marks each month boundary. Days outside the period (before its start, after its end) are blank. Portrait: weeks as rows. Landscape: weeks as columns. A month period always uses the week grid.
+- **Week grid** (alternative to month rows for year, half, third, quarter): one week per line, Mon–Sun. Months flow into each other, so there are no empty days at month ends. A heavier stepped line marks each month boundary. Days outside the period (before its start, after its end) are blank. Portrait: weeks as rows. Landscape: weeks as columns. A month period always uses the week grid. Longer periods split into segments of whole months (side by side in portrait, stacked in landscape), with the segment count chosen so cells stay close to square. Every day keeps its full border, also next to blank days.
 - Each cell: day number + weekday initial (month view: weekday headers instead). Weekends shaded. Non-existent days (e.g. 30 Feb) visibly blank.
 - Holidays, school holidays, events and iCal items as light color marks/bands per category, so the poster stays writable.
 - Adventures get a distinct, bolder marker.
@@ -124,11 +124,12 @@ Habits: by default a label only ("Q1: read 10 min a day"). Option "track habits"
 
 ### 7.6 Themes
 
-A set of ready-made presets (at least: **Bold** — energetic, saturated, big headline type; **Soft** — pastel and calm; plus a few more, e.g. a monochrome/ink one that's very glass-friendly). Every preset is editable; overrides are stored in the document. Implemented with CSS custom properties.
+A set of ready-made presets (at least: **Bold** — energetic, saturated, big headline type; **Soft** — pastel and calm; plus a few more, e.g. a monochrome/ink one that's very glass-friendly). Every preset is editable; overrides are stored in the document. Implemented with CSS custom properties. Optional **colour per month** within a theme (month labels and a thin strip, never cell fills).
 
 ### 7.7 Export
 
 - **PDF for the print shop:** the browser's print pipeline with print CSS. `@page` size = paper (+ bleed when on). With bleed on, backgrounds extend into the bleed and crop marks are drawn at the trim corners. Vector output, no PDF library. RGB.
+- **Print set:** the whole year as one PDF with one page per month, quarter, third or half, to print everything in one go.
 - **PNG wallpaper:** at a chosen resolution (1920×1080, 2560×1440, 3840×2160, custom).
 - **JSON:** export/import a year's document.
 

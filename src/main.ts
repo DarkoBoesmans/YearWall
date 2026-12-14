@@ -1,13 +1,18 @@
 import './styles/main.css';
 import { todayIso } from './core/dates';
 import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
-import { mountEditor, type EditorHandle } from './editor/editor';
+import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
+import { printSet } from './export/print-set';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
+import { quarterOf, toggleHabitDay } from './model/habits';
+import { removeTodo, toggleTodo } from './model/todos';
 import { createYearFrom, pickPreviousYear } from './model/new-year';
 import { renderPoster } from './render/poster';
 import { LocalStorageAdapter } from './storage/local-storage';
 import { isTyping } from './stage/is-typing';
+import { layoutKey } from './stage/layout-key';
+import { focusAfterDelete } from './stage/todo-focus';
 import { mountZoomControls } from './stage/zoom-controls';
 import type { Storage } from './storage/storage';
 
@@ -81,6 +86,15 @@ function stagePadding(): { x: number; y: number } {
   return { x: parseFloat(css.paddingLeft) || 0, y: parseFloat(css.paddingTop) || 0 };
 }
 
+/** Height (px) the zoom toolbar (plus its offset from the stage edge, once more as breathing room) takes from the fit height.
+ *  The bar sticks inside the stage's content box, so the stage padding is not free space. */
+function toolbarReserve(): number {
+  const bar = stage.querySelector<HTMLElement>('.zoom-controls');
+  const buttonH = bar?.firstElementChild?.getBoundingClientRect().height ?? 0;
+  const offset = bar ? parseFloat(getComputedStyle(bar).bottom) || 0 : 0;
+  return buttonH + 2 * offset;
+}
+
 const zoomControls = mountZoomControls(stage, {
   zoomIn: () => setZoom(nextZoom(scale * 100, 1)),
   zoomOut: () => setZoom(nextZoom(scale * 100, -1)),
@@ -98,10 +112,17 @@ function applyZoom(): void {
   const pad = stagePadding();
   const availW = Math.max(stage.clientWidth - pad.x * 2 - 1, 100);
   const availH = Math.max(stage.clientHeight - pad.y * 2 - 1, 100);
-  const fitScale = Math.min(availW / w, availH / h, 1);
+  // Fit keeps the poster clear of the zoom toolbar that floats over the bottom of the stage.
+  const fitH = zoom === 'fit' ? Math.max(availH - toolbarReserve(), 100) : availH;
+  const fitScale = Math.min(availW / w, fitH / h, 1);
   scale = zoom === 'fit' ? fitScale : zoom / 100;
   poster.style.transformOrigin = 'top left';
   poster.style.transform = `scale(${scale})`;
+  // Centre when smaller than the stage; margin 0 when larger, so the top-left stays reachable.
+  const spareX = Math.max(0, (availW - w * scale) / 2);
+  const spareY = Math.max(0, (fitH - h * scale) / 2);
+  poster.style.marginLeft = `${spareX}px`;
+  poster.style.marginTop = `${spareY}px`;
   poster.style.marginBottom = `${h * scale - h}px`;
   poster.style.marginRight = `${w * scale - w}px`;
   stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 2 || h * scale > availH + 2);
@@ -126,6 +147,11 @@ function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
   });
   stage.scrollLeft = focal.scrollLeft;
   stage.scrollTop = focal.scrollTop;
+}
+
+function setFit(): void {
+  zoom = 'fit';
+  writeZoom();
 }
 
 function renderStage(): void {
@@ -173,17 +199,20 @@ async function persist(next: CalendarDocument): Promise<void> {
 }
 
 function mount(): void {
-  editor = mountEditor(app, doc, onChange, () => printPoster(doc));
+  editor = mountEditor(app, doc, onChange, () => printPoster(doc), (split) => printSet(doc, split, todayIso()));
   editor.setStatus(status);
 }
 
-function onChange(next: CalendarDocument): void {
+function onChange(update: DocUpdate): void {
+  const next = update(doc);
   if (next.year !== doc.year) {
     void switchYear(next.year);
     return;
   }
+  if (layoutKey(next) !== layoutKey(doc)) setFit(); // a layout change always re-fits
   doc = touch(next);
   renderStage();
+  editor?.refresh(doc);
   void persist(doc);
 }
 
@@ -209,6 +238,33 @@ stage.addEventListener(
   },
   true,
 );
+/** Clicks on interactive poster bits (tick, delete). Runs as a DocUpdate, so it never overwrites newer edits. */
+stage.addEventListener('click', (e) => {
+  const target = e.target instanceof Element ? e.target.closest<HTMLElement>('.poster [data-action]') : null;
+  const action = target?.dataset['action'];
+  if (!target || !action) return;
+  const id = target.dataset['id'];
+  const quarter = target.dataset['quarter'];
+  e.stopImmediatePropagation(); // not a click-a-day
+  e.preventDefault(); // the document decides the checkbox state, not the browser
+  let selector = `.poster [data-action="${action}"]`;
+  if (action === 'habit-toggle' && quarter) {
+    const today = todayIso();
+    onChange((d) => (d.plan.tracking && today.startsWith(`${d.year}-`) ? toggleHabitDay(d, quarterOf(today), today) : d));
+    selector += `[data-quarter="${CSS.escape(quarter)}"]`;
+  } else if (id && action === 'todo-toggle') {
+    onChange((d) => toggleTodo(d, id));
+    selector += `[data-id="${CSS.escape(id)}"]`;
+  } else if (id && action === 'todo-delete') {
+    const ids = [...stage.querySelectorAll<HTMLElement>('.poster .todo__check')].map((box) => box.dataset['id'] ?? '');
+    onChange((d) => removeTodo(d, id));
+    const target = focusAfterDelete(ids, id);
+    const next = target.kind === 'item' ? stage.querySelector<HTMLElement>(`.poster .todo__check[data-id="${CSS.escape(target.id)}"]`) : null;
+    (next ?? stage.querySelector<HTMLElement>('.poster .block--todo .block__title'))?.focus();
+    return;
+  } else return;
+  stage.querySelector<HTMLElement>(selector)?.focus();
+});
 stage.addEventListener('click', (e) => {
   const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date], .week-grid__cell[data-date]') : null;
   if (cell?.dataset['date']) editor?.focusDate(cell.dataset['date']);
@@ -217,7 +273,9 @@ stage.addEventListener('click', (e) => {
 stage.addEventListener('pointerdown', (e) => {
   const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls');
   const onScrollbar = e.target === stage && (e.offsetX >= stage.clientWidth || e.offsetY >= stage.clientHeight);
-  if (e.button !== 0 || e.pointerType === 'touch' || onToolbar || onScrollbar || !stage.classList.contains('sheet-stage--pannable')) return;
+  // The to-do list scrolls on its own: dragging inside it (its scrollbar included) must not pan the stage.
+  const onTodoList = e.target instanceof Element && e.target.closest('.todo__list') !== null;
+  if (e.button !== 0 || e.pointerType === 'touch' || onToolbar || onScrollbar || onTodoList || !stage.classList.contains('sheet-stage--pannable')) return;
   const start = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop };
   let moved = false;
   const onMove = (m: PointerEvent): void => {
