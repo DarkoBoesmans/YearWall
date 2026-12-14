@@ -21,7 +21,7 @@ export interface WeekCell {
 
 export interface WeekGrid {
   lines: WeekCell[][];
-  /** One label per month, on the line holding most of its days (the earlier line on a tie). */
+  /** One label per month: the first line with at least 4 of its days, else the line with the most (earlier on a tie). */
   monthLabels: { month: number; line: number }[];
 }
 
@@ -104,7 +104,10 @@ export function buildWeekGrid(range: { start: IsoDate; end: IsoDate }): WeekGrid
 
   const monthLabels = [...dayCounts.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([month, counts]) => ({ month, line: counts.indexOf(Math.max(...counts)) }));
+    .map(([month, counts]) => {
+      const mostly = counts.findIndex((n) => n >= 4);
+      return { month, line: mostly >= 0 ? mostly : counts.indexOf(Math.max(...counts)) };
+    });
 
   return { lines, monthLabels };
 }

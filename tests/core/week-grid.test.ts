@@ -75,7 +75,7 @@ describe('buildWeekGrid', () => {
     const g = buildWeekGrid(periodRange(2026, { kind: 'quarter', index: 2 }));
     expect(g.lines).toHaveLength(14);
     expect(g.monthLabels).toEqual([
-      { month: 4, line: 1 },
+      { month: 4, line: 0 },
       { month: 5, line: 5 },
       { month: 6, line: 9 },
     ]);
@@ -115,6 +115,23 @@ describe('monthLabels', () => {
     const feb = g.monthLabels.find((l) => l.month === 2);
     expect(g.lines[feb?.line ?? -1]?.[0]?.date).toBe('2026-02-02');
     expect(g.monthLabels).toHaveLength(12);
+  });
+
+  it('labels the first line with at least 4 days: Jan 2026 on the Jan 1 line, Mar on Mar 2, Jul on Jul 1', () => {
+    const g = buildWeekGrid(periodRange(2026, { kind: 'year' }));
+    const firstDate = (month: number): string | null => {
+      const line = g.monthLabels.find((l) => l.month === month)?.line ?? -1;
+      return g.lines[line]?.find((c) => c.date !== null)?.date ?? null;
+    };
+    expect(g.lines[g.monthLabels.find((l) => l.month === 1)?.line ?? -1]?.[3]?.date).toBe('2026-01-01');
+    expect(firstDate(2)).toBe('2026-02-02');
+    expect(firstDate(3)).toBe('2026-03-02');
+    expect(g.lines[g.monthLabels.find((l) => l.month === 7)?.line ?? -1]?.[2]?.date).toBe('2026-07-01');
+  });
+
+  it('with no line of 4 days (clipped period) the line with the most days wins', () => {
+    const g = buildWeekGrid({ start: '2026-01-05', end: '2026-01-07' });
+    expect(g.monthLabels).toEqual([{ month: 1, line: 0 }]);
   });
 
   it('a tie picks the earlier line', () => {
