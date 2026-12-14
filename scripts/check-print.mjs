@@ -443,6 +443,60 @@ try {
   check('crop marks: 8 lines visible in print', lines === 8, `${lines} lines`);
   await page.emulateMedia({ media: null });
 
+  await matrixCase('A3 landscape bleed 3 + crop marks', v3({ poster: { paper: 'A3', orientation: 'landscape', bleed: { enabled: true, mm: 3 }, cropMarks: true } }), sheetMm('A3', 'landscape', 3, true), 'a3-crop');
+
+  // long title + period label: the title block and the label never overlap, nothing leaves the trim
+  for (const paper of ['A1', 'A4']) {
+    const label = `${paper} 120-char title + quarter label`;
+    await seed({ ...v3({ poster: { paper, orientation: 'landscape', period: { kind: 'quarter', index: 1 } } }), title: 'W'.repeat(120), subtitle: 'S'.repeat(120) });
+    const m = await page.evaluate(() => {
+      const box = (sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+      };
+      const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+      const label = box('.poster__period');
+      const trim = box('.poster__trim');
+      const header = document.querySelector('.poster__header');
+      const title = document.querySelector('.poster__title');
+      const inTrim = (r) => r.l >= trim.l - 1 && r.r <= trim.r + 1 && r.t >= trim.t - 1 && r.b <= trim.b + 1;
+      return {
+        titleHit: hit(box('.poster__title'), label),
+        subtitleHit: hit(box('.poster__subtitle'), label),
+        inside: [label, box('.poster__title'), box('.poster__subtitle')].every(inTrim),
+        headerOverflow: header.scrollWidth > header.clientWidth + 1 || header.scrollHeight > header.clientHeight + 1,
+        titleClipped: title.scrollHeight > title.clientHeight + 1,
+      };
+    });
+    check(`${label}: title and subtitle clear of the period label`, !m.titleHit && !m.subtitleHit);
+    // On A4 a 120-char all-caps title at the 8 mm floor is truncated by the 2-line clamp (ellipsis) by design.
+    check(`${label}: nothing overflows the trim or header${paper === 'A1' ? ', title not clipped' : ''}`, m.inside && !m.headerOverflow && (paper !== 'A1' || !m.titleClipped), JSON.stringify(m));
+  }
+
+  // compact cells (A4 portrait weeks): holiday dot and school-holiday band both stay visible
+  await seed(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }));
+  check('A4 portrait weeks: poster is compact', await page.locator('.poster--compact').count() === 1);
+  const weekCell = (date) => `.week-grid__cell[data-date="${date}"]`;
+  for (const [m, d] of [[1, 1], [4, 6], [7, 21], [8, 15], [12, 25]]) {
+    const r = await page.evaluate((sel) => {
+      const c = document.querySelector(sel).getBoundingClientRect();
+      const marks = document.querySelector(`${sel} .day-marks`).getBoundingClientRect();
+      const inside = (e, outer) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.top >= outer.top - 0.5 && r.bottom <= outer.bottom + 0.5 && r.left >= outer.left - 0.5 && r.right <= outer.right + 0.5;
+      };
+      const dot = document.querySelector(`${sel} .day-marks__dot`);
+      const band = document.querySelector(`${sel} .day-marks__band`);
+      return {
+        dot: dot !== null && inside(dot, marks),
+        band: band !== null && inside(band, marks),
+        marksInCell: marks.height <= c.height * 0.3 + 1 && marks.bottom <= c.bottom + 0.5 && marks.top >= c.top,
+        labelShown: getComputedStyle(document.querySelector(`${sel} .day-marks__label`)).display !== 'none',
+      };
+    }, weekCell(iso(m, d)));
+    check(`A4 portrait weeks ${iso(m, d)}: dot and band fully visible in the bottom 30%`, r.dot && r.band && r.marksInCell && !r.labelShown, JSON.stringify(r));
+  }
+
   // week grid: a vacation crossing week lines shows start/middle/end bands
   await seed(v3({ grid: 'weeks' }));
   const bands = (kind) => count(`.week-grid__cell .day-marks__band--${kind}`);
@@ -482,6 +536,7 @@ try {
   await shoot(v3({ grid: 'weeks' }), 'weeks-landscape.png');
   await shoot(v3({ poster: { period: { kind: 'month', index: 5 } }, grid: 'weeks' }), 'month-may.png');
   await shoot(v3({ poster: { paper: 'A4', orientation: 'landscape' } }), 'a4-year.png');
+  await shoot(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }), 'a4-weeks.png');
   await shotPage.close();
 
   check('no page errors', errors.length === 0, errors.join('; '));
