@@ -162,3 +162,38 @@ describe('to-do block', () => {
     expect(poster.querySelector('.todo__item--done')).not.toBeNull();
   });
 });
+
+describe('habit tracking tick', () => {
+  const tracked = (tracking: boolean, log: string[] = []) => {
+    const d = createDefaultDocument(2027);
+    return { ...d, plan: { ...d.plan, tracking }, habitLog: { ...d.habitLog, q1: log } };
+  };
+
+  it('shows the tick only on the current quarter row, pressed once logged', () => {
+    const poster = renderPoster(tracked(true, ['2027-03-04']), '2027-03-04');
+    const ticks = poster.querySelectorAll<HTMLElement>('.plan__habit-tick');
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0]?.dataset['action']).toBe('habit-toggle');
+    expect(ticks[0]?.dataset['quarter']).toBe('q1');
+    expect(ticks[0]?.getAttribute('aria-pressed')).toBe('true');
+    expect(ticks[0]?.textContent).toBe('Done today');
+    expect(text(poster.querySelectorAll('.plan__habit-count'))).toEqual(['1 day this quarter', '0 days this quarter', '0 days this quarter', '0 days this quarter']);
+  });
+
+  it('is not pressed when today is not logged', () => {
+    const tick = renderPoster(tracked(true), '2027-03-04').querySelector('.plan__habit-tick');
+    expect(tick?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('shows no tick when the year differs, but still the counts', () => {
+    const poster = renderPoster(tracked(true), '2026-03-04');
+    expect(poster.querySelector('.plan__habit-tick')).toBeNull();
+    expect(poster.querySelectorAll('.plan__habit-count')).toHaveLength(4);
+  });
+
+  it('shows nothing with tracking off', () => {
+    const poster = renderPoster(tracked(false), '2027-03-04');
+    expect(poster.querySelector('.plan__habit-tick')).toBeNull();
+    expect(poster.querySelector('.plan__habit-count')).toBeNull();
+  });
+});

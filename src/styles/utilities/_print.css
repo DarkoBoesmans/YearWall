@@ -40,7 +40,9 @@
     break-after: avoid;
   }
 
-  /* To-do items are screen-only; the empty checkbox rows stay. */
+  /* To-do items and habit tracking are screen-only; the empty checkbox rows stay. */
+  .plan__habit-tick,
+  .plan__habit-count,
   .todo__list {
     display: none;
   }

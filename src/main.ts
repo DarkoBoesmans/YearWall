@@ -4,6 +4,7 @@ import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom
 import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
+import { quarterOf, toggleHabitDay } from './model/habits';
 import { removeTodo, toggleTodo } from './model/todos';
 import { createYearFrom, pickPreviousYear } from './model/new-year';
 import { renderPoster } from './render/poster';
@@ -227,15 +228,25 @@ stage.addEventListener(
 /** Clicks on interactive poster bits (tick, delete). Runs as a DocUpdate, so it never overwrites newer edits. */
 stage.addEventListener('click', (e) => {
   const target = e.target instanceof Element ? e.target.closest<HTMLElement>('.poster [data-action]') : null;
-  const id = target?.dataset['id'];
   const action = target?.dataset['action'];
-  if (!target || !id || !action) return;
+  if (!target || !action) return;
+  const id = target.dataset['id'];
+  const quarter = target.dataset['quarter'];
   e.stopImmediatePropagation(); // not a click-a-day
   e.preventDefault(); // the document decides the checkbox state, not the browser
-  if (action === 'todo-toggle') onChange((d) => toggleTodo(d, id));
-  else if (action === 'todo-delete') onChange((d) => removeTodo(d, id));
-  else return;
-  stage.querySelector<HTMLElement>(`.poster [data-action="${action}"][data-id="${CSS.escape(id)}"]`)?.focus();
+  let selector = `.poster [data-action="${action}"]`;
+  if (action === 'habit-toggle' && quarter) {
+    const today = todayIso();
+    onChange((d) => (d.plan.tracking && today.startsWith(`${d.year}-`) ? toggleHabitDay(d, quarterOf(today), today) : d));
+    selector += `[data-quarter="${CSS.escape(quarter)}"]`;
+  } else if (id && action === 'todo-toggle') {
+    onChange((d) => toggleTodo(d, id));
+    selector += `[data-id="${CSS.escape(id)}"]`;
+  } else if (id && action === 'todo-delete') {
+    onChange((d) => removeTodo(d, id));
+    selector += `[data-id="${CSS.escape(id)}"]`;
+  } else return;
+  stage.querySelector<HTMLElement>(selector)?.focus();
 });
 stage.addEventListener('click', (e) => {
   const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date], .week-grid__cell[data-date]') : null;

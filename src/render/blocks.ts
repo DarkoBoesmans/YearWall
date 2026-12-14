@@ -3,7 +3,7 @@ import { PUBLIC_HOLIDAY_COLOR, SCHOOL_HOLIDAY_COLOR } from '../core/marks';
 import type { IsoDate } from '../core/dates';
 import { FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
 import { MAX_SLOTS, type Adventure } from '../model/plan';
-import { QUARTERS } from '../model/habits';
+import { daysInQuarter, QUARTERS, quarterOf } from '../model/habits';
 import { todayList } from '../model/todos';
 
 function el(tag: string, className: string, text?: string): HTMLElement {
@@ -73,7 +73,7 @@ export function adventureDates(a: Adventure): string {
   return s.month === e.month ? `${s.day} – ${e.day} ${e.month}` : `${s.day} ${s.month} – ${e.day} ${e.month}`;
 }
 
-function planBody(doc: CalendarDocument): HTMLElement {
+function planBody(doc: CalendarDocument, today: IsoDate): HTMLElement {
   const { goal, adventures, habits } = doc.plan;
   const body = el('div', 'plan');
   const section = (label: string): HTMLElement => {
@@ -100,6 +100,18 @@ function planBody(doc: CalendarDocument): HTMLElement {
     for (const q of QUARTERS) {
       const row = el('div', 'plan__habit');
       row.append(el('span', 'plan__habit-key', q.toUpperCase()), el('span', 'plan__habit-text', habits.items[q]));
+      if (doc.plan.tracking) {
+        const n = daysInQuarter(doc.habitLog, q);
+        row.append(el('span', 'plan__habit-count', `${n} ${n === 1 ? 'day' : 'days'} this quarter`));
+        if (today.startsWith(`${doc.year}-`) && quarterOf(today) === q) {
+          const tick = el('button', 'plan__habit-tick', 'Done today');
+          tick.setAttribute('type', 'button');
+          tick.dataset['action'] = 'habit-toggle';
+          tick.dataset['quarter'] = q;
+          tick.setAttribute('aria-pressed', String(doc.habitLog[q].includes(today)));
+          row.append(tick);
+        }
+      }
       node.append(row);
     }
   }
@@ -170,7 +182,7 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
     for (let i = 0; i < lineCount; i++) lines.append(el('div', 'block__line'));
     body.append(lines);
     if (kind === 'notes') body.append(el('div', 'block__text', doc.notes));
-    if (kind === 'plan') body.append(planBody(doc));
+    if (kind === 'plan') body.append(planBody(doc, today));
     block.append(el('h2', 'block__title', titleOf(kind, doc)), body);
     root.append(block);
   }
