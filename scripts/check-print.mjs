@@ -604,8 +604,13 @@ try {
   await shoot(v4({ ...a1, theme: { preset: 'sea', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-sea.png');
   await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: { paper: '#e6efdf' }, monthColors: false, surfaces: false } }), 'surfaces-off-sage.png');
   await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-panel-swatches.png` });
+  await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'polish-a1.png');
+  await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'm', lines: 'wide' } }), 'polish-a4.png');
+  // all 8 presets as small tiles in one image
+  const tiles = [];
   for (const id of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
     await shoot(v4({ ...a1, theme: { preset: id, overrides: {}, monthColors: id !== 'ink', surfaces: true } }), `theme-${id}.png`);
+    tiles.push(await shotPage.locator('.poster').screenshot());
     if (id === 'night') {
       await shotPage.setViewportSize({ width: 1400, height: 3200 });
       await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-picker.png` });
@@ -613,6 +618,10 @@ try {
     }
   }
   await shoot(v4({ theme: { preset: 'ink', overrides: {}, monthColors: false } }), 'theme-ink.png');
+  const gridPage = await browser.newPage({ viewport: { width: 1600, height: 640 }, deviceScaleFactor: 2 });
+  await gridPage.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;background:#888">${tiles.map((t) => `<img style="width:100%" src="data:image/png;base64,${t.toString('base64')}">`).join('')}</body>`);
+  await gridPage.screenshot({ path: `${OUT}/theme-grid.png` });
+  await gridPage.close();
   await shotPage.close();
 
   // i) print set: one PDF, one page per period. window.print is stubbed (it cannot make a PDF here),
@@ -927,6 +936,28 @@ try {
   const kinds = await page.$$eval('.poster__blocks .block', (els) => els.map((e) => e.className.replace('block block--', '')));
   check('v3 seed migrates to the default blocks (plan, notes, legend, right)',
     kinds.join() === 'plan,notes,legend' && (await count('.poster__blocks--right')) === 1, kinds.join());
+
+  // paper readout under the zoom toolbar follows the paper setting and the bleed
+  await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
+  const readoutText = () => page.textContent('.sheet-stage__paper');
+  check('paper readout: A1 landscape', (await readoutText()) === 'A1 · 841 × 594 mm', await readoutText());
+  await page.check('[name=paper][value=A4]');
+  check('paper readout updates on a paper change (A4)', (await readoutText()) === 'A4 · 297 × 210 mm', await readoutText());
+  await page.check('[name=orientation][value=portrait]');
+  check('paper readout updates on an orientation change', (await readoutText()) === 'A4 · 210 × 297 mm', await readoutText());
+
+  // migration: a real v4 doc (no blocks.lines, no theme.surfaces) opens as v5 with the defaults
+  const v4doc = v4({ theme: { preset: 'soft', overrides: {}, monthColors: false } });
+  v4doc.version = 4;
+  delete v4doc.layout.blocks.lines;
+  delete v4doc.theme.surfaces;
+  await seed(v4doc);
+  check('v4 seed: Line spacing defaults to Normal', await page.locator('[name=lines][value=normal]').isChecked());
+  check('v4 seed: Colour surfaces defaults on', await page.getByLabel('Colour surfaces').isChecked());
+  await page.fill(TITLE, 'Migrated');
+  await page.waitForTimeout(400);
+  const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
+  check('v4 seed: saved back as version 5 with lines and surfaces', migrated.version === 5 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.surfaces === true, `v${migrated.version} ${migrated.layout?.blocks?.lines} ${migrated.theme?.surfaces}`);
 
   // equal white space (phase 4b): trim -> title cap top, grid left, content right, content bottom, all within 0.5 mm of the margin
   for (const paper of ['A4', 'A1']) {
