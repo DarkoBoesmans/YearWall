@@ -229,8 +229,23 @@ describe('occurrencesInYear', () => {
     expect(starts(daily('FREQ=MONTHLY;INTERVAL=24;BYMONTHDAY=30', '20260215'), 2040)).toEqual([]);
   });
 
+  it('treats absurd INTERVAL or COUNT as unsupported and returns promptly', () => {
+    for (const rrule of ['FREQ=MONTHLY;INTERVAL=1000000000', 'FREQ=YEARLY;INTERVAL=300000', 'FREQ=DAILY;COUNT=100001']) {
+      const { events, skippedRules } = parseIcal(wrap('DTSTART;VALUE=DATE:20260105', `RRULE:${rrule}`, 'SUMMARY:x'));
+      expect(skippedRules, rrule).toBe(1);
+      expect(occurrencesInYear(events[0] as IcalEvent, 2026)).toEqual([{ start: '2026-01-05', end: '2026-01-05' }]);
+    }
+  });
+
+  it('stops on a non-finite bound even if a rule slips through', () => {
+    const e: IcalEvent = { uid: 'x', summary: 'x', start: '2026-01-05', end: '2026-01-05', exdates: [], rule: { freq: 'MONTHLY', interval: 1e9 } };
+    const y: IcalEvent = { ...e, rule: { freq: 'YEARLY', interval: 300000 } };
+    expect(occurrencesInYear(e, 2030)).toEqual([]);
+    expect(occurrencesInYear(y, 2030)).toEqual([]);
+  });
+
   it('finds 29 February for YEARLY INTERVAL=4 from a non-leap start', () => {
-    const e = daily('FREQ=YEARLY;INTERVAL=4', '20250229'.replace('0229', '0301'));
+    const e = daily('FREQ=YEARLY;INTERVAL=4', '20250301');
     const feb = one('DTSTART;VALUE=DATE:20240229', 'RRULE:FREQ=YEARLY;INTERVAL=4', 'SUMMARY:x');
     expect(starts(feb, 2028)).toEqual(['2028-02-29']);
     expect(starts(feb, 2026)).toEqual([]);

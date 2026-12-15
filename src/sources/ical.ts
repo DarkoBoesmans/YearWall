@@ -97,6 +97,8 @@ function parseRule(value: string): IcalRule | null {
     if (key === 'WKST' && raw.toUpperCase() === 'MO') continue; // our weeks start on Monday anyway
     if (key === 'INTERVAL' || key === 'COUNT') {
       if (!/^\d+$/.test(raw) || Number(raw) < 1) return null;
+      if (key === 'INTERVAL' && Number(raw) > 1000) return null;
+      if (key === 'COUNT' && Number(raw) > 100000) return null;
       if (key === 'INTERVAL') rule.interval = Number(raw);
       else rule.count = Number(raw);
     } else if (key === 'UNTIL') {
@@ -227,7 +229,7 @@ function* candidates(event: IcalEvent, rule: IcalRule, yearEnd: number): Generat
       const index = month - 1 + n * rule.interval;
       const y = year + Math.floor(index / 12);
       const m = (index % 12) + 1;
-      if (Date.UTC(y, m - 1, 1) / DAY_MS > yearEnd) return; // every step counts, even skipped ones
+      if (!(Date.UTC(y, m - 1, 1) / DAY_MS <= yearEnd)) return; // every step counts, even skipped ones
       if (wanted > daysInMonth(y, m)) continue; // short month: no occurrence
       const candidate = toDay(toIsoDate(y, m, wanted));
       if (candidate >= startDay) yield candidate;
@@ -235,7 +237,7 @@ function* candidates(event: IcalEvent, rule: IcalRule, yearEnd: number): Generat
   } else {
     for (let n = 0; ; n++) {
       const y = year + n * rule.interval;
-      if (Date.UTC(y, month - 1, 1) / DAY_MS > yearEnd) return;
+      if (!(Date.UTC(y, month - 1, 1) / DAY_MS <= yearEnd)) return;
       if (day > daysInMonth(y, month)) continue; // 29 Feb in a non-leap year
       yield toDay(toIsoDate(y, month, day));
     }
