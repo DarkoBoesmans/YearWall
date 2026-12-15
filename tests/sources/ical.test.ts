@@ -293,10 +293,15 @@ describe('bounded expansion', () => {
     expect(days[0]).toBe('2027-01-04');
   });
 
-  it('clips an event length to 366 days', () => {
-    const event = one('DTSTART;VALUE=DATE:20250101', 'DTEND;VALUE=DATE:20271231', 'SUMMARY:x');
+  it('clips the length of a repeating event to 366 days', () => {
+    const event = one('DTSTART;VALUE=DATE:20250101', 'DTEND;VALUE=DATE:20271231', 'RRULE:FREQ=YEARLY', 'SUMMARY:x');
     const [range] = occurrencesInYear(event, 2025);
     expect(range?.end).toBe('2026-01-02');
+  });
+
+  it('keeps a long one-off event whole so it still fills the year', () => {
+    const event = one('DTSTART;VALUE=DATE:20240601', 'DTEND;VALUE=DATE:20270602', 'SUMMARY:x');
+    expect(occurrencesInYear(event, 2026)).toEqual([{ start: '2024-06-01', end: '2027-06-01' }]);
   });
 
   it('expands 200 daily 3-year events quickly', () => {

@@ -26,7 +26,7 @@ export class IcalError extends Error {
 }
 
 const MAX_OCCURRENCES = 1000;
-/** An event longer than this is clipped before expansion. */
+/** A repeating event longer than this is clipped before expansion. */
 const MAX_EVENT_DAYS = 366;
 export const MAX_ICAL_EVENTS = 5000;
 const DAY_MS = 86_400_000;
@@ -258,7 +258,8 @@ function* candidates(event: IcalEvent, rule: IcalRule, yearEnd: number, from: nu
 export function occurrencesInYear(event: IcalEvent, year: number): Array<{ start: IsoDate; end: IsoDate }> {
   const yearStart = toDay(toIsoDate(year, 1, 1));
   const yearEnd = toDay(toIsoDate(year, 12, 31));
-  const length = Math.min(toDay(event.end) - toDay(event.start), MAX_EVENT_DAYS);
+  const fullLength = toDay(event.end) - toDay(event.start);
+  const length = event.rule ? Math.min(fullLength, MAX_EVENT_DAYS) : fullLength; // a one-off is clipped to the year later, not shortened
   const excluded = new Set(event.exdates);
   const result: Array<{ start: IsoDate; end: IsoDate }> = [];
 
