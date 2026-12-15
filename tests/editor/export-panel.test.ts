@@ -87,3 +87,15 @@ describe('Print & export section', () => {
     expect(onImport).toHaveBeenCalledWith(file);
   });
 });
+
+describe('Open display mode link', () => {
+  it('opens display mode for the document year in a new tab', () => {
+    const { section, handle } = setup();
+    const link = section?.querySelector<HTMLAnchorElement>('a.editor__button');
+    expect(link?.textContent).toBe('Open display mode');
+    expect(link?.target).toBe('_blank');
+    expect(link?.getAttribute('href')).toContain('mode=display&year=2027');
+    handle.refresh(createDefaultDocument(2030));
+    expect(link?.getAttribute('href')).toContain('year=2030');
+  });
+});

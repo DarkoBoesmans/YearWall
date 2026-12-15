@@ -1,5 +1,6 @@
 import type { Paper } from '../core/paper';
 import { todayIso } from '../core/dates';
+import { displayUrl } from '../display/display';
 import { downloadJson } from '../export/json';
 import { WALLPAPER_TOO_LARGE, WALLPAPER_MAX, WALLPAPER_MIN, WALLPAPER_PRESETS, clampDimension, downloadPng, exportPng, pngFileName, type WallpaperSize } from '../export/png';
 import { SPLIT_LABELS, periodsFor, type SplitKind } from '../export/print-set';
@@ -265,6 +266,19 @@ export function mountExportPanel(
     note("Saves this year's calendar as a file. Import replaces the calendar of the file's year."),
   );
 
+  const displayBox = document.createElement('div');
+  displayBox.className = 'export-panel__display';
+  const displayLink = document.createElement('a');
+  displayLink.className = 'editor__button';
+  displayLink.target = '_blank';
+  displayLink.rel = 'noopener';
+  displayLink.textContent = 'Open display mode';
+  const syncDisplayLink = () => {
+    displayLink.href = displayUrl(new URL(window.location.pathname, window.location.origin).toString(), doc.year);
+  };
+  syncDisplayLink();
+  displayBox.append(displayLink, note('A fullscreen view for a wall screen. It follows changes made here.'));
+
   root.append(
     heading,
     paper.root,
@@ -277,11 +291,13 @@ export function mountExportPanel(
     printSetBox,
     wallpaperBox,
     backupBox,
+    displayBox,
   );
   return {
     root,
     refresh(next) {
       doc = structuredClone(next);
+      syncDisplayLink();
       poster = structuredClone(next.poster);
       paper.value = poster.paper;
       bleed.input.checked = poster.bleed.enabled;

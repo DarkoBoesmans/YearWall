@@ -1,7 +1,7 @@
 import { parseDocument, type CalendarDocument } from '../model/document';
 import type { Storage } from './storage';
 
-const DOC_PREFIX = 'yearwall:doc:';
+export const DOC_PREFIX = 'yearwall:doc:';
 const CORRUPT_PREFIX = 'yearwall:corrupt:';
 
 export class LocalStorageAdapter implements Storage {

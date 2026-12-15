@@ -1,0 +1,15 @@
+/* Display mode: the poster fills the screen on its paper colour; the cursor hides when idle. */
+.display {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.display--idle {
+  cursor: none;
+}
+
+.display__poster {
+  position: absolute;
+  transform-origin: top left;
+}
