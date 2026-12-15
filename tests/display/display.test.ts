@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { displayUrl, startDisplay, CURSOR_IDLE_MS } from '../../src/display/display';
+import {
+  displayUrl,
+  parseDisplayYear,
+  startDisplay,
+  CURSOR_IDLE_MS,
+} from '../../src/display/display';
 import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
 import { LocalStorageAdapter } from '../../src/storage/local-storage';
 
@@ -21,10 +26,22 @@ async function save(storage: LocalStorageAdapter, doc: CalendarDocument) {
 
 describe('displayUrl', () => {
   it('adds mode and year', () => {
-    expect(displayUrl('http://localhost:5173/YearWall/', 2026)).toBe('http://localhost:5173/YearWall/?mode=display&year=2026');
+    expect(displayUrl('http://localhost:5173/YearWall/', 2026)).toBe(
+      'http://localhost:5173/YearWall/?mode=display&year=2026',
+    );
   });
   it('replaces earlier values', () => {
-    expect(displayUrl('http://x.test/?mode=display&year=2020', 2026)).toBe('http://x.test/?mode=display&year=2026');
+    expect(displayUrl('http://x.test/?mode=display&year=2020', 2026)).toBe(
+      'http://x.test/?mode=display&year=2026',
+    );
+  });
+});
+
+describe('parseDisplayYear', () => {
+  it('accepts whole years in range only', () => {
+    expect(parseDisplayYear('2026')).toBe(2026);
+    for (const bad of [null, '', 'abc', '2026.5', '1899', '10000'])
+      expect(parseDisplayYear(bad)).toBeUndefined();
   });
 });
 
@@ -56,8 +73,12 @@ describe('startDisplay', () => {
     const h = parseFloat(poster?.style.getPropertyValue('--sheet-h') ?? '0') * (96 / 25.4);
     const scale = Math.min(window.innerWidth / w, window.innerHeight / h);
     expect(poster?.style.transform).toBe(`scale(${scale})`);
-    expect(parseFloat(poster?.style.left ?? 'x')).toBeCloseTo((window.innerWidth - w * scale) / 2, 3);
-    expect(parseFloat(poster?.style.top ?? 'x')).toBeCloseTo((window.innerHeight - h * scale) / 2, 3);
+    expect(parseFloat(poster?.style.left ?? 'x')).toBe(
+      Math.round((window.innerWidth - w * scale) / 2),
+    );
+    expect(parseFloat(poster?.style.top ?? 'x')).toBe(
+      Math.round((window.innerHeight - h * scale) / 2),
+    );
   });
 
   it('refits on resize', async () => {
@@ -93,7 +114,10 @@ describe('startDisplay', () => {
     const { root, storage } = setup(new Date(2026, 5, 10, 23, 59, 0));
     handle = startDisplay(root, storage, { year: 2026 });
     await flush();
-    const todayDate = () => root.querySelector<HTMLElement>('.year-grid__cell--today, .week-grid__cell--today')?.dataset['date'];
+    const todayDate = () =>
+      root.querySelector<HTMLElement>('.year-grid__cell--today, .week-grid__cell--today')?.dataset[
+        'date'
+      ];
     expect(todayDate()).toBe('2026-06-10');
     await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
     expect(todayDate()).toBe('2026-06-11');
@@ -120,5 +144,68 @@ describe('startDisplay', () => {
     handle.stop();
     expect(root.querySelector('.display')).toBeNull();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('wakes the cursor on touchstart and keydown', async () => {
+    const { root, storage } = setup();
+    handle = startDisplay(root, storage, { year: 2026 });
+    await flush();
+    const screen = root.querySelector('.display');
+    for (const event of [new Event('touchstart'), new KeyboardEvent('keydown', { key: 'a' })]) {
+      await vi.advanceTimersByTimeAsync(CURSOR_IDLE_MS);
+      expect(screen?.classList.contains('display--idle')).toBe(true);
+      window.dispatchEvent(event);
+      expect(screen?.classList.contains('display--idle')).toBe(false);
+    }
+  });
+
+  it('shows the default doc when another tab deletes the stored one', async () => {
+    const { root, storage } = setup();
+    const doc = createDefaultDocument(2026);
+    doc.title = 'Stored';
+    await save(storage, doc);
+    handle = startDisplay(root, storage, { year: 2026 });
+    await flush();
+    localStorage.removeItem('yearwall:doc:2026');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'yearwall:doc:2026' }));
+    await flush();
+    expect(root.querySelector('.poster__title')?.textContent).toBe(
+      createDefaultDocument(2026).title,
+    );
+  });
+
+  it('rounds the poster position', async () => {
+    const { root, storage } = setup();
+    handle = startDisplay(root, storage, { year: 2026 });
+    await flush();
+    const poster = root.querySelector<HTMLElement>('.poster');
+    expect(Number.isInteger(parseFloat(poster?.style.left ?? 'x'))).toBe(true);
+    expect(Number.isInteger(parseFloat(poster?.style.top ?? 'x'))).toBe(true);
+  });
+
+  it('follows the new year after 31 Dec when no year is given', async () => {
+    const { root, storage } = setup(new Date(2026, 11, 31, 23, 59, 0));
+    const next = createDefaultDocument(2027);
+    next.title = 'Next year';
+    await save(storage, next);
+    handle = startDisplay(root, storage);
+    await flush();
+    expect(root.querySelector('.poster__title')?.textContent).not.toBe('Next year');
+    await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+    expect(root.querySelector('.poster__title')?.textContent).toBe('Next year');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'yearwall:doc:2027' }));
+    await flush();
+    expect(root.querySelector('.poster__title')?.textContent).toBe('Next year');
+  });
+
+  it('keeps a given year after 31 Dec', async () => {
+    const { root, storage } = setup(new Date(2026, 11, 31, 23, 59, 0));
+    const doc = createDefaultDocument(2026);
+    doc.title = 'This year';
+    await save(storage, doc);
+    handle = startDisplay(root, storage, { year: 2026 });
+    await flush();
+    await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+    expect(root.querySelector('.poster__title')?.textContent).toBe('This year');
   });
 });

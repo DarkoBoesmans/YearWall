@@ -1,5 +1,5 @@
 import './styles/main.css';
-import { startDisplay } from './display/display';
+import { parseDisplayYear, startDisplay } from './display/display';
 import { LocalStorageAdapter } from './storage/local-storage';
 import type { Storage } from './storage/storage';
 
@@ -14,8 +14,11 @@ if (params.get('mode') === 'display') {
   } catch {
     storage = null; // localStorage blocked: the display shows an empty calendar
   }
-  const year = Number(params.get('year'));
-  startDisplay(root, storage, Number.isInteger(year) && year >= 1900 && year <= 9999 ? { year } : {});
+  const year = parseDisplayYear(params.get('year'));
+  startDisplay(root, storage, year === undefined ? {} : { year });
 } else {
-  void import('./editor-app');
+  import('./editor-app').catch(() => {
+    const app = document.getElementById('app');
+    if (app) app.textContent = 'YearWall could not load. Reload the page.';
+  });
 }

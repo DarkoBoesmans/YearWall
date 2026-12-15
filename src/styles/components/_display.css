@@ -12,4 +12,7 @@
 .display__poster {
   position: absolute;
   transform-origin: top left;
+  background: var(
+    --color-paper
+  ); /* the base .poster is white and would show as a hairline at fractional scales */
 }

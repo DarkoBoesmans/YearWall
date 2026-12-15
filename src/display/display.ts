@@ -6,6 +6,7 @@ import type { Storage } from '../storage/storage';
 import { themeVars } from '../themes/theme';
 
 export const CURSOR_IDLE_MS = 3000;
+const WAKE_EVENTS = ['mousemove', 'touchstart', 'keydown'] as const;
 const MM_PER_INCH = 25.4;
 const CSS_PX_PER_INCH = 96;
 /** Margin after midnight so the new day is certainly reached when the timer fires. */
@@ -15,6 +16,14 @@ export interface DisplayOptions {
   year?: number;
   now?: () => Date;
   win?: Window;
+}
+
+/** The `year` URL parameter: a whole year from 1900 to 9999, else undefined. */
+export function parseDisplayYear(value: string | null): number | undefined {
+  const year = Number(value);
+  return value !== null && value !== '' && Number.isInteger(year) && year >= 1900 && year <= 9999
+    ? year
+    : undefined;
 }
 
 /** `…?mode=display&year=2026`: the wall view of one year. */
@@ -31,10 +40,14 @@ function msUntilMidnight(now: Date): number {
 }
 
 /** Read-only wall view: the poster fitted to the viewport, kept current without a reload. */
-export function startDisplay(root: HTMLElement, storage: Storage | null, opts: DisplayOptions = {}): { stop(): void } {
+export function startDisplay(
+  root: HTMLElement,
+  storage: Storage | null,
+  opts: DisplayOptions = {},
+): { stop(): void } {
   const win = opts.win ?? window;
   const now = opts.now ?? (() => new Date());
-  const year = opts.year ?? now().getFullYear();
+  let year = opts.year ?? now().getFullYear();
 
   const screen = document.createElement('div');
   screen.className = 'display';
@@ -51,14 +64,17 @@ export function startDisplay(root: HTMLElement, storage: Storage | null, opts: D
     const w = parseFloat(poster.style.getPropertyValue('--sheet-w')) * pxPerMm;
     const h = parseFloat(poster.style.getPropertyValue('--sheet-h')) * pxPerMm;
     const scale = Math.min(win.innerWidth / w, win.innerHeight / h);
-    poster.style.left = `${(win.innerWidth - w * scale) / 2}px`;
-    poster.style.top = `${(win.innerHeight - h * scale) / 2}px`;
+    poster.style.left = `${Math.round((win.innerWidth - w * scale) / 2)}px`;
+    poster.style.top = `${Math.round((win.innerHeight - h * scale) / 2)}px`;
     poster.style.transform = `scale(${scale})`;
   }
 
   function render(): void {
     // No bleed and no crop marks: the wall shows the finished page. Same hide rule as the PNG wallpaper.
-    const plain: CalendarDocument = { ...doc, poster: { ...doc.poster, bleed: { ...doc.poster.bleed, enabled: false }, cropMarks: false } };
+    const plain: CalendarDocument = {
+      ...doc,
+      poster: { ...doc.poster, bleed: { ...doc.poster.bleed, enabled: false }, cropMarks: false },
+    };
     const poster = renderPoster(plain, todayIso(now()));
     poster.classList.add('poster--capture', 'display__poster');
     screen.style.background = themeVars(plain.theme)['--color-paper'] ?? '#ffffff';
@@ -72,16 +88,23 @@ export function startDisplay(root: HTMLElement, storage: Storage | null, opts: D
     try {
       loaded = (await storage?.load(year)) ?? null;
     } catch {
-      loaded = null; // keep showing what we have
+      if (!stopped && mine === token) render(); // unreadable: keep showing what we have
+      return;
     }
     if (stopped || mine !== token) return;
-    if (loaded) doc = loaded;
+    doc = loaded ?? createDefaultDocument(year); // deleted elsewhere: show a fresh year, not a stale one
     render();
   }
 
   function scheduleMidnight(): void {
     win.clearTimeout(midnightTimer);
     midnightTimer = win.setTimeout(() => {
+      const current = now().getFullYear();
+      if (opts.year === undefined && current !== year) {
+        year = current; // New Year's night on a wall screen without a fixed year
+        doc = createDefaultDocument(year);
+        void load();
+      }
       render();
       scheduleMidnight();
     }, msUntilMidnight(now()));
@@ -104,7 +127,7 @@ export function startDisplay(root: HTMLElement, storage: Storage | null, opts: D
 
   win.addEventListener('storage', onStorage);
   win.addEventListener('resize', onResize);
-  win.addEventListener('mousemove', armIdle);
+  for (const type of WAKE_EVENTS) win.addEventListener(type, armIdle);
   void load();
   scheduleMidnight();
   armIdle();
@@ -114,7 +137,7 @@ export function startDisplay(root: HTMLElement, storage: Storage | null, opts: D
       stopped = true;
       win.removeEventListener('storage', onStorage);
       win.removeEventListener('resize', onResize);
-      win.removeEventListener('mousemove', armIdle);
+      for (const type of WAKE_EVENTS) win.removeEventListener(type, armIdle);
       win.clearTimeout(midnightTimer);
       win.clearTimeout(idleTimer);
       screen.remove();

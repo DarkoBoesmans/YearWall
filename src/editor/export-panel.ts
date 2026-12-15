@@ -2,7 +2,17 @@ import type { Paper } from '../core/paper';
 import { todayIso } from '../core/dates';
 import { displayUrl } from '../display/display';
 import { downloadJson } from '../export/json';
-import { WALLPAPER_TOO_LARGE, WALLPAPER_MAX, WALLPAPER_MIN, WALLPAPER_PRESETS, clampDimension, downloadPng, exportPng, pngFileName, type WallpaperSize } from '../export/png';
+import {
+  WALLPAPER_TOO_LARGE,
+  WALLPAPER_MAX,
+  WALLPAPER_MIN,
+  WALLPAPER_PRESETS,
+  clampDimension,
+  downloadPng,
+  exportPng,
+  pngFileName,
+  type WallpaperSize,
+} from '../export/png';
 import { SPLIT_LABELS, periodsFor, type SplitKind } from '../export/print-set';
 import { MAX_BLEED_MM, type CalendarDocument } from '../model/document';
 import { choiceGroup } from './choice';
@@ -106,7 +116,10 @@ export function mountExportPanel(
   });
   bleedMm.addEventListener('change', () => {
     const n = Number(bleedMm.value);
-    const clamped = bleedMm.value.trim() === '' || !Number.isFinite(n) ? poster.bleed.mm : Math.min(MAX_BLEED_MM, Math.max(0, n));
+    const clamped =
+      bleedMm.value.trim() === '' || !Number.isFinite(n)
+        ? poster.bleed.mm
+        : Math.min(MAX_BLEED_MM, Math.max(0, n));
     bleedMm.value = String(clamped);
     if (clamped !== poster.bleed.mm) setBleedMm(clamped);
   });
@@ -211,13 +224,22 @@ export function mountExportPanel(
   wallpaperStatus.hidden = true;
   wallpaperStatus.setAttribute('aria-live', 'polite');
   wallpaperButton.addEventListener('click', async () => {
-    const target = sizeChoice === 'custom' ? { w: clampDimension(Number(dimensionInputs.w?.value ?? custom.w)), h: clampDimension(Number(dimensionInputs.h?.value ?? custom.h)) } : (WALLPAPER_PRESETS.find((s) => sizeKey(s) === sizeChoice) ?? { w: 1920, h: 1080 });
+    const target =
+      sizeChoice === 'custom'
+        ? {
+            w: clampDimension(Number(dimensionInputs.w?.value ?? custom.w)),
+            h: clampDimension(Number(dimensionInputs.h?.value ?? custom.h)),
+          }
+        : (WALLPAPER_PRESETS.find((s) => sizeKey(s) === sizeChoice) ?? { w: 1920, h: 1080 });
     const snapshot = structuredClone(doc);
     wallpaperButton.disabled = true;
     wallpaperButton.textContent = 'Rendering\u2026';
     wallpaperStatus.hidden = true;
     try {
-      downloadPng(await exportPng(snapshot, target, todayIso()), pngFileName(snapshot.year, target));
+      downloadPng(
+        await exportPng(snapshot, target, todayIso()),
+        pngFileName(snapshot.year, target),
+      );
     } catch {
       wallpaperStatus.textContent = WALLPAPER_TOO_LARGE;
       wallpaperStatus.hidden = false;
@@ -274,10 +296,16 @@ export function mountExportPanel(
   displayLink.rel = 'noopener';
   displayLink.textContent = 'Open display mode';
   const syncDisplayLink = () => {
-    displayLink.href = displayUrl(new URL(window.location.pathname, window.location.origin).toString(), doc.year);
+    displayLink.href = displayUrl(
+      new URL(window.location.pathname, window.location.origin).toString(),
+      doc.year,
+    );
   };
   syncDisplayLink();
-  displayBox.append(displayLink, note('A fullscreen view for a wall screen. It follows changes made here.'));
+  displayBox.append(
+    displayLink,
+    note('A fullscreen view for a wall screen. It follows changes made here.'),
+  );
 
   root.append(
     heading,

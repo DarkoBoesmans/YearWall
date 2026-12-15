@@ -38,7 +38,9 @@ describe('Print & export section', () => {
     const { root, section } = setup();
     const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
     expect(headings.indexOf('Print & export')).toBe(headings.indexOf('Theme') + 1);
-    const names = [...(section?.querySelectorAll<HTMLInputElement>('input') ?? [])].map((i) => i.name);
+    const names = [...(section?.querySelectorAll<HTMLInputElement>('input') ?? [])].map(
+      (i) => i.name,
+    );
     const first = (n: string) => names.indexOf(n);
     expect(first('paper')).toBeGreaterThanOrEqual(0);
     expect(first('paper')).toBeLessThan(first('bleed'));
@@ -46,7 +48,12 @@ describe('Print & export section', () => {
     expect(first('bleedMm')).toBeLessThan(first('cropMarks'));
     expect(first('cropMarks')).toBeLessThan(first('split'));
     const buttons = [...(section?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
-    expect(buttons).toEqual(['Print poster', 'Print set (12 pages)', 'Download PNG', 'Export JSON']);
+    expect(buttons).toEqual([
+      'Print poster',
+      'Print set (12 pages)',
+      'Download PNG',
+      'Export JSON',
+    ]);
     expect(section?.textContent).toContain('Best in Chrome or Edge');
   });
 
@@ -71,7 +78,9 @@ describe('Print & export section', () => {
 
   it('has a Backup subsection with the exact hint and file input', () => {
     const { section } = setup();
-    expect(section?.textContent).toContain("Saves this year's calendar as a file. Import replaces the calendar of the file's year.");
+    expect(section?.textContent).toContain(
+      "Saves this year's calendar as a file. Import replaces the calendar of the file's year.",
+    );
     const input = section?.querySelector<HTMLInputElement>('input[type=file]');
     expect(input?.accept).toBe('.json,application/json');
     expect(section?.textContent).toContain('Import JSON');
