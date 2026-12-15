@@ -299,3 +299,19 @@ describe('linePitchMm', () => {
     expect(linePitchMm(5, 12)).toEqual({ rows: 1, pitchMm: 5 });
   });
 });
+
+describe('block pitch with a tall legend', () => {
+  it('never goes negative when the legend eats the whole stack', () => {
+    const many = structuredClone(doc);
+    many.sources.ical = Array.from({ length: 40 }, (_, i) => ({
+      id: `s${i}`, name: `Source ${i}`, categoryId: 'event', enabled: true,
+      origin: { kind: 'file' as const, fileName: `s${i}.ics` }, events: [], fetchedAt: null, skippedRules: 0,
+    }));
+    const poster = renderPoster(many, '2027-03-04');
+    const pitches = [...poster.querySelectorAll<HTMLElement>('.block')]
+      .map((b) => b.style.getPropertyValue('--block-pitch'))
+      .filter((v) => v !== '');
+    expect(pitches.length).toBeGreaterThan(0);
+    for (const v of pitches) expect(parseFloat(v)).toBeGreaterThanOrEqual(0);
+  });
+});

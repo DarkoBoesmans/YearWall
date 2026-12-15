@@ -92,7 +92,7 @@ function bodyMm(doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo' |
   const legendMm = items.includes('legend') ? g.titleMm + legendRows(doc).length * g.pitchMm : 0;
   const free = g.heightMm - (items.length - 1) * g.gapMm - legendMm;
   const grow = items.reduce((sum, k) => sum + (k === 'legend' ? 0 : GROW[k]), 0);
-  return (free * GROW[kind]) / grow - g.titleMm;
+  return Math.max(0, (free * GROW[kind]) / grow - g.titleMm);
 }
 
 /** Whole rows of at least `minPitchMm` that fit `bodyMm`, with the pitch stretched so the last row ends on the body's bottom edge. */
