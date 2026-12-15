@@ -1126,6 +1126,53 @@ try {
     }
   }
 
+  // PNG wallpaper: exact size, opaque, corners take the paper colour, the poster sits in the middle
+  const wallpaper = async (label, file, pick) => {
+    if (pick) await pick();
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('button:has-text("Download PNG")')]);
+    const path = `${OUT}/${file}`;
+    await download.saveAs(path);
+    const bytes = readFileSync(path);
+    const signature = bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
+    const size = { w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) };
+    const paperColour = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.background = getComputedStyle(document.querySelector('.poster')).getPropertyValue('--color-paper').trim();
+      document.body.append(probe);
+      const rgb = getComputedStyle(probe).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
+      probe.remove();
+      return rgb;
+    });
+    const pixels = await page.evaluate(async (b64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${b64}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+      return { corner: at(0, 0), far: at(image.width - 1, image.height - 1), centre: at(Math.floor(image.width / 2), Math.floor(image.height / 2)) };
+    }, bytes.toString('base64'));
+    return { label, path, signature, size, paperColour, ...pixels };
+  };
+  const wallpaperChecks = (r, w, h) => {
+    const near = (px) => px[3] === 255 && px.slice(0, 3).every((v, i) => Math.abs(v - r.paperColour[i]) <= 2);
+    check(`wallpaper ${r.label}: a PNG of exactly ${w}x${h}`, r.signature && r.size.w === w && r.size.h === h, JSON.stringify(r.size));
+    check(`wallpaper ${r.label}: centre pixel is not transparent`, r.centre[3] === 255, JSON.stringify(r.centre));
+    check(`wallpaper ${r.label}: corner pixels equal the paper colour`, near(r.corner) && near(r.far), `${JSON.stringify(r.corner)} ${JSON.stringify(r.far)} vs ${JSON.stringify(r.paperColour)}`);
+  };
+  for (const [preset, file] of [['paper', 'p5-wallpaper-1920.png'], ['wine', 'p5-wallpaper-wine-1920.png']]) {
+    await seed(v4({ theme: { preset, overrides: {}, monthColors: false } }));
+    wallpaperChecks(await wallpaper(preset, file), 1920, 1080);
+  }
+  await seed(v4({ theme: { preset: 'paper', overrides: {}, monthColors: false } }));
+  await page.check('[name=wallpaperSize][value=custom]');
+  await page.fill('[name=width]', '1000');
+  await page.fill('[name=height]', '1000');
+  wallpaperChecks(await wallpaper('custom 1000x1000', 'p5-wallpaper-custom.png'), 1000, 1000);
+
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
   await browser?.close();

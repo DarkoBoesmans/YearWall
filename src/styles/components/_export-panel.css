@@ -19,6 +19,25 @@
   margin-top: 0.75rem;
 }
 
+.export-panel__wallpaper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.export-panel__custom {
+  display: flex;
+  gap: var(--space-s);
+}
+
+.export-panel__dimension {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+
 .export-panel__backup {
   display: flex;
   flex-direction: column;

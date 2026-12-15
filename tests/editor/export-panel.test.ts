@@ -46,7 +46,7 @@ describe('Print & export section', () => {
     expect(first('bleedMm')).toBeLessThan(first('cropMarks'));
     expect(first('cropMarks')).toBeLessThan(first('split'));
     const buttons = [...(section?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
-    expect(buttons).toEqual(['Print poster', 'Print set (12 pages)', 'Export JSON']);
+    expect(buttons).toEqual(['Print poster', 'Print set (12 pages)', 'Download PNG', 'Export JSON']);
     expect(section?.textContent).toContain('Best in Chrome or Edge');
   });
 

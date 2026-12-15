@@ -1,5 +1,7 @@
 import type { Paper } from '../core/paper';
+import { todayIso } from '../core/dates';
 import { downloadJson } from '../export/json';
+import { WALLPAPER_MAX, WALLPAPER_MIN, WALLPAPER_PRESETS, clampDimension, downloadPng, exportPng, pngFileName, type WallpaperSize } from '../export/png';
 import { SPLIT_LABELS, periodsFor, type SplitKind } from '../export/print-set';
 import { MAX_BLEED_MM, type CalendarDocument } from '../model/document';
 import { choiceGroup } from './choice';
@@ -151,6 +153,84 @@ export function mountExportPanel(
     note('One PDF with one page per period, to print everything at once.'),
   );
 
+  const wallpaperBox = document.createElement('div');
+  wallpaperBox.className = 'export-panel__wallpaper';
+  const wallpaperHeading = document.createElement('h4');
+  wallpaperHeading.className = 'editor__label';
+  wallpaperHeading.textContent = 'Wallpaper (PNG)';
+  type SizeChoice = string;
+  const sizeLabel = (s: WallpaperSize) => `${s.w} \u00d7 ${s.h}`;
+  const sizeKey = (s: WallpaperSize) => `${s.w}x${s.h}`;
+  let sizeChoice: SizeChoice = sizeKey(WALLPAPER_PRESETS[0] ?? { w: 1920, h: 1080 });
+  const custom: WallpaperSize = { w: 1920, h: 1080 };
+  const sizeGroup = choiceGroup<SizeChoice>(
+    'wallpaperSize',
+    'Size',
+    [
+      ...WALLPAPER_PRESETS.map((s) => ({ value: sizeKey(s), label: sizeLabel(s) })),
+      { value: 'custom', label: 'Custom' },
+    ],
+    sizeChoice,
+    (value) => {
+      sizeChoice = value;
+      customRow.hidden = value !== 'custom';
+    },
+  );
+  const dimension = (name: 'width' | 'height', label: string, key: 'w' | 'h') => {
+    const wrap = document.createElement('label');
+    wrap.className = 'export-panel__dimension';
+    const text = document.createElement('span');
+    text.className = 'editor__label';
+    text.textContent = label;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.name = name;
+    input.className = 'editor__input';
+    input.min = String(WALLPAPER_MIN);
+    input.max = String(WALLPAPER_MAX);
+    input.value = String(custom[key]);
+    input.addEventListener('change', () => {
+      custom[key] = clampDimension(Number(input.value));
+      input.value = String(custom[key]);
+    });
+    wrap.append(text, input);
+    return wrap;
+  };
+  const customRow = document.createElement('div');
+  customRow.className = 'export-panel__custom';
+  customRow.hidden = true;
+  customRow.append(dimension('width', 'Width', 'w'), dimension('height', 'Height', 'h'));
+  const wallpaperButton = document.createElement('button');
+  wallpaperButton.type = 'button';
+  wallpaperButton.className = 'editor__button';
+  wallpaperButton.textContent = 'Download PNG';
+  const wallpaperStatus = note('');
+  wallpaperStatus.hidden = true;
+  wallpaperButton.addEventListener('click', async () => {
+    const target = sizeChoice === 'custom' ? { ...custom } : (WALLPAPER_PRESETS.find((s) => sizeKey(s) === sizeChoice) ?? { w: 1920, h: 1080 });
+    const snapshot = structuredClone(doc);
+    wallpaperButton.disabled = true;
+    wallpaperButton.textContent = 'Rendering\u2026';
+    wallpaperStatus.hidden = true;
+    try {
+      downloadPng(await exportPng(snapshot, target, todayIso()), pngFileName(snapshot.year, target));
+    } catch {
+      wallpaperStatus.textContent = 'The wallpaper could not be created.';
+      wallpaperStatus.hidden = false;
+    } finally {
+      wallpaperButton.disabled = false;
+      wallpaperButton.textContent = 'Download PNG';
+    }
+  });
+  wallpaperBox.append(
+    wallpaperHeading,
+    sizeGroup.root,
+    customRow,
+    wallpaperButton,
+    wallpaperStatus,
+    note('Fits the poster on your screen size; empty space takes the paper colour.'),
+  );
+
   const backupBox = document.createElement('div');
   backupBox.className = 'export-panel__backup';
   const backupHeading = document.createElement('h4');
@@ -192,6 +272,7 @@ export function mountExportPanel(
     print,
     note('Best in Chrome or Edge — choose Save as PDF.'),
     printSetBox,
+    wallpaperBox,
     backupBox,
   );
   return {
