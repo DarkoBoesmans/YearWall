@@ -98,7 +98,24 @@ describe('Print & export section', () => {
 });
 
 describe('Open display mode link', () => {
+  it('leaves out the year for the current year so a wall screen follows New Year', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 10, 12, 0, 0));
+    try {
+      const { section, handle } = setup();
+      const link = section?.querySelector<HTMLAnchorElement>('a.editor__button');
+      expect(link?.getAttribute('href')).toContain('year=2027');
+      handle.refresh(createDefaultDocument(2026));
+      expect(link?.getAttribute('href')).toContain('mode=display');
+      expect(link?.getAttribute('href')).not.toContain('year=');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('opens display mode for the document year in a new tab', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 10, 12, 0, 0));
     const { section, handle } = setup();
     const link = section?.querySelector<HTMLAnchorElement>('a.editor__button');
     expect(link?.textContent).toBe('Open display mode');
@@ -106,5 +123,6 @@ describe('Open display mode link', () => {
     expect(link?.getAttribute('href')).toContain('mode=display&year=2027');
     handle.refresh(createDefaultDocument(2030));
     expect(link?.getAttribute('href')).toContain('year=2030');
+    vi.useRealTimers();
   });
 });

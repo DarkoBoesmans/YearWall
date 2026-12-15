@@ -298,7 +298,7 @@ export function mountExportPanel(
   const syncDisplayLink = () => {
     displayLink.href = displayUrl(
       new URL(window.location.pathname, window.location.origin).toString(),
-      doc.year,
+      doc.year === new Date().getFullYear() ? undefined : doc.year,
     );
   };
   syncDisplayLink();
