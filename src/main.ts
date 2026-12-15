@@ -10,7 +10,7 @@ if (params.get('mode') === 'display') {
   if (!root) throw new Error('Missing #app');
   let storage: Storage | null;
   try {
-    storage = new LocalStorageAdapter();
+    storage = new LocalStorageAdapter(window.localStorage, { readOnly: true });
   } catch {
     storage = null; // localStorage blocked: the display shows an empty calendar
   }

@@ -9,8 +9,12 @@ export class LocalStorageAdapter implements Storage {
   /** True when the most recent load() found unreadable data and set it aside. */
   lastLoadWasCorrupt = false;
 
-  constructor(store: globalThis.Storage = window.localStorage) {
+  /** A viewer (display mode) never writes: unreadable data is reported through lastLoadWasCorrupt and left in place. */
+  private readonly readOnly: boolean;
+
+  constructor(store: globalThis.Storage = window.localStorage, options: { readOnly?: boolean } = {}) {
     this.store = store;
+    this.readOnly = options.readOnly ?? false;
   }
 
   listYears(): Promise<number[]> {
@@ -56,6 +60,7 @@ export class LocalStorageAdapter implements Storage {
 
   private quarantine(year: number, key: string, raw: string): void {
     this.lastLoadWasCorrupt = true;
+    if (this.readOnly) return;
     try {
       this.store.setItem(`${CORRUPT_PREFIX}${year}:${Date.now()}`, raw);
       this.store.removeItem(key);

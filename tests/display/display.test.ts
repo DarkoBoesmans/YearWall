@@ -40,7 +40,7 @@ describe('displayUrl', () => {
 describe('parseDisplayYear', () => {
   it('accepts whole years in range only', () => {
     expect(parseDisplayYear('2026')).toBe(2026);
-    for (const bad of [null, '', 'abc', '2026.5', '1899', '10000'])
+    for (const bad of [null, '', 'abc', '2026.5', '1899', '2201', '9999'])
       expect(parseDisplayYear(bad)).toBeUndefined();
   });
 });
@@ -137,6 +137,29 @@ describe('startDisplay', () => {
     expect(screen?.classList.contains('display--idle')).toBe(true);
   });
 
+  it('re-checks the date when the tab becomes visible again', async () => {
+    const { root, storage } = setup(new Date(2026, 5, 10, 12, 0, 0));
+    handle = startDisplay(root, storage, { year: 2026 });
+    await flush();
+    const todayDate = () =>
+      root.querySelector<HTMLElement>('.year-grid__cell--today, .week-grid__cell--today')?.dataset['date'];
+    expect(todayDate()).toBe('2026-06-10');
+    vi.setSystemTime(new Date(2026, 5, 12, 8, 0, 0)); // the machine slept through midnight
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(todayDate()).toBe('2026-06-12');
+  });
+
+  it('re-checks the date on a 60 s interval', async () => {
+    const { root, storage } = setup(new Date(2026, 5, 10, 12, 0, 0));
+    handle = startDisplay(root, storage, { year: 2026 });
+    await flush();
+    const todayDate = () =>
+      root.querySelector<HTMLElement>('.year-grid__cell--today, .week-grid__cell--today')?.dataset['date'];
+    vi.setSystemTime(new Date(2026, 5, 12, 8, 0, 0));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(todayDate()).toBe('2026-06-12');
+  });
+
   it('stop removes the view and the timers', async () => {
     const { root, storage } = setup();
     handle = startDisplay(root, storage, { year: 2026 });
@@ -157,6 +180,23 @@ describe('startDisplay', () => {
       window.dispatchEvent(event);
       expect(screen?.classList.contains('display--idle')).toBe(false);
     }
+  });
+
+  it('keeps the last good doc and writes nothing when the stored doc is from a newer version', async () => {
+    const { root } = setup();
+    const storage = new LocalStorageAdapter(localStorage, { readOnly: true });
+    const doc = createDefaultDocument(2026);
+    doc.title = 'Good';
+    await storage.save(doc);
+    handle = startDisplay(root, storage, { year: 2026 });
+    await flush();
+    const newer = JSON.stringify({ ...doc, title: 'Future', version: 999 });
+    localStorage.setItem('yearwall:doc:2026', newer);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'yearwall:doc:2026' }));
+    await flush();
+    expect(root.querySelector('.poster__title')?.textContent).toBe('Good');
+    expect(localStorage.getItem('yearwall:doc:2026')).toBe(newer);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('yearwall:corrupt:'))).toEqual([]);
   });
 
   it('shows the default doc when another tab deletes the stored one', async () => {

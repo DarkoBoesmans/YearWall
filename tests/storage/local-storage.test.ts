@@ -99,3 +99,15 @@ describe('LocalStorageAdapter', () => {
     expect(adapter.lastLoadWasCorrupt).toBe(false);
   });
 });
+
+describe('LocalStorageAdapter readOnly', () => {
+  it('reports unreadable data without quarantining or removing it', async () => {
+    const store = new MemoryStore();
+    store.setItem('yearwall:doc:2026', '{not json');
+    const adapter = new LocalStorageAdapter(store, { readOnly: true });
+    expect(await adapter.load(2026)).toBeNull();
+    expect(adapter.lastLoadWasCorrupt).toBe(true);
+    expect(store.getItem('yearwall:doc:2026')).toBe('{not json');
+    expect(store.length).toBe(1);
+  });
+});
