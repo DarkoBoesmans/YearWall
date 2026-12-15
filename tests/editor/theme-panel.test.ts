@@ -27,18 +27,24 @@ describe('theme panel', () => {
     const { root, q } = setup();
     const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
     expect(headings.slice(0, 5)).toEqual(['Poster settings', 'Layout', 'Blocks', 'Year plan', 'Theme']);
-    const labels = [...root.querySelectorAll('.theme-panel input[name=theme-preset] + .choice__label')].map((l) => l.textContent);
+    const labels = [...root.querySelectorAll('.theme-panel input[name=theme-preset] + .choice__label')].map((l) => l.textContent?.replace(/^.*?(Paper|Wine|Forest|Navy|Ochre|Blush|Spectrum|Sand)$/, '$1'));
     expect(labels).toEqual(['Paper', 'Wine', 'Forest', 'Navy', 'Ochre', 'Blush', 'Spectrum', 'Sand']);
     const fields = [...root.querySelectorAll('.theme-panel .editor__label')].map((l) => l.textContent);
     expect(fields).toEqual(['Paper', 'Ink', 'Accent', 'Weekend', 'Title size', 'Day number size']);
     expect(q('.theme-panel__reset').textContent).toBe('Reset to preset');
   });
 
-  it('the preset picker is a grid of eight radio cards with a mini preview', () => {
+  it('the preset picker is a grid of eight radio cards, each with a sample of its labels', () => {
     const { root } = setup();
-    expect(root.querySelectorAll('.theme-panel input[name=theme-preset]')).toHaveLength(8);
+    const radios = root.querySelectorAll('.theme-panel input[name=theme-preset]');
+    expect(radios).toHaveLength(8);
     expect(root.querySelector('input[name=theme-preset]')?.closest('.choice')?.classList.contains('choice--grid')).toBe(true);
-    expect(root.querySelectorAll('input[name=theme-preset] + .choice__label .choice__chip')).toHaveLength(8 * 3);
+    const samples = [...root.querySelectorAll<HTMLElement>('input[name=theme-preset] + .choice__label .choice__sample')];
+    expect(samples).toHaveLength(8);
+    expect(samples.every((s) => (s.textContent ?? '') !== '' && s.style.backgroundColor !== '')).toBe(true);
+    // The sample is set in the preset's own label typography.
+    expect(samples[6]?.querySelector<HTMLElement>('.choice__sample-label')?.style.getPropertyValue('font-stretch')).toBe('condensed');
+    expect(samples[4]?.querySelector<HTMLElement>('.choice__sample-label')?.style.getPropertyValue('text-transform')).toBe('lowercase');
   });
 
   it('shows the dark paper note for Wine and not for Paper; it is quiet, not a warning', () => {
@@ -69,9 +75,10 @@ describe('theme panel', () => {
     expect(root.textContent).not.toContain('Colour surfaces');
   });
 
-  it('shows the effective colour values', () => {
+  it('shows the effective colour values, the weekend shade included', () => {
     const { q } = setup();
     expect(q<HTMLInputElement>('input[name=theme-paper]').value).toBe('#ffffff');
+    expect(q<HTMLInputElement>('input[name=theme-weekend]').value).toBe('#eeeeee');
   });
 
   it('a preset switch clears overrides and keeps Colour per month, Spectrum turns it on', () => {

@@ -1,14 +1,53 @@
 export interface ChoiceOption<T extends string> {
   value: T;
   label: string;
-  /** Optional colour chips shown above the label (preset cards). */
+  /** Optional colour chips shown above the label. */
   swatch?: readonly string[];
+  /** Optional mini sheet shown above the label (preset cards): a month name on its colour, beside two hairlines. */
+  sample?: ChoiceSample;
+}
+
+export interface ChoiceSample {
+  paper: string;
+  ink: string;
+  /** The month name's block and ink. */
+  month: string;
+  monthInk: string;
+  text: string;
+  /** CSS font-family, text-transform, font-weight, letter-spacing and font-stretch of the preset's labels. */
+  font: string;
+  textCase: string;
+  weight: string;
+  tracking: string;
+  stretch: string;
 }
 
 export interface ChoiceGroup<T extends string> {
   root: HTMLFieldSetElement;
   value: T;
   disabled: boolean;
+}
+
+function sampleNode(sample: ChoiceSample): HTMLElement {
+  const node = document.createElement('span');
+  node.className = 'choice__sample';
+  node.setAttribute('aria-hidden', 'true');
+  node.style.backgroundColor = sample.paper;
+  node.style.color = sample.ink;
+  const month = document.createElement('span');
+  month.className = 'choice__sample-label';
+  month.textContent = sample.text;
+  month.style.backgroundColor = sample.month;
+  month.style.color = sample.monthInk;
+  month.style.setProperty('font-family', sample.font);
+  month.style.setProperty('text-transform', sample.textCase);
+  month.style.setProperty('font-weight', sample.weight);
+  month.style.setProperty('letter-spacing', sample.tracking);
+  month.style.setProperty('font-stretch', sample.stretch);
+  const lines = document.createElement('span');
+  lines.className = 'choice__sample-lines';
+  node.append(month, lines);
+  return node;
 }
 
 /** A segmented radio group for two to four short options. Longer lists belong in a select. */
@@ -45,6 +84,7 @@ export function choiceGroup<T extends string>(
     });
     const label = document.createElement('label');
     label.className = 'choice__label';
+    if (option.sample) label.classList.add('choice__label--swatch');
     if (option.swatch) {
       label.classList.add('choice__label--swatch');
       const chips = document.createElement('span');
@@ -58,6 +98,7 @@ export function choiceGroup<T extends string>(
       }
       label.append(chips);
     }
+    if (option.sample) label.append(sampleNode(option.sample));
     label.append(option.label);
     input.id = `choice-${name}-${option.value}`;
     label.htmlFor = input.id;

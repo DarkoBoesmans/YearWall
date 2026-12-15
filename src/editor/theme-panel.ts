@@ -1,10 +1,11 @@
-import { choiceGroup } from './choice';
+import { choiceGroup, type ChoiceSample } from './choice';
 import type { DocUpdate } from './editor';
 import type { CalendarDocument } from '../model/document';
 import {
   contrastRatio,
   inkFor,
   isDarkPaper,
+  mixHex,
   MAX_SCALE,
   MIN_SCALE,
   PAPER_SWATCHES,
@@ -24,6 +25,8 @@ export interface ThemePanel {
 
 const WARNING = 'Low contrast: text may be hard to read.';
 const MIN_READABLE_CONTRAST = 4.5;
+/** The weekend shade when it is not overridden: this much of the ink over the paper (as in the poster CSS). */
+const WEEKEND_INK = 0.07;
 const DARK_PAPER_NOTE = 'Dark paper: write on the glass with white or chalk markers. Printing it uses a lot of ink.';
 
 const COLOUR_FIELDS = [
@@ -52,10 +55,21 @@ function field(label: string, control: HTMLElement, extra?: HTMLElement): HTMLEl
   return wrap;
 }
 
-/** A preset card's strip: its paper, ink and a month colour. */
-function presetSwatch(id: ThemeId): string[] {
-  const { vars, months } = PRESETS[id];
-  return [vars['--color-paper'], vars['--color-ink'], months[2] ?? vars['--color-accent']];
+/** A preset card's mini sheet: its paper, a month name in its label typography on a month colour, and ink hairlines. */
+function presetSample(id: ThemeId): ChoiceSample {
+  const { vars, months, monthInk } = PRESETS[id];
+  return {
+    paper: vars['--color-paper'],
+    ink: vars['--color-ink'],
+    month: months[2] ?? vars['--color-accent'],
+    monthInk,
+    text: 'Mar',
+    font: vars['--font-label'],
+    textCase: vars['--label-case'],
+    weight: vars['--label-weight'],
+    tracking: vars['--label-tracking'],
+    stretch: vars['--label-stretch'],
+  };
 }
 
 /** Theme section: preset cards, colour and size overrides, reset. Emits updates touching only `theme`. */
@@ -87,7 +101,7 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     THEME_IDS.map((id) => ({
       value: id,
       label: PRESETS[id].label,
-      swatch: presetSwatch(id),
+      sample: presetSample(id),
     })),
     theme.preset,
     (preset) => emitTheme((t) => ({ ...t, preset, overrides: {}, monthColors: t.monthColors || PRESETS[preset].monthColorsByDefault === true })),
@@ -172,7 +186,7 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     presets.value = theme.preset;
     paperSwatches.value = swatchOf(vars['--color-paper'] ?? '');
     for (const { input, variable } of colourInputs) {
-      if (document.activeElement !== input) input.value = vars[variable] ?? '#000000';
+      if (document.activeElement !== input) input.value = vars[variable] ?? mixHex(vars['--color-paper'] ?? '#ffffff', vars['--color-ink'] ?? '#000000', WEEKEND_INK);
     }
     for (const { key, input, output } of scaleInputs) {
       const percent = Math.round((theme.overrides[key] ?? 1) * 100);
