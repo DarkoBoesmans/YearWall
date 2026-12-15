@@ -90,12 +90,29 @@ describe('planImport', () => {
 });
 
 describe('readImportFile', () => {
+  it('accepts the app\'s own export of two full iCal sources', async () => {
+    const doc = createDefaultDocument(2026);
+    const events = Array.from({ length: 5000 }, (_, i) => ({
+      uid: `uid-${i}@example.com`, summary: `Event number ${i} with a reasonably long description`, start: '2026-01-05' as const, end: '2026-01-05' as const, exdates: [],
+    }));
+    doc.sources.ical = ['a', 'b'].map((id) => ({
+      id, name: id, categoryId: 'event', enabled: true,
+      origin: { kind: 'file' as const, fileName: `${id}.ics` }, events, fetchedAt: null, skippedRules: 0,
+    }));
+    const { text } = exportJson(doc);
+    expect(text.length).toBeGreaterThan(2 * 1024 * 1024);
+    const read = await readImportFile(new File([text], 'yearwall-2026.json'));
+    expect(read.ok).toBe(true);
+    const parsed = readImport(read.ok ? read.text : '');
+    expect(parsed.ok && parsed.doc.sources.ical.map((s) => s.events.length)).toEqual([5000, 5000]);
+  });
+
   it('refuses a file over 2 MB without reading it', async () => {
     const file = new File(['{}'], 'big.json');
-    Object.defineProperty(file, 'size', { value: 2 * 1024 * 1024 + 1 });
+    Object.defineProperty(file, 'size', { value: 20 * 1024 * 1024 + 1 });
     const read = vi.spyOn(file, 'text');
-    expect(await readImportFile(file)).toEqual({ ok: false, error: 'This file is larger than 2 MB.' });
-    expect(IMPORT_TOO_LARGE).toBe('This file is larger than 2 MB.');
+    expect(await readImportFile(file)).toEqual({ ok: false, error: 'This file is larger than 20 MB.' });
+    expect(IMPORT_TOO_LARGE).toBe('This file is larger than 20 MB.');
     expect(read).not.toHaveBeenCalled();
   });
 
