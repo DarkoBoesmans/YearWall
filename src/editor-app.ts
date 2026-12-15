@@ -14,6 +14,7 @@ import { isTyping } from './stage/is-typing';
 import { layoutKey } from './stage/layout-key';
 import { focusAfterDelete } from './stage/todo-focus';
 import { mountPaperReadout } from './stage/paper-readout';
+import { openDayPopover, type DayPopoverHandle } from './stage/day-popover';
 import { mountZoomControls } from './stage/zoom-controls';
 import type { Storage } from './storage/storage';
 
@@ -40,9 +41,17 @@ let loadToken = 0;
 
 const stage = document.createElement('div');
 stage.className = 'sheet-stage';
+stage.tabIndex = -1; // the day popover hands focus back here (day cells are not focusable)
 app.append(stage);
 
 let doc = createDefaultDocument(new Date().getFullYear());
+
+/** The open click-a-day popover, if any, and its day. */
+let popover: { date: string; handle: DayPopoverHandle } | null = null;
+
+function closePopover(): void {
+  popover?.handle.close();
+}
 
 function setStatus(message: string): void {
   status = message;
@@ -121,6 +130,7 @@ function applyZoom(): void {
   scale = zoom === 'fit' ? fitScale : zoom / 100;
   poster.style.transformOrigin = 'top left';
   poster.style.transform = `scale(${scale})`;
+  poster.style.setProperty('--stage-scale', String(scale)); // keeps the click-a-day mark 2px on screen
   // Centre when smaller than the stage; margin 0 when larger, so the top-left stays reachable.
   const spareX = Math.max(0, (availW - w * scale) / 2);
   const spareY = Math.max(0, (fitH - h * scale) / 2);
@@ -150,6 +160,7 @@ function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
   });
   stage.scrollLeft = focal.scrollLeft;
   stage.scrollTop = focal.scrollTop;
+  popover?.handle.reposition();
 }
 
 function setFit(): void {
@@ -168,6 +179,7 @@ function renderStage(): void {
   applyZoom();
   stage.scrollLeft = scrollLeft;
   stage.scrollTop = scrollTop;
+  popover?.handle.reposition(); // same day on the new poster, or closed when it is gone
 }
 
 async function loadYear(year: number): Promise<CalendarDocument> {
@@ -241,6 +253,7 @@ async function importBackup(file: File): Promise<void> {
   }
   if (plan.kind === 'cancelled') return;
   ++loadToken; // drop any year load still in flight
+  closePopover();
   doc = touch(plan.doc);
   mount();
   renderStage();
@@ -251,6 +264,7 @@ async function switchYear(year: number, refocus = true): Promise<void> {
   const token = ++loadToken;
   const loaded = await loadYear(year);
   if (token !== loadToken) return; // a newer year was requested meanwhile
+  closePopover();
   doc = loaded;
   mount();
   renderStage();
@@ -296,13 +310,28 @@ stage.addEventListener('click', (e) => {
   } else return;
   stage.querySelector<HTMLElement>(selector)?.focus();
 });
+/** Click-a-day: opens the quick-add popover; the open day again closes it, another day moves it. */
 stage.addEventListener('click', (e) => {
-  const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date], .week-grid__cell[data-date]') : null;
-  if (cell?.dataset['date']) editor?.focusDate(cell.dataset['date']);
+  const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.poster .year-grid__cell[data-date], .poster .week-grid__cell[data-date]') : null;
+  const date = cell?.dataset['date'];
+  if (!date) return;
+  const same = popover?.date === date;
+  closePopover();
+  if (same) return;
+  const entry: NonNullable<typeof popover> = { date, handle: { reposition() {}, close() {} } };
+  entry.handle = openDayPopover(stage, date, {
+    doc: () => doc,
+    emit: onChange,
+    returnFocus: stage,
+    onClose: () => {
+      if (popover === entry) popover = null;
+    },
+  });
+  popover = entry;
 });
 
 stage.addEventListener('pointerdown', (e) => {
-  const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls');
+  const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls, .day-popover');
   const onScrollbar = e.target === stage && (e.offsetX >= stage.clientWidth || e.offsetY >= stage.clientHeight);
   // The to-do list scrolls on its own: dragging inside it (its scrollbar included) must not pan the stage.
   const onTodoList = e.target instanceof Element && e.target.closest('.todo__list') !== null;
@@ -353,6 +382,9 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '1') setZoom(100);
 });
 
-window.addEventListener('resize', applyZoom);
+window.addEventListener('resize', () => {
+  applyZoom();
+  popover?.handle.reposition();
+});
 
 void switchYear(doc.year, false);

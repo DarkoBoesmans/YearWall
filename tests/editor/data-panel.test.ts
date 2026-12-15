@@ -186,21 +186,6 @@ describe('mountDataPanel', () => {
     expect(last(onChange).events).toEqual([]);
   });
 
-  it('focusDate on Vacation fills From, then To', () => {
-    const { q, handle } = setup();
-    q<HTMLInputElement>('[name=type][value=vacation]').click();
-    handle.focusDate('2027-07-01');
-    handle.focusDate('2027-07-10');
-    expect(q<HTMLInputElement>('[name=from]').value).toBe('2027-07-01');
-    expect(q<HTMLInputElement>('[name=to]').value).toBe('2027-07-10');
-  });
-
-  it('focusDate fills the date and focuses the title', () => {
-    const { q, handle } = setup();
-    handle.focusDate('2027-05-04');
-    expect(q<HTMLInputElement>('[name=date]').value).toBe('2027-05-04');
-    expect(document.activeElement).toBe(q('[name=eventTitle]'));
-  });
   it('rejects an Event outside the viewed year', () => {
     const { q, set, clickButton, onChange, root } = setup();
     set(q('[name=eventTitle]'), 'Far');

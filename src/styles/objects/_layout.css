@@ -44,7 +44,7 @@
   .sheet-stage {
     flex: none;
     align-self: stretch;
-    position: static;
+    position: relative; /* still the day popover's containing block */
     height: 80vh;
     height: 80dvh;
   }

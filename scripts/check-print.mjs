@@ -265,7 +265,6 @@ try {
   const readout = () => page.textContent('.zoom-controls__readout');
   const percent = async () => Number.parseInt((await readout()) ?? '', 10);
   const btn = (label) => page.locator(`.zoom-controls [aria-label="${label}"]`);
-  const dateField = '.data-panel [name=date]';
 
   await page.setViewportSize({ width: 1400, height: 900 });
   const editorW = await page.$eval('.editor', (e) => e.getBoundingClientRect().width);
@@ -390,11 +389,38 @@ try {
   const panX = scrollAfter.left - scrollBefore.left;
   const panY = scrollAfter.top - scrollBefore.top;
   check('a drag pans the stage by about the drag distance (30, 25 px +-4)', Math.abs(panX - 30) <= 4 && Math.abs(panY - 25) <= 4, `scrolled ${panX}, ${panY} px`);
-  check('a drag does not fill the Add form date', (await page.inputValue(dateField)) === '', await page.inputValue(dateField));
+  const dialog = page.locator('.day-popover[role=dialog]');
+  check('a drag does not open the day popover', (await dialog.count()) === 0);
   await page.mouse.click(target.x - 30, target.y - 25);
-  const expected = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.year-grid__cell[data-date]')?.dataset.date, [target.x - 30, target.y - 25]);
-  check('a click on a day still fills the Add form date', expected !== undefined && (await page.inputValue(dateField)) === expected, `${await page.inputValue(dateField)} vs ${expected}`);
-  check('a click on a day opens the Content tab with the Add form visible', (await page.getByRole('tab', { name: 'Content', exact: true }).getAttribute('aria-selected')) === 'true' && (await page.locator(dateField).isVisible()));
+  const clicked = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.year-grid__cell[data-date]')?.dataset.date, [target.x - 30, target.y - 25]);
+  const popShown = await dialog.isVisible();
+  const box = popShown ? await dialog.boundingBox() : null;
+  const stageView = await page.$eval('.sheet-stage', (e) => {
+    const r = e.getBoundingClientRect();
+    return { left: r.left, top: r.top, right: r.left + e.clientWidth, bottom: r.top + e.clientHeight };
+  });
+  check('a click on a day opens its popover, inside the visible stage', clicked !== undefined && popShown && box !== null &&
+    box.x >= stageView.left && box.y >= stageView.top && box.x + box.width <= stageView.right + 1 && box.y + box.height <= stageView.bottom + 1,
+    `${clicked} ${await dialog.getAttribute('aria-label')} ${JSON.stringify(box)}`);
+  await page.keyboard.type('Dentist');
+  await page.keyboard.press('Enter');
+  const marked = await page.evaluate((d) => {
+    const cell = document.querySelector(`.poster .year-grid__cell[data-date="${d}"]`);
+    return `${cell?.textContent ?? ''} ${[...(cell?.querySelectorAll('[aria-label]') ?? [])].map((e) => e.getAttribute('aria-label')).join(' ')}`;
+  }, clicked);
+  check('typing "Dentist" + Enter in the popover marks the day on the poster and keeps it open', marked.includes('Dentist') && (await dialog.isVisible()) && (await dialog.textContent()).includes('Dentist'), marked);
+  await page.mouse.move(target.x - 30, target.y - 25); // hover the open day: the "+" shows on screen
+  const hoverMark = await page.evaluate((d) => getComputedStyle(document.querySelector(`.poster .year-grid__cell[data-date="${d}"]`), '::after').content, clicked);
+  await page.emulateMedia({ media: 'print' });
+  const printed = await page.evaluate((d) => ({
+    popover: [...document.querySelectorAll('.day-popover')].some((e) => getComputedStyle(e).display !== 'none'),
+    plus: getComputedStyle(document.querySelector(`.poster .year-grid__cell[data-date="${d}"]`), '::after').content,
+  }), clicked);
+  await page.emulateMedia({ media: null });
+  check('on screen the hovered day shows a "+"; a print snapshot has no popover and no "+"', hoverMark === '"+"' && !printed.popover && (printed.plus === 'none' || printed.plus === 'normal'), `${hoverMark} / ${JSON.stringify(printed)}`);
+  await dialog.getByRole('button', { name: 'Remove Dentist' }).click();
+  await page.keyboard.press('Escape');
+  check('Escape closes the day popover', (await dialog.count()) === 0);
 
   // print after zooming to 200%, both orientations
   await setZoomSetting('200');

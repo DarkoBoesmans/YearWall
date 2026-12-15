@@ -206,13 +206,5 @@ describe('mountEditor', () => {
       expect(activeTab(root)).toBe('Content');
       expect(localStorage.getItem('yearwall:ui:tab')).toBe('content');
     });
-
-    it('focusDate opens the Content tab and focuses the Add title', () => {
-      const { root, editor, q } = setup();
-      editor.focusDate('2027-05-04');
-      expect(activeTab(root)).toBe('Content');
-      expect(q<HTMLInputElement>('[name=date]').value).toBe('2027-05-04');
-      expect(document.activeElement).toBe(q('[name=eventTitle]'));
-    });
   });
 });

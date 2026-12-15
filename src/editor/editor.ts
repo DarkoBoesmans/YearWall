@@ -1,4 +1,3 @@
-import type { IsoDate } from '../core/dates';
 import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountBlocksPanel } from './blocks-panel';
@@ -74,8 +73,6 @@ export type DocUpdate = (doc: CalendarDocument) => CalendarDocument;
 export interface EditorHandle {
   /** Shows a short message under the form; an empty string clears it. */
   setStatus(message: string): void;
-  /** Opens the Content tab, prefills the Add form for this day and focuses its title field. */
-  focusDate(date: IsoDate): void;
   /** Opens this tab without moving focus. */
   showTab(id: TabId): void;
   /** Shows the latest document (hints, lists) without replacing a focused element. */
@@ -204,10 +201,6 @@ export function mountEditor(
   return {
     setStatus(message) {
       status.textContent = message;
-    },
-    focusDate(date) {
-      tabs.select('content'); // a hidden field cannot take focus
-      dataPanel.focusDate(date);
     },
     showTab: tabs.select,
     refresh(next) {

@@ -1,0 +1,209 @@
+import type { IsoDate } from '../core/dates';
+import type { DocUpdate } from '../editor/editor';
+import { choiceGroup } from '../editor/choice';
+import type { CalendarDocument } from '../model/document';
+import { addEntry, formatDay, itemsOn, removeItem, type EntryKind } from '../model/entries';
+import { newId } from '../model/id';
+
+export interface DayPopoverDeps {
+  doc: () => CalendarDocument;
+  emit: (update: DocUpdate) => void;
+  /** Gets focus back when the popover closes while it holds focus. */
+  returnFocus: HTMLElement;
+  /** Called once, whatever closed the popover. */
+  onClose?: () => void;
+}
+
+export interface DayPopoverHandle {
+  /** Moves next to the day's (re-rendered) cell and refreshes the list; closes when the day is gone. */
+  reposition(): void;
+  close(): void;
+}
+
+/** Space (px) between the cell and the popover, and between the popover and the stage's visible edge. */
+const GAP = 8;
+
+const CELL = (date: IsoDate) => `.poster .year-grid__cell[data-date="${date}"], .poster .week-grid__cell[data-date="${date}"]`;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(label: string, className: string, ariaLabel?: string): HTMLButtonElement {
+  const node = el('button', className, label);
+  node.type = 'button';
+  if (ariaLabel) node.setAttribute('aria-label', ariaLabel);
+  return node;
+}
+
+/** Opens a quick-add dialog for `date` next to its cell, inside `stage` (never inside the re-rendered poster). */
+export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopoverDeps): DayPopoverHandle {
+  const label = formatDay(date);
+  const root = el('div', 'day-popover');
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-label', label);
+  const heading = el('h2', 'day-popover__heading', label);
+
+  const list = el('ul', 'day-popover__list');
+  const empty = el('p', 'day-popover__empty', 'Nothing on this day yet.');
+
+  const form = el('div', 'day-popover__form');
+  const type = choiceGroup<EntryKind>(
+    'dayType',
+    'Type',
+    [
+      { value: 'birthday', label: 'Birthday' },
+      { value: 'vacation', label: 'Vacation' },
+      { value: 'event', label: 'Event' },
+      { value: 'todo', label: 'To-do' },
+    ],
+    'event',
+    () => syncType(),
+  );
+  const field = (text: string, control: HTMLInputElement) => {
+    const wrap = el('label', 'editor__field');
+    wrap.append(el('span', 'editor__label', text), control);
+    return wrap;
+  };
+  const title = el('input', 'editor__input');
+  title.name = 'dayTitle';
+  title.type = 'text';
+  const until = el('input', 'editor__input');
+  until.name = 'dayUntil';
+  until.type = 'date';
+  until.min = date;
+  until.value = date;
+  const untilField = field('Until', until);
+  const error = el('p', 'day-popover__error');
+  error.setAttribute('role', 'alert');
+  const add = button('Add', 'editor__button day-popover__add');
+  form.append(type.root, field('Title', title), untilField, error, add);
+  root.append(heading, list, empty, form);
+
+  const syncType = () => {
+    untilField.hidden = type.value !== 'vacation';
+    if (until.value === '' || until.value < date) until.value = date;
+    error.textContent = '';
+  };
+
+  const renderList = () => {
+    const items = itemsOn(deps.doc(), date);
+    empty.hidden = items.length > 0;
+    list.replaceChildren(
+      ...items.map((item) => {
+        const row = el('li', 'day-popover__item');
+        row.append(el('span', 'day-popover__label', item.label));
+        if (item.removable) {
+          const remove = button('Remove', 'editor__button editor__button--quiet day-popover__remove', `Remove ${item.label}`);
+          remove.addEventListener('click', () => {
+            deps.emit((d) => removeItem(d, item));
+            renderList();
+            title.focus();
+          });
+          row.append(remove);
+        }
+        return row;
+      }),
+    );
+  };
+
+  const submit = () => {
+    const kind = type.value;
+    const name = title.value.trim();
+    if (name === '') error.textContent = 'Add a title.';
+    else if (kind === 'vacation' && (until.value === '' || until.value < date)) error.textContent = '"Until" must be on or after this day.';
+    else error.textContent = '';
+    if (error.textContent !== '') return;
+    const id = newId();
+    const input = { kind, title: name, date, ...(kind === 'vacation' ? { until: until.value } : {}) };
+    title.value = '';
+    until.value = date;
+    deps.emit((d) => addEntry(d, input, id));
+    renderList();
+    title.focus();
+  };
+  add.addEventListener('click', submit);
+  title.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    submit();
+  });
+
+  let open = true;
+  let cell: HTMLElement | null = null;
+
+  const close = () => {
+    if (!open) return;
+    open = false;
+    const hadFocus = root.contains(document.activeElement);
+    cell?.classList.remove('is-open-day');
+    root.remove();
+    resize?.disconnect();
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('pointerdown', onPointer, true);
+    if (hadFocus) deps.returnFocus.focus({ preventScroll: true });
+    deps.onClose?.();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    close();
+  };
+  /** A press outside closes; a day cell is left to the stage's click handler (same day closes, another day moves). */
+  const onPointer = (e: PointerEvent) => {
+    const target = e.target instanceof Node ? e.target : null;
+    if (target && root.contains(target)) return;
+    if (target instanceof Element && stage.contains(target) && target.closest('.year-grid__cell[data-date], .week-grid__cell[data-date]')) return;
+    close();
+  };
+
+  const place = (target: HTMLElement) => {
+    const box = stage.getBoundingClientRect();
+    const r = target.getBoundingClientRect();
+    // Stage content coordinates: what `left` / `top` of an absolute child of the scrolled stage mean.
+    const x0 = stage.scrollLeft - stage.clientLeft - box.left;
+    const y0 = stage.scrollTop - stage.clientTop - box.top;
+    const view = { left: stage.scrollLeft, top: stage.scrollTop, right: stage.scrollLeft + stage.clientWidth, bottom: stage.scrollTop + stage.clientHeight };
+    const w = root.offsetWidth;
+    const h = root.offsetHeight;
+    const right = r.right + x0 + GAP;
+    const left = right + w <= view.right - GAP ? right : r.left + x0 - GAP - w;
+    const x = Math.max(view.left + GAP, Math.min(left, view.right - GAP - w));
+    const y = Math.max(view.top + GAP, Math.min(r.top + y0, view.bottom - GAP - h));
+    root.style.left = `${x}px`;
+    root.style.top = `${y}px`;
+  };
+
+  const reposition = () => {
+    if (!open) return;
+    const next = stage.querySelector<HTMLElement>(CELL(date));
+    if (!next) {
+      close();
+      return;
+    }
+    if (next !== cell) cell?.classList.remove('is-open-day');
+    cell = next;
+    cell.classList.add('is-open-day');
+    if (!list.contains(document.activeElement)) renderList();
+    place(cell);
+  };
+
+  // The list, the Until field and errors change the height: stay clear of the stage's edges.
+  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+    if (open && cell) place(cell);
+  });
+  stage.append(root);
+  resize?.observe(root);
+  syncType();
+  renderList();
+  reposition();
+  if (open) {
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer, true);
+    title.focus({ preventScroll: true });
+  }
+  return { reposition, close };
+}
