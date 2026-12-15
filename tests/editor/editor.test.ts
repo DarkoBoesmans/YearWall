@@ -31,6 +31,7 @@ const last = (fn: ReturnType<typeof vi.fn<(u: DocUpdate) => void>>): CalendarDoc
 describe('mountEditor', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
+    localStorage.clear();
   });
 
   it('renders a .editor form with the current values', () => {
@@ -142,5 +143,76 @@ describe('mountEditor', () => {
     editor.refresh(next);
     expect(q('.editor__hint').textContent).not.toBe(before);
     expect(q('.editor__hint').textContent).toMatch(/^Max \d/);
+  });
+
+  describe('tabs', () => {
+    const panelOf = (root: HTMLElement, sel: string) => root.querySelector(sel)?.closest('[role=tabpanel]')?.id;
+    const activeTab = (root: HTMLElement) => root.querySelector('[role=tab][aria-selected=true]')?.textContent;
+
+    it('puts the wordmark above the tablist and the controls in their tabs', () => {
+      const { root } = setup();
+      const form = root.querySelector('form.editor');
+      expect(form?.firstElementChild?.matches('h2.editor__heading')).toBe(true);
+      expect(form?.querySelector('h1')).toBeNull();
+      expect([...root.querySelectorAll('[role=tab]')].map((t) => t.textContent)).toEqual(['Poster', 'Content', 'Style', 'Export']);
+      expect(panelOf(root, '[name=year]')).toBe('tabpanel-poster');
+      expect(panelOf(root, '[name=periodKind]')).toBe('tabpanel-poster');
+      expect(panelOf(root, '[name=paper]')).toBe('tabpanel-poster');
+      expect(panelOf(root, '.blocks-panel')).toBe('tabpanel-poster');
+      expect(panelOf(root, '.plan-panel')).toBe('tabpanel-poster');
+      expect(panelOf(root, '[name=eventTitle]')).toBe('tabpanel-content');
+      expect(panelOf(root, '.sources-panel')).toBe('tabpanel-content');
+      expect(panelOf(root, '.theme-panel')).toBe('tabpanel-style');
+      expect(panelOf(root, '.export-panel')).toBe('tabpanel-export');
+    });
+
+    it('keeps the cell sizes in a closed Fine-tune details at the end of the Poster tab', () => {
+      const { root } = setup();
+      const details = root.querySelector<HTMLDetailsElement>('details.editor__details');
+      expect(details?.querySelector('summary')?.textContent).toBe('Fine-tune');
+      expect(details?.open).toBe(false);
+      expect(details?.querySelector('[name=cellWidth]')).not.toBeNull();
+      expect(details?.querySelector('[name=cellHeight]')).not.toBeNull();
+      expect(details?.parentElement?.lastElementChild).toBe(details);
+      expect(panelOf(root, 'details.editor__details')).toBe('tabpanel-poster');
+    });
+
+    it('opens on Poster, shows only that panel, and keeps the status outside the panels', () => {
+      const { root, editor } = setup();
+      expect(activeTab(root)).toBe('Poster');
+      const shown = [...root.querySelectorAll<HTMLElement>('[role=tabpanel]')].filter((p) => !p.hidden);
+      expect(shown.map((p) => p.id)).toEqual(['tabpanel-poster']);
+      const status = root.querySelector('.editor__status');
+      expect(status?.closest('[role=tabpanel]')).toBeNull();
+      expect(status?.previousElementSibling?.getAttribute('role')).toBe('tablist');
+      editor.showTab('export');
+      editor.setStatus('Could not save.');
+      expect(status?.textContent).toBe('Could not save.');
+    });
+
+    it('opens on a stored tab and falls back to Poster for an unknown one', () => {
+      localStorage.setItem('yearwall:ui:tab', 'export');
+      expect(activeTab(setup().root)).toBe('Export');
+      document.body.innerHTML = '';
+      localStorage.setItem('yearwall:ui:tab', 'nope');
+      expect(activeTab(setup().root)).toBe('Poster');
+    });
+
+    it('stores the chosen tab', () => {
+      const { root, editor } = setup();
+      root.querySelector<HTMLButtonElement>('#tab-style')?.click();
+      expect(localStorage.getItem('yearwall:ui:tab')).toBe('style');
+      editor.showTab('content');
+      expect(activeTab(root)).toBe('Content');
+      expect(localStorage.getItem('yearwall:ui:tab')).toBe('content');
+    });
+
+    it('focusDate opens the Content tab and focuses the Add title', () => {
+      const { root, editor, q } = setup();
+      editor.focusDate('2027-05-04');
+      expect(activeTab(root)).toBe('Content');
+      expect(q<HTMLInputElement>('[name=date]').value).toBe('2027-05-04');
+      expect(document.activeElement).toBe(q('[name=eventTitle]'));
+    });
   });
 });

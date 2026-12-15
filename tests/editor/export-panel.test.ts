@@ -42,8 +42,8 @@ describe('Print & export section', () => {
       (i) => i.name,
     );
     const first = (n: string) => names.indexOf(n);
-    expect(first('paper')).toBeGreaterThanOrEqual(0);
-    expect(first('paper')).toBeLessThan(first('bleed'));
+    expect(first('paper')).toBe(-1); // Paper lives in the Poster tab
+    expect(first('bleed')).toBeGreaterThanOrEqual(0);
     expect(first('bleed')).toBeLessThan(first('bleedMm'));
     expect(first('bleedMm')).toBeLessThan(first('cropMarks'));
     expect(first('cropMarks')).toBeLessThan(first('split'));
@@ -57,10 +57,17 @@ describe('Print & export section', () => {
     expect(section?.textContent).toContain('Best in Chrome or Edge');
   });
 
-  it('emits paper, bleed and crop marks', () => {
-    const { section, last } = setup();
-    section?.querySelector<HTMLInputElement>('[name=paper][value=A3]')?.click();
+  it('places Paper in the Poster tab, after the layout, still emitting the paper', () => {
+    const { root, last } = setup();
+    const paper = root.querySelector<HTMLElement>('[name=paper]')?.closest('fieldset');
+    expect(paper?.closest('[role=tabpanel]')?.id).toBe('tabpanel-poster');
+    expect(paper?.previousElementSibling?.classList.contains('layout-panel')).toBe(true);
+    root.querySelector<HTMLInputElement>('[name=paper][value=A3]')?.click();
     expect(last().poster.paper).toBe('A3');
+  });
+
+  it('emits bleed and crop marks', () => {
+    const { section, last } = setup();
     section?.querySelector<HTMLInputElement>('[name=bleed]')?.click();
     expect(last().poster.bleed.enabled).toBe(true);
     section?.querySelector<HTMLInputElement>('[name=cropMarks]')?.click();

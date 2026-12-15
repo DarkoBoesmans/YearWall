@@ -122,9 +122,9 @@ function entriesFor(doc: CalendarDocument): Entry[] {
   return entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 }
 
-/** Adds `.data-panel` to `root` (the editor form). Emits `DocUpdate`s touching only events, categories, sources and to-dos. */
+/** Adds `.data-panel` to `container` (the Content tab panel). Emits `DocUpdate`s touching only events, categories, sources and to-dos. */
 export function mountDataPanel(
-  root: HTMLElement,
+  container: HTMLElement,
   doc: CalendarDocument,
   onChange: (update: DocUpdate) => void,
 ): DataPanelHandle {
@@ -398,8 +398,8 @@ export function mountDataPanel(
 
   const sourcesPanel = mountSourcesPanel(doc, emit);
   panel.append(add.root, list.root, todos.root, cats.root, holidays.root, sourcesPanel.root);
-  root.querySelector('.data-panel')?.remove();
-  root.append(panel);
+  container.querySelector('.data-panel')?.remove();
+  container.append(panel);
   syncType();
   renderList();
   renderTodos();

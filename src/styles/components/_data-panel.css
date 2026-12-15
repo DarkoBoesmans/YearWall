@@ -92,3 +92,9 @@
 .data-panel [hidden] {
   display: none;
 }
+
+/* The first section opens the Content tab right under the tablist's rule: no second rule. */
+.data-panel__section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}

@@ -20,6 +20,8 @@ import type { DocUpdate } from './editor';
 
 export interface ExportPanel {
   root: HTMLElement;
+  /** The Paper choice, placed by the editor in the Poster tab; it still emits through this panel. */
+  paperRoot: HTMLElement;
   /** Takes over the latest document; a focused bleed field keeps what the user is typing. */
   refresh(doc: CalendarDocument): void;
 }
@@ -46,7 +48,7 @@ function note(text: string): HTMLElement {
   return p;
 }
 
-/** Paper, bleed, crop marks, printing and print sets. Emits updates touching only paper, bleed and crop marks. */
+/** Paper (returned apart as `paperRoot`), bleed, crop marks, printing and print sets. Emits updates touching only paper, bleed and crop marks. */
 export function mountExportPanel(
   initial: CalendarDocument,
   onChange: (update: DocUpdate) => void,
@@ -309,7 +311,6 @@ export function mountExportPanel(
 
   root.append(
     heading,
-    paper.root,
     bleed.wrap,
     bleedRow,
     note('Most print shops ask for 3 mm.'),
@@ -323,6 +324,7 @@ export function mountExportPanel(
   );
   return {
     root,
+    paperRoot: paper.root,
     refresh(next) {
       doc = structuredClone(next);
       syncDisplayLink();

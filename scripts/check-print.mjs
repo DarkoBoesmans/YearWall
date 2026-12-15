@@ -37,6 +37,9 @@ async function waitForServer() {
   throw new Error('Dev server did not start');
 }
 
+/** Opens a sidebar tab; every sidebar interaction calls this first (the open tab persists across reloads). */
+const openTab = (p, label) => p.getByRole('tab', { name: label, exact: true }).click();
+
 function pdfInfo(path) {
   const text = readFileSync(path).toString('latin1');
   const pages = (text.match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
@@ -56,6 +59,7 @@ try {
   await page.waitForSelector('.poster');
 
   // a) screenshots
+  await openTab(page, 'Poster');
   await page.fill(TITLE, 'Persist me');
   await page.screenshot({ path: `${OUT}/yearwall-landscape.png` });
   await page.check(`[name=orientation][value=portrait]`);
@@ -77,6 +81,7 @@ try {
   ];
   for (const [orientation, kind, title, w, h] of longTitles) {
     const label = `${orientation} 120-char ${kind} title`;
+    await openTab(page, 'Poster');
     await page.check(`[name=orientation][value=${orientation}]`);
     await page.fill(TITLE, title);
     // text-box-trim shrinks the title box, so scrollHeight is no clip test any more: count the laid-out lines instead.
@@ -103,6 +108,7 @@ try {
       `${lt.pages} page(s), ${lt.wMm.toFixed(1)} x ${lt.hMm.toFixed(1)} mm`,
     );
   }
+  await openTab(page, 'Poster');
   await page.check(`[name=orientation][value=landscape]`);
   await page.fill(TITLE, 'Persist me');
 
@@ -134,6 +140,7 @@ try {
 
   // e) PDFs straight after an orientation change, without clicking Print (window.print is a no-op headless)
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
+    await openTab(page, 'Poster');
     await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
@@ -222,6 +229,7 @@ try {
     })));
   await page.emulateMedia({ media: null });
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
+    await openTab(page, 'Poster');
     await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-data-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
@@ -264,8 +272,27 @@ try {
   check('editor is about 38.2% of a 1400 px viewport', Math.abs(editorW / 1400 - 0.382) <= 0.02, `${editorW.toFixed(1)} px = ${(editorW / 1400).toFixed(3)}`);
   await page.screenshot({ path: `${OUT}/yearwall-layout-1400.png` });
 
+  // tabs: each tab shows only its own panel, with its first control visible; the tablist stays on top while the editor scrolls
+  for (const [label, first] of [['Poster', '[name=year]'], ['Content', '[name=type]'], ['Style', '[name=theme-preset]'], ['Export', '[name=bleed]']]) {
+    await openTab(page, label);
+    const panels = page.locator('[role=tabpanel]:not([hidden])');
+    const control = panels.locator('input, select, textarea, button, summary').first();
+    const shown = { panels: await panels.count(), visible: await control.isVisible(), first: await control.evaluate((e, sel) => e.matches(sel), first) };
+    check(`tab ${label}: only its panel shows and its first control (${first}) is visible`, shown.panels === 1 && shown.visible && shown.first, JSON.stringify(shown));
+  }
+  await openTab(page, 'Content');
+  await page.$eval('.editor', (e) => e.scrollTo(0, e.scrollHeight));
+  const stuck = await page.evaluate(() => {
+    const editor = document.querySelector('.editor');
+    return { scrolled: editor.scrollTop, gap: document.querySelector('[role=tablist]').getBoundingClientRect().top - editor.getBoundingClientRect().top };
+  });
+  check('tabs: the tablist sticks to the top of the scrolled editor', stuck.scrolled > 0 && Math.abs(stuck.gap) <= 1, JSON.stringify(stuck));
+  await page.$eval('.editor', (e) => e.scrollTo(0, 0));
+  await openTab(page, 'Poster');
+
   await setZoomSetting('fit');
   check('default zoom is Fit (aria-pressed)', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
+  await openTab(page, 'Poster');
   await page.check('[name=orientation][value=portrait]');
   const gaps = await page.evaluate(() => {
     const st = document.querySelector('.sheet-stage');
@@ -275,6 +302,7 @@ try {
   });
   check('portrait poster is centred in the stage (gaps within 2 px)', Math.abs(gaps.left - gaps.right) <= 2, `${gaps.left.toFixed(1)} / ${gaps.right.toFixed(1)}`);
   await btn('Actual size').click();
+  await openTab(page, 'Poster');
   await page.check('[name=orientation][value=landscape]');
   check('changing orientation at 100% returns to Fit', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
   const fitPercent = await percent();
@@ -332,6 +360,7 @@ try {
 
   // keyboard: typing 0 in a field must not change zoom
   await setZoomSetting('100');
+  await openTab(page, 'Poster');
   await page.click(TITLE);
   await page.keyboard.press('End');
   await page.keyboard.type('0');
@@ -365,6 +394,7 @@ try {
   await page.mouse.click(target.x - 30, target.y - 25);
   const expected = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.year-grid__cell[data-date]')?.dataset.date, [target.x - 30, target.y - 25]);
   check('a click on a day still fills the Add form date', expected !== undefined && (await page.inputValue(dateField)) === expected, `${await page.inputValue(dateField)} vs ${expected}`);
+  check('a click on a day opens the Content tab with the Add form visible', (await page.getByRole('tab', { name: 'Content', exact: true }).getAttribute('aria-selected')) === 'true' && (await page.locator(dateField).isVisible()));
 
   // print after zooming to 200%, both orientations
   await setZoomSetting('200');
@@ -381,6 +411,7 @@ try {
   check('print after zoom 200% and scrolled bottom-right: poster starts at ~0,0', Math.abs(printState.posterAt.left) <= 1 && Math.abs(printState.posterAt.top) <= 1, `${printState.posterAt.left}, ${printState.posterAt.top}`);
   await page.emulateMedia({ media: null });
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
+    await openTab(page, 'Poster');
     await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-zoomed-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
@@ -388,6 +419,7 @@ try {
     check(`zoomed 200% ${orientation} PDF is 1 page, ${w} x ${h} mm`, info.pages === 1 && Math.abs(info.wMm - w) <= 1 && Math.abs(info.hMm - h) <= 1,
       `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
   }
+  await openTab(page, 'Poster');
   await page.check(`[name=orientation][value=landscape]`);
 
   // zoom survives a reload
@@ -562,6 +594,7 @@ try {
 
   // month period: Grid field hidden, note visible, header shows the month
   await seed(v3({ poster: { period: { kind: 'month', index: 5 } }, grid: 'weeks' }));
+  await openTab(page, 'Poster');
   check('month period: Grid field hidden', !(await page.locator('[name=grid]').first().isVisible()));
   check('month period: note "Month posters use weeks." visible', await page.getByText('Month posters use weeks.').isVisible());
   const periodLabel = await page.textContent('.poster__period');
@@ -604,6 +637,7 @@ try {
   await shoot(themeDoc('wine', { poster: { paper: 'A4', orientation: 'portrait' } }), 'theme-wine-a4.png');
   await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-wine-a4-poster.png` });
   await shoot(themeDoc('spectrum', { poster: { paper: 'A4', orientation: 'portrait' } }), 'theme-spectrum-a4.png');
+  await openTab(shotPage, 'Style');
   await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-panel-swatches.png` });
   await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'polish-a1.png');
   await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'm', lines: 'wide' } }), 'polish-a4.png');
@@ -614,6 +648,7 @@ try {
     tiles.push(await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-${id}-poster.png` }));
     if (id === 'sand') {
       await shotPage.setViewportSize({ width: 1400, height: 3200 });
+      await openTab(shotPage, 'Style');
       await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-picker.png` });
       await shotPage.setViewportSize({ width: 1400, height: 900 });
     }
@@ -650,6 +685,7 @@ try {
       window.__prints = 0;
       window.print = () => { window.__prints += 1; };
     });
+    await openTab(page, 'Export');
     await page.check(`[name=split][value=${split}]`);
     await page.click(`button:has-text("Print set (${pages} pages)")`);
     check(`${label}: print called once, ${pages} posters in the set`,
@@ -890,6 +926,7 @@ try {
   await page.evaluate(() => {
     window.print = () => {};
   });
+  await openTab(page, 'Export');
   await page.check('[name=split][value=quarter]');
   await page.click('button:has-text("Print set (4 pages)")');
   const setBlocks = await page.evaluate(() => [...document.querySelectorAll('.print-set .poster')].map((p) => p.querySelectorAll('.block').length));
@@ -948,12 +985,14 @@ try {
       window.print = () => { window.__prints += 1; };
       window.confirm = (m) => { window.__confirms.push(m); return false; };
     });
+    await openTab(page, 'Export');
     await page.click('button:has-text("Print poster")');
     await page.click('button:has-text("Print set")');
     const r = await page.evaluate(() => ({ prints: window.__prints, confirms: window.__confirms }));
     check('Wine print: both go to the print dialog without a confirm', r.prints === 2 && r.confirms.length === 0, JSON.stringify(r));
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   }
+  await openTab(page, 'Style');
   check('Wine: dark paper note shown, Colour surfaces gone', (await page.locator('.theme-panel__note').isVisible()) && (await page.getByLabel('Colour surfaces').count()) === 0);
 
   // one sheet: no header band, and Colour per month makes each month a solid block
@@ -1015,6 +1054,7 @@ try {
   // poster actions: tick a to-do on the poster, edit the title through the editor, reload (Review Focus 1)
   await seed(v4({ poster: { paper: 'A4', orientation: 'landscape' } }));
   await page.locator('.todo__check').first().click();
+  await openTab(page, 'Poster');
   await page.fill(TITLE, 'Edited after tick');
   await page.waitForTimeout(400);
   await page.reload();
@@ -1033,8 +1073,10 @@ try {
   await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
   const readoutText = () => page.textContent('.sheet-stage__paper');
   check('paper readout: A1 landscape', (await readoutText()) === 'A1 · 841 × 594 mm', await readoutText());
+  await openTab(page, 'Poster');
   await page.check('[name=paper][value=A4]');
   check('paper readout updates on a paper change (A4)', (await readoutText()) === 'A4 · 297 × 210 mm', await readoutText());
+  await openTab(page, 'Poster');
   await page.check('[name=orientation][value=portrait]');
   check('paper readout updates on an orientation change', (await readoutText()) === 'A4 · 210 × 297 mm', await readoutText());
 
@@ -1045,6 +1087,7 @@ try {
   await seed(v4doc);
   check('v4 seed: Line spacing defaults to Normal', await page.locator('[name=lines][value=normal]').isChecked());
   check('v4 seed: Soft becomes Sand and Colour surfaces is gone', await page.locator('[name=theme-preset][value=sand]').isChecked() && (await page.getByLabel('Colour surfaces').count()) === 0);
+  await openTab(page, 'Poster');
   await page.fill(TITLE, 'Migrated');
   await page.waitForTimeout(400);
   const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
@@ -1151,6 +1194,7 @@ try {
 
   // PNG wallpaper: exact size, opaque, corners take the paper colour, the poster sits in the middle
   const wallpaper = async (label, file, pick) => {
+    await openTab(page, 'Export');
     if (pick) await pick();
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('button:has-text("Download PNG")')]);
     const path = `${OUT}/${file}`;
@@ -1191,6 +1235,7 @@ try {
     wallpaperChecks(await wallpaper(preset, file), 1920, 1080);
   }
   await seed(v4({ theme: { preset: 'paper', overrides: {}, monthColors: false } }));
+  await openTab(page, 'Export');
   await page.check('[name=wallpaperSize][value=custom]');
   await page.fill('[name=width]', '1000');
   await page.fill('[name=height]', '1000');
@@ -1215,12 +1260,14 @@ try {
     await cal.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [wasteKey, wasteDoc]);
     await cal.goto(`${URL}`);
     await cal.waitForSelector('.poster');
+    await openTab(cal, 'Poster');
     await cal.fill('[name=year]', String(wasteYear));
     await cal.waitForSelector(`.year-grid__cell[data-date="${wasteDay}"]`);
     const calCount = (sel) => cal.locator(sel).count();
 
     check(`waste.ics upload: no mark on ${wasteDay} before the upload`, (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) === 0);
     // upload waste.ics
+    await openTab(cal, 'Content');
     await cal.check('[name=sourceOrigin][value=file]');
     await cal.fill('[name=sourceName]', 'Waste');
     await cal.setInputFiles('[name=sourceFile]', 'tests/fixtures/ical/waste.ics');
@@ -1229,10 +1276,12 @@ try {
     check('waste.ics upload: the source is listed with its event count', /\d+ events/.test((await cal.textContent('.sources-panel__item')) ?? ''), (await cal.textContent('.sources-panel__item')) ?? '');
     check(`waste.ics upload: a mark sits on ${wasteDay}`, (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
     check('waste.ics upload: the legend lists the calendar', ((await cal.locator('.legend__item').allTextContents()).join('|')).includes('Waste'));
+    await openTab(cal, 'Content');
     await cal.locator('.sources-panel').screenshot({ path: `${OUT}/p5-calendars-panel.png` });
 
     // CORS / network failure: the request is aborted; the panel says why and adds nothing
     await cal.route('https://blocked.example/**', (route) => route.abort());
+    await openTab(cal, 'Content');
     await cal.check('[name=sourceOrigin][value=url]');
     await cal.fill('[name=sourceUrl]', 'https://blocked.example/cal.ics');
     await cal.click('button:has-text("Add calendar")');
@@ -1244,19 +1293,22 @@ try {
 
     // JSON export, remove the calendar, import it back
     await cal.waitForFunction(([k]) => (JSON.parse(localStorage.getItem(k) ?? '{}').sources?.ical ?? []).length === 1, [wasteKey]);
+    await openTab(cal, 'Export');
     const [download] = await Promise.all([cal.waitForEvent('download'), cal.click('button:has-text("Export JSON")')]);
     const jsonPath = `${OUT}/p5-backup.json`;
     await download.saveAs(jsonPath);
     const exported = JSON.parse(readFileSync(jsonPath, 'utf8'));
     check('JSON export: file name and one iCal source', download.suggestedFilename() === `yearwall-${wasteYear}.json` && exported.sources.ical.length === 1 && exported.sources.ical[0].events.length > 0, download.suggestedFilename());
+    await openTab(cal, 'Content');
     await cal.click('.sources-panel button:has-text("Remove")');
     const markGone = await cal.waitForFunction((sel) => document.querySelectorAll(sel).length === 0, `.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`).then(() => true, () => false);
     check('JSON round-trip: removing the calendar clears the mark', markGone);
     // the doc has this year in storage, so the import must ask before replacing it
+    await openTab(cal, 'Export');
     const [confirm] = await Promise.all([cal.waitForEvent('dialog', { timeout: 5000 }), cal.setInputFiles('[name=importJson]', jsonPath)]);
     check('JSON import: asks to replace the year', confirm.type() === 'confirm' && confirm.message() === `Replace your ${wasteYear} calendar with this file?`, confirm.message());
     await confirm.accept();
-    await cal.waitForSelector('.sources-panel__item');
+    await cal.waitForSelector('.sources-panel__item', { state: 'attached' }); // the Export tab is open: the list is in the hidden Content tab
     await cal.waitForFunction(([k]) => (JSON.parse(localStorage.getItem(k) ?? '{}').sources?.ical ?? []).length === 1, [wasteKey]);
     check('JSON round-trip: the mark is back after import', (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
     const restored = await cal.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), wasteKey);
@@ -1273,6 +1325,7 @@ try {
     cal.off('dialog', onDialog);
     const storedAfter = await cal.evaluate((k) => localStorage.getItem(k), wasteKey);
     check('JSON import: an invalid file shows the error message', (await cal.textContent('.editor__status')) === "This file isn't a YearWall calendar.");
+    check('JSON import: the error shows on the Export tab, under the tablist', await cal.locator('.editor__status').isVisible());
     check('JSON import: an invalid file asks nothing, the calendar and storage stay untouched', dialogs === 0 && (await calCount('.sources-panel__item')) === 1 && storedBefore !== null && storedAfter === storedBefore);
 
     // display mode

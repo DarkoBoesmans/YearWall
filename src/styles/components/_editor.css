@@ -105,11 +105,28 @@
   font-size: var(--text-s);
 }
 
-/* Stays in the layout tree (display: none would hide the live region from screen readers); cancels its flex gap while empty. */
+/* Stays in the layout tree (display: none would hide the live region from screen readers); cancels the editor's flex gap while empty. */
 .editor__status:empty {
   height: 0;
-  margin-top: calc(-1 * var(--space-m));
+  margin-top: calc(-1 * var(--space-l));
   overflow: hidden;
+}
+
+/* Fine-tune: rarely needed controls, closed by default. */
+.editor__summary {
+  width: fit-content;
+  color: var(--color-ink-muted);
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.editor__details[open] > .editor__summary {
+  margin-bottom: var(--space-m);
+}
+
+.editor__summary:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
 .editor__hint,
