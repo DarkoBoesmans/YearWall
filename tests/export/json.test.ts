@@ -10,6 +10,15 @@ function richDoc(year: number): CalendarDocument {
   d.todos = [{ id: 't1', date: `${year}-03-04`, text: 'Call', done: true }];
   d.habitLog = { q1: [`${year}-01-02`], q2: [], q3: [], q4: [] };
   d.notes = 'hello';
+  d.sources.ical = [{
+    id: 's1', name: 'Bins', categoryId: 'vacation', enabled: true,
+    origin: { kind: 'url', url: 'https://example.com/a.ics' },
+    events: [
+      { uid: 'u1', summary: 'Bin day', start: `${year}-01-04`, end: `${year}-01-04`, rule: { freq: 'WEEKLY', interval: 2, byDay: ['MO'], until: `${year}-12-01` }, exdates: [`${year}-01-18`] },
+      { uid: 'u2', summary: 'Trip', start: `${year}-02-01`, end: `${year}-02-03`, exdates: [] },
+    ],
+    fetchedAt: `${year}-01-01T00:00:00.000Z`, skippedRules: 1,
+  }];
   return d;
 }
 

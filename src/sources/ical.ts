@@ -26,6 +26,7 @@ export class IcalError extends Error {
 }
 
 const MAX_OCCURRENCES = 1000;
+export const MAX_ICAL_EVENTS = 5000;
 const DAY_MS = 86_400_000;
 const WEEKDAYS: Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const FREQS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;

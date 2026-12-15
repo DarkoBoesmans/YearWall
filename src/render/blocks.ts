@@ -1,7 +1,7 @@
 import type { BlockKind } from '../core/blocks';
 import { PUBLIC_HOLIDAY_COLOR, SCHOOL_HOLIDAY_COLOR } from '../core/marks';
 import type { IsoDate } from '../core/dates';
-import { FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
+import { EVENT_COLOR, FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
 import { planRows } from '../core/plan-rows';
 import type { Adventure } from '../model/plan';
 import { daysInQuarter, QUARTERS, quarterOf } from '../model/habits';
@@ -29,7 +29,7 @@ function titleOf(kind: BlockKind, doc: CalendarDocument): string {
 
 interface LegendRow { name: string; color: string; adventure?: true }
 
-/** Legend rows in fixed order: used categories, holiday sources, dated adventures. */
+/** Legend rows in fixed order: used categories, enabled iCal sources, holiday sources, dated adventures. */
 function legendRows(doc: CalendarDocument): LegendRow[] {
   const rows: LegendRow[] = [];
   const known = new Set(doc.categories.map((c) => c.id));
@@ -37,6 +37,10 @@ function legendRows(doc: CalendarDocument): LegendRow[] {
     const own = doc.events.filter((e) => (known.has(e.categoryId) ? e.categoryId : FALLBACK_CATEGORY) === category.id);
     if (own.length === 0) continue;
     rows.push({ name: category.name, color: category.color });
+  }
+  const colors = new Map(doc.categories.map((c) => [c.id, c.color]));
+  for (const source of doc.sources.ical) {
+    if (source.enabled) rows.push({ name: source.name, color: colors.get(source.categoryId) ?? colors.get(FALLBACK_CATEGORY) ?? EVENT_COLOR });
   }
   if (doc.sources.publicHolidays) rows.push({ name: 'Public holidays', color: PUBLIC_HOLIDAY_COLOR });
   if (doc.sources.schoolHolidays.enabled) rows.push({ name: 'School holidays', color: SCHOOL_HOLIDAY_COLOR });

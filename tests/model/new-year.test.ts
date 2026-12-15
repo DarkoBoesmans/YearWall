@@ -19,6 +19,17 @@ function previous(title = '2026'): CalendarDocument {
   return doc;
 }
 
+describe('createYearFrom iCal', () => {
+  it('keeps iCal sources including their events', () => {
+    const prev = previous();
+    prev.sources.ical = [{
+      id: 's1', name: 'Bins', categoryId: 'event', enabled: true, origin: { kind: 'file', fileName: 'a.ics' },
+      events: [{ uid: 'u', summary: 'Bin', start: '2026-01-05', end: '2026-01-05', exdates: [] }], fetchedAt: null, skippedRules: 0,
+    }];
+    expect(createYearFrom(prev, 2027, LATER).sources.ical).toEqual(prev.sources.ical);
+  });
+});
+
 describe('createYearFrom', () => {
   it('rolls a year-only title, keeps yearly events, drops day and past range events', () => {
     const prev = previous();

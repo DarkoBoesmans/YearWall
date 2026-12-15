@@ -62,6 +62,17 @@ describe('notes and legend blocks', () => {
     expect(legend(d)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Adventures']);
   });
 
+  it('lists enabled iCal sources by name with their category colour', () => {
+    const src = (id: string, name: string, enabled: boolean) => ({
+      id, name, categoryId: cat.id, enabled, origin: { kind: 'file' as const, fileName: 'a.ics' }, events: [], fetchedAt: null, skippedRules: 0,
+    });
+    const sources = { ...doc.sources, publicHolidays: false, schoolHolidays: { ...doc.sources.schoolHolidays, enabled: false }, ical: [src('a', 'Bins', true), src('b', 'Hidden', false)] };
+    const d = withBlocks(doc, { sources });
+    expect(legend(d)).toEqual(['Bins']);
+    const swatch = renderPoster(d, '2027-03-04').querySelector<HTMLElement>('.legend__swatch');
+    expect(swatch?.style.getPropertyValue('--swatch')).toBe(cat.color);
+  });
+
   it('uses a filled square swatch, and a bordered one for adventures', () => {
     const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps', start: '2027-08-01' as const }] } };
     const poster = renderPoster(withBlocks(doc, { events: [range], plan: adv }), '2027-03-04');

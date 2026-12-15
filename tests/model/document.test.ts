@@ -31,7 +31,7 @@ describe('createDefaultDocument', () => {
       theme: { preset: 'paper', overrides: {}, monthColors: false },
       categories: DEFAULT_CATEGORIES,
       events: [],
-      sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' } },
+      sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' }, ical: [] },
       plan: defaultPlan(),
       habitLog: { q1: [], q2: [], q3: [], q4: [] },
       todos: [],
@@ -253,6 +253,45 @@ describe('categories and sources', () => {
   });
 });
 
+describe('iCal sources', () => {
+  const source = (over: Record<string, unknown> = {}) => ({
+    id: 's1', name: 'Bins', categoryId: 'vacation', enabled: true,
+    origin: { kind: 'url', url: 'https://example.com/a.ics' },
+    events: [{ uid: 'u1', summary: 'Bin day', start: '2027-01-04', end: '2027-01-04', rule: { freq: 'WEEKLY', interval: 1, byDay: ['MO'] }, exdates: ['2027-01-11'] }],
+    fetchedAt: '2027-01-01T00:00:00.000Z', skippedRules: 0, ...over,
+  });
+  const ical = (sources: unknown) => {
+    const r = parseDocument({ year: 2027, sources });
+    if (!r.ok) throw new Error(r.error);
+    return r.doc.sources.ical;
+  };
+
+  it('defaults to an empty list when missing', () => {
+    expect(ical({})).toEqual([]);
+    const r = parseDocument({ year: 2027 });
+    expect(r.ok && r.doc.sources.ical).toEqual([]);
+  });
+
+  it('keeps a valid source with its events', () => {
+    expect(ical({ ical: [source()] })).toEqual([source()]);
+  });
+
+  it('falls back to event for an unknown category', () => {
+    expect(ical({ ical: [source({ categoryId: 'nope' })] })[0]?.categoryId).toBe('event');
+  });
+
+  it('drops malformed sources and events', () => {
+    const bad = [
+      null, 'x', source({ id: '' }), source({ name: '  ' }), source({ origin: { kind: 'ftp' } }),
+      source({ origin: { kind: 'url', url: 'javascript:alert(1)' } }), source({ events: 'no' }),
+      source({ id: 's2', events: [{ uid: 'u', summary: 's', start: '2027-02-30', end: '2027-02-30', exdates: [] }, ...source().events] }),
+    ];
+    const result = ical({ ical: [...bad, source({ id: 's3', origin: { kind: 'file', fileName: 'a.ics' }, fetchedAt: null })] });
+    expect(result.map((s) => s.id)).toEqual(['s2', 's3']);
+    expect(result[0]?.events).toHaveLength(1);
+  });
+});
+
 describe('removeCategory', () => {
   const base = () => {
     const doc = createDefaultDocument(2027, NOW);
@@ -379,6 +418,7 @@ describe('migration v3 -> v4', () => {
       version: 6,
       layout: { ...v3.layout, blocks: DEFAULT_BLOCKS },
       theme: { preset: 'sand', overrides: {}, monthColors: false },
+      sources: { ...v3.sources, ical: [] },
       plan: defaultPlan(),
       habitLog: { q1: [], q2: [], q3: [], q4: [] },
       todos: [],

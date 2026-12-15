@@ -2,7 +2,7 @@ import type { DayMark, MarkSource } from '../core/marks';
 
 /** Up to this many marks get their own stripe; more show 2 stripes and a `+N`. */
 const MAX_STRIPES = 3;
-const SOURCE_ORDER: MarkSource[] = ['adventure', 'event', 'public-holiday', 'school-holiday'];
+const SOURCE_ORDER: MarkSource[] = ['adventure', 'event', 'ical', 'public-holiday', 'school-holiday'];
 
 export interface LineEdges {
   /** First day of a line (week line, month row or column) or next to a blank day. */

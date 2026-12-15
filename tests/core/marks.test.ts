@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMarks } from '../../src/core/marks';
 import { createDefaultDocument, type CalendarDocument, type CalendarEvent } from '../../src/model/document';
+import type { IcalSource } from '../../src/model/document';
 import type { SchoolHolidayData } from '../../src/sources/school-holidays';
 
 const fixture: SchoolHolidayData = {
@@ -18,6 +19,50 @@ function docWith(events: CalendarEvent[], year = 2027): CalendarDocument {
   doc.sources.schoolHolidays.enabled = false;
   return doc;
 }
+
+function icalSource(over: Partial<IcalSource> = {}): IcalSource {
+  return {
+    id: 's1', name: 'Bins', categoryId: 'vacation', enabled: true,
+    origin: { kind: 'url', url: 'https://example.com/a.ics' },
+    events: [{ uid: 'u1', summary: 'Bin day', start: '2027-01-04', end: '2027-01-04', rule: { freq: 'WEEKLY', interval: 1, byDay: ['MO'] }, exdates: [] }],
+    fetchedAt: null, skippedRules: 0, ...over,
+  };
+}
+
+describe('buildMarks iCal', () => {
+  it('marks a weekly source on the right days in the category colour', () => {
+    const doc = docWith([]);
+    doc.sources.ical = [icalSource()];
+    const marks = buildMarks(doc, fixture);
+    expect(marks.get('2027-01-04')).toEqual([{ source: 'ical', label: 'Bin day', color: '#3A7CA5', position: 'single' }]);
+    expect(marks.get('2027-01-11')?.[0]?.source).toBe('ical');
+    expect(marks.get('2027-01-05')).toBeUndefined();
+  });
+
+  it('makes no marks for a disabled source', () => {
+    const doc = docWith([]);
+    doc.sources.ical = [icalSource({ enabled: false })];
+    expect(buildMarks(doc, fixture).get('2027-01-04')).toBeUndefined();
+  });
+
+  it('clips a range running over New Year to the year', () => {
+    const doc = docWith([]);
+    const ev = { uid: 'u', summary: 'Trip', start: '2026-12-30', end: '2027-01-02', exdates: [] };
+    doc.sources.ical = [icalSource({ events: [ev] })];
+    const marks = buildMarks(doc, fixture);
+    expect(marks.get('2027-01-01')?.find((m) => m.source === 'ical')).toMatchObject({ position: 'middle' });
+    expect(marks.get('2027-01-02')?.find((m) => m.source === 'ical')).toMatchObject({ position: 'end' });
+    expect(marks.get('2026-12-31')).toBeUndefined();
+  });
+
+  it('orders event, ical, public holiday on one day', () => {
+    const doc = docWith([{ id: 'e', kind: 'day', title: 'Own', categoryId: 'event', date: '2027-07-21' }]);
+    const ev = { uid: 'u', summary: 'Feed', start: '2027-07-21', end: '2027-07-21', exdates: [] };
+    doc.sources.ical = [icalSource({ events: [ev] })];
+    const sources = buildMarks(doc, fixture).get('2027-07-21')?.map((m) => m.source);
+    expect(sources).toEqual(['public-holiday', 'event', 'ical']);
+  });
+});
 
 describe('buildMarks', () => {
   it('marks public holidays as dots', () => {

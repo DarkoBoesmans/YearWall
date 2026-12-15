@@ -382,7 +382,7 @@ export function mountDataPanel(
       publicHolidays: publicBox.checked,
       schoolHolidays: { enabled: schoolBox.checked, community: community.value as Community },
     };
-    emit((d) => ({ ...d, sources }));
+    emit((d) => ({ ...d, sources: { ...d.sources, ...sources } }));
     syncHolidays();
   };
   publicBox.addEventListener('change', emitSources);

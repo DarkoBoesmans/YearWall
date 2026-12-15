@@ -36,6 +36,11 @@ describe('renderMarks', () => {
     expect(stripes(renderMarks([holiday('h'), dot('a')])).map((s) => s.dataset['source'])).toEqual(['event', 'public-holiday']);
   });
 
+  it('stripes event, ical, public holiday in that order', () => {
+    const ical = { source: 'ical' as const, label: 'i', color: '#123456', position: 'single' as const };
+    expect(stripes(renderMarks([holiday('h'), ical, dot('a')])).map((s) => s.dataset['source'])).toEqual(['event', 'ical', 'public-holiday']);
+  });
+
   it('shows 2 stripes and +N from the 4th mark on', () => {
     const root = renderMarks([dot('a'), dot('b'), dot('c'), dot('d'), dot('e')]);
     expect(stripes(root)).toHaveLength(2);
