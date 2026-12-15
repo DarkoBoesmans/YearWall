@@ -9,12 +9,13 @@ export interface ZoomControlsHandle {
   setPercent(percent: number, isFit: boolean): void;
 }
 
-function button(label: string, ariaLabel: string, onClick: () => void): HTMLButtonElement {
+function button(label: string, ariaLabel: string | null, onClick: () => void, title?: string): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'zoom-controls__button';
   b.textContent = label;
-  b.setAttribute('aria-label', ariaLabel);
+  if (ariaLabel) b.setAttribute('aria-label', ariaLabel);
+  if (title) b.title = title; // the visible text is the accessible name
   b.addEventListener('click', onClick);
   return b;
 }
@@ -38,7 +39,7 @@ export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers): Z
     readout,
     button('+', 'Zoom in', handlers.zoomIn),
     fit,
-    button('100%', 'Actual size', handlers.actual),
+    button('100%', null, handlers.actual, 'Actual size'),
   );
   stage.append(bar);
 

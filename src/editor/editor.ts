@@ -1,4 +1,3 @@
-import type { IsoDate } from '../core/dates';
 import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountBlocksPanel } from './blocks-panel';
@@ -8,6 +7,33 @@ import { mountDataPanel } from './data-panel';
 import type { SplitKind } from '../export/print-set';
 import { mountLayoutPanel } from './layout-panel';
 import { mountExportPanel } from './export-panel';
+import { mountTabs, type TabId } from './tabs';
+
+const TAB_KEY = 'yearwall:ui:tab';
+const TAB_IDS: readonly TabId[] = ['poster', 'content', 'style', 'export'];
+
+function storedTab(): TabId {
+  try {
+    const value = localStorage.getItem(TAB_KEY);
+    return TAB_IDS.find((id) => id === value) ?? 'poster';
+  } catch {
+    return 'poster';
+  }
+}
+
+function storeTab(id: TabId): void {
+  try {
+    localStorage.setItem(TAB_KEY, id);
+  } catch {
+    // storage blocked: the tab is simply not remembered
+  }
+}
+
+function tabPanel(...children: HTMLElement[]): HTMLElement {
+  const panel = document.createElement('div');
+  panel.append(...children);
+  return panel;
+}
 
 function field(label: string, control: HTMLElement, hint?: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -47,8 +73,8 @@ export type DocUpdate = (doc: CalendarDocument) => CalendarDocument;
 export interface EditorHandle {
   /** Shows a short message under the form; an empty string clears it. */
   setStatus(message: string): void;
-  /** Prefills the Add form for this day and focuses its title field. */
-  focusDate(date: IsoDate): void;
+  /** Opens this tab without moving focus. */
+  showTab(id: TabId): void;
   /** Shows the latest document (hints, lists) without replacing a focused element. */
   refresh(doc: CalendarDocument): void;
 }
@@ -131,27 +157,43 @@ export function mountEditor(
     field('Cell width (mm)', cellInput('cellWidth', 'widthMm'), widthHint),
     field('Cell height (mm)', cellInput('cellHeight', 'heightMm'), heightHint),
   );
+  const fineTune = document.createElement('details');
+  fineTune.className = 'editor__details';
+  const fineTuneSummary = document.createElement('summary');
+  fineTuneSummary.className = 'editor__summary';
+  fineTuneSummary.textContent = 'Fine-tune';
+  fineTune.append(fineTuneSummary, sizes);
 
   const settings = document.createElement('section');
   settings.className = 'editor__section';
   const settingsHeading = document.createElement('h3');
   settingsHeading.className = 'editor__subheading';
   settingsHeading.textContent = 'Poster settings';
-  settings.append(
-    settingsHeading,
-    field('Year', year),
-    field('Title', title),
-    field('Subtitle', subtitle),
-    sizes,
-    status,
-  );
+  settings.append(settingsHeading, field('Year', year), field('Title', title), field('Subtitle', subtitle));
   const layoutPanel = mountLayoutPanel(doc, emit);
   const blocksPanel = mountBlocksPanel(doc, emit);
   const planPanel = mountPlanPanel(doc, emit);
   const themePanel = mountThemePanel(doc, emit);
   const exportPanel = mountExportPanel(doc, emit, onPrint, onPrintSet, onImport);
-  form.append(heading, settings, layoutPanel.root, blocksPanel.root, planPanel.root, themePanel.root, exportPanel.root);
-  const dataPanel = mountDataPanel(form, doc, emit);
+  const contentPanel = tabPanel();
+  const dataPanel = mountDataPanel(contentPanel, doc, emit);
+  const tabs = mountTabs(
+    [
+      {
+        id: 'poster',
+        label: 'Poster',
+        panel: tabPanel(settings, layoutPanel.root, exportPanel.paperRoot, blocksPanel.root, planPanel.root, fineTune),
+      },
+      { id: 'content', label: 'Content', panel: contentPanel },
+      { id: 'style', label: 'Style', panel: tabPanel(themePanel.root) },
+      { id: 'export', label: 'Export', panel: tabPanel(exportPanel.root) },
+    ],
+    storedTab(),
+    storeTab,
+  );
+  // The status sits in the sticky header under the tablist, so an error shows whichever tab is open and however far it is scrolled.
+  tabs.header.append(status);
+  form.append(heading, tabs.root);
 
   updateHints();
   root.querySelector('.editor')?.remove();
@@ -160,7 +202,7 @@ export function mountEditor(
     setStatus(message) {
       status.textContent = message;
     },
-    focusDate: dataPanel.focusDate,
+    showTab: tabs.select,
     refresh(next) {
       current = next;
       updateHints();

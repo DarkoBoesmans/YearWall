@@ -14,4 +14,12 @@ describe('capture hide rule', () => {
     expect(capture).toBeDefined();
     expect(selectorsOf(capture ?? '').sort()).toEqual(selectorsOf(print ?? '').sort());
   });
+
+  it('hides the click-a-day mark in capture exactly as in print', () => {
+    const capture = /((?:\.poster--capture [^,{]+,\s*)*\.poster--capture [^,{]+::after)\s*\{\s*content: none !important;/.exec(css)?.[1];
+    const print = /@media print[\s\S]*?((?:\.[\w-]+::after,\s*)*\.[\w-]+::after)\s*\{\s*content: none !important;/.exec(css)?.[1];
+    expect(capture).toBeDefined();
+    expect(selectorsOf(capture ?? '').sort()).toEqual(selectorsOf(print ?? '').sort());
+    expect(selectorsOf(print ?? '').sort()).toEqual(['.week-grid__cell::after', '.year-grid__cell::after']);
+  });
 });

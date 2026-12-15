@@ -30,6 +30,18 @@ export function periodLabelWidthMm(label: string, scale = 1): number {
   return Math.round((label.length * periodFontMm(scale) * CHAR_EM + 4 * scale) * 10) / 10;
 }
 
+/** Share of the title size the month name takes beside the month numeral; keep in step with `.poster__period-name`. */
+const MONTH_NAME_EM = 0.5;
+
+/**
+ * Width (mm) to reserve beside the title for a month sheet's numeral ("03", at title size, digits 0.6 em wide) and name
+ * (half the title size), including the gap. Sized from the largest title step, so a smaller title always fits.
+ */
+export function monthPeriodWidthMm(name: string, scale = 1, titleScale = 1): number {
+  const size = (SIZES_MM[0] as number) * scale * titleScale;
+  return Math.round((2 * size * 0.6 + name.length * size * MONTH_NAME_EM * CHAR_EM + 6 * scale) * 10) / 10;
+}
+
 /** Subtitle font size (mm); keep in step with `.poster__subtitle` in components/_poster.css. */
 function subtitleFontMm(scale: number): number {
   return Math.max(2.4, 6 * scale);

@@ -1,0 +1,40 @@
+/* Overview of a split period: every sheet of the year on the stage, zoomed and fitted as one unit.
+   The set is laid out in mm (paper units) and scaled on screen; --set-cols / --set-gap / --set-w / --set-h come from the script. */
+.sheet-set {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(var(--set-cols, 1), max-content);
+  gap: var(--set-gap, 12mm);
+  align-content: start;
+  width: var(--set-w);
+  height: var(--set-h);
+  transform-origin: top left;
+}
+
+/* Other sheets: dimmed buttons that show their period. Lines are divided by the stage scale so they stay 3px on screen. */
+.sheet-set__item {
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.sheet-set__item:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .sheet-set__item:hover {
+    opacity: 1;
+  }
+}
+
+.sheet-set__item:focus-visible {
+  outline: calc(3px / var(--stage-scale, 1)) solid var(--color-ink);
+  outline-offset: calc(2px / var(--stage-scale, 1));
+}
+
+/* Outline, not border: marking the current sheet never moves the layout. */
+.sheet-set__item--current {
+  opacity: 1;
+  cursor: auto;
+  outline: calc(3px / var(--stage-scale, 1)) solid var(--color-accent);
+}

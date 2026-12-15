@@ -37,6 +37,9 @@ async function waitForServer() {
   throw new Error('Dev server did not start');
 }
 
+/** Opens a sidebar tab; every sidebar interaction calls this first (the open tab persists across reloads). */
+const openTab = (p, label) => p.getByRole('tab', { name: label, exact: true }).click();
+
 function pdfInfo(path) {
   const text = readFileSync(path).toString('latin1');
   const pages = (text.match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
@@ -56,6 +59,7 @@ try {
   await page.waitForSelector('.poster');
 
   // a) screenshots
+  await openTab(page, 'Poster');
   await page.fill(TITLE, 'Persist me');
   await page.screenshot({ path: `${OUT}/yearwall-landscape.png` });
   await page.check(`[name=orientation][value=portrait]`);
@@ -68,6 +72,23 @@ try {
   check('title persists after reload', (await page.inputValue(TITLE)) === 'Persist me');
   check('poster shows persisted title', (await page.textContent('.poster__title')) === 'Persist me');
 
+  // b2) keyboard: skip link first, and Tab reaches the zoom controls (no focus loop)
+  await page.reload();
+  await page.waitForSelector('.poster');
+  await page.keyboard.press('Tab');
+  const firstFocus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));
+  const skipBox = await page.evaluate(() => { const r = document.querySelector('.skip-link').getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  check('skip link is the first focusable element and visible on focus', firstFocus.includes('skip-link') && skipBox.top >= 0 && skipBox.bottom > 0, `${firstFocus} ${JSON.stringify(skipBox)}`);
+  let reached = false;
+  const seen = [];
+  for (let i = 0; i < 60 && !reached; i++) {
+    await page.keyboard.press('Tab');
+    const d = await page.evaluate(() => ({ zoom: !!document.activeElement?.closest('.zoom-controls'), id: document.activeElement?.id || document.activeElement?.className || document.activeElement?.tagName }));
+    seen.push(d.id);
+    reached = d.zoom;
+  }
+  check('keyboard: Tab from the skip link reaches a zoom control within 60 presses', reached, seen.slice(-6).join(' > '));
+
   // c) long titles: no clipping, grid inside the poster, still one page of the right size
   const longTitles = [
     ['landscape', 'lowercase', 'x'.repeat(120), 841, 594],
@@ -77,6 +98,7 @@ try {
   ];
   for (const [orientation, kind, title, w, h] of longTitles) {
     const label = `${orientation} 120-char ${kind} title`;
+    await openTab(page, 'Poster');
     await page.check(`[name=orientation][value=${orientation}]`);
     await page.fill(TITLE, title);
     // text-box-trim shrinks the title box, so scrollHeight is no clip test any more: count the laid-out lines instead.
@@ -103,6 +125,7 @@ try {
       `${lt.pages} page(s), ${lt.wMm.toFixed(1)} x ${lt.hMm.toFixed(1)} mm`,
     );
   }
+  await openTab(page, 'Poster');
   await page.check(`[name=orientation][value=landscape]`);
   await page.fill(TITLE, 'Persist me');
 
@@ -134,6 +157,7 @@ try {
 
   // e) PDFs straight after an orientation change, without clicking Print (window.print is a no-op headless)
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
+    await openTab(page, 'Poster');
     await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
@@ -222,6 +246,7 @@ try {
     })));
   await page.emulateMedia({ media: null });
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
+    await openTab(page, 'Poster');
     await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-data-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
@@ -256,16 +281,34 @@ try {
   };
   const readout = () => page.textContent('.zoom-controls__readout');
   const percent = async () => Number.parseInt((await readout()) ?? '', 10);
-  const btn = (label) => page.locator(`.zoom-controls [aria-label="${label}"]`);
-  const dateField = '.data-panel [name=date]';
+  const btn = (label) => page.locator(`.zoom-controls [aria-label="${label}"], .zoom-controls [title="${label}"]`);
 
   await page.setViewportSize({ width: 1400, height: 900 });
   const editorW = await page.$eval('.editor', (e) => e.getBoundingClientRect().width);
   check('editor is about 38.2% of a 1400 px viewport', Math.abs(editorW / 1400 - 0.382) <= 0.02, `${editorW.toFixed(1)} px = ${(editorW / 1400).toFixed(3)}`);
   await page.screenshot({ path: `${OUT}/yearwall-layout-1400.png` });
 
+  // tabs: each tab shows only its own panel, with its first control visible; the tablist stays on top while the editor scrolls
+  for (const [label, first] of [['Poster', '[name=year]'], ['Content', '[name=type]'], ['Style', '[name=theme-preset]'], ['Export', '[name=bleed]']]) {
+    await openTab(page, label);
+    const panels = page.locator('[role=tabpanel]:not([hidden])');
+    const control = panels.locator('input, select, textarea, button, summary').first();
+    const shown = { panels: await panels.count(), visible: await control.isVisible(), first: await control.evaluate((e, sel) => e.matches(sel), first) };
+    check(`tab ${label}: only its panel shows and its first control (${first}) is visible`, shown.panels === 1 && shown.visible && shown.first, JSON.stringify(shown));
+  }
+  await openTab(page, 'Content');
+  await page.$eval('.editor', (e) => e.scrollTo(0, e.scrollHeight));
+  const stuck = await page.evaluate(() => {
+    const editor = document.querySelector('.editor');
+    return { scrolled: editor.scrollTop, gap: document.querySelector('.tabs__header').getBoundingClientRect().top - editor.getBoundingClientRect().top };
+  });
+  check('tabs: the tab header (tablist and status) sticks to the top of the scrolled editor', stuck.scrolled > 0 && Math.abs(stuck.gap) <= 1, JSON.stringify(stuck));
+  await page.$eval('.editor', (e) => e.scrollTo(0, 0));
+  await openTab(page, 'Poster');
+
   await setZoomSetting('fit');
   check('default zoom is Fit (aria-pressed)', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
+  await openTab(page, 'Poster');
   await page.check('[name=orientation][value=portrait]');
   const gaps = await page.evaluate(() => {
     const st = document.querySelector('.sheet-stage');
@@ -275,6 +318,7 @@ try {
   });
   check('portrait poster is centred in the stage (gaps within 2 px)', Math.abs(gaps.left - gaps.right) <= 2, `${gaps.left.toFixed(1)} / ${gaps.right.toFixed(1)}`);
   await btn('Actual size').click();
+  await openTab(page, 'Poster');
   await page.check('[name=orientation][value=landscape]');
   check('changing orientation at 100% returns to Fit', (await btn('Fit to screen').getAttribute('aria-pressed')) === 'true');
   const fitPercent = await percent();
@@ -332,6 +376,7 @@ try {
 
   // keyboard: typing 0 in a field must not change zoom
   await setZoomSetting('100');
+  await openTab(page, 'Poster');
   await page.click(TITLE);
   await page.keyboard.press('End');
   await page.keyboard.type('0');
@@ -361,10 +406,38 @@ try {
   const panX = scrollAfter.left - scrollBefore.left;
   const panY = scrollAfter.top - scrollBefore.top;
   check('a drag pans the stage by about the drag distance (30, 25 px +-4)', Math.abs(panX - 30) <= 4 && Math.abs(panY - 25) <= 4, `scrolled ${panX}, ${panY} px`);
-  check('a drag does not fill the Add form date', (await page.inputValue(dateField)) === '', await page.inputValue(dateField));
+  const dialog = page.locator('.day-popover[role=dialog]');
+  check('a drag does not open the day popover', (await dialog.count()) === 0);
   await page.mouse.click(target.x - 30, target.y - 25);
-  const expected = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.year-grid__cell[data-date]')?.dataset.date, [target.x - 30, target.y - 25]);
-  check('a click on a day still fills the Add form date', expected !== undefined && (await page.inputValue(dateField)) === expected, `${await page.inputValue(dateField)} vs ${expected}`);
+  const clicked = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.year-grid__cell[data-date]')?.dataset.date, [target.x - 30, target.y - 25]);
+  const popShown = await dialog.isVisible();
+  const box = popShown ? await dialog.boundingBox() : null;
+  const stageView = await page.$eval('.sheet-stage', (e) => {
+    const r = e.getBoundingClientRect();
+    return { left: r.left, top: r.top, right: r.left + e.clientWidth, bottom: r.top + e.clientHeight };
+  });
+  check('a click on a day opens its popover, inside the visible stage', clicked !== undefined && popShown && box !== null &&
+    box.x >= stageView.left && box.y >= stageView.top && box.x + box.width <= stageView.right + 1 && box.y + box.height <= stageView.bottom + 1,
+    `${clicked} ${await dialog.getAttribute('aria-label')} ${JSON.stringify(box)}`);
+  await page.keyboard.type('Dentist');
+  await page.keyboard.press('Enter');
+  const marked = await page.evaluate((d) => {
+    const cell = document.querySelector(`.poster .year-grid__cell[data-date="${d}"]`);
+    return `${cell?.textContent ?? ''} ${[...(cell?.querySelectorAll('[aria-label]') ?? [])].map((e) => e.getAttribute('aria-label')).join(' ')}`;
+  }, clicked);
+  check('typing "Dentist" + Enter in the popover marks the day on the poster and keeps it open', marked.includes('Dentist') && (await dialog.isVisible()) && (await dialog.textContent()).includes('Dentist'), marked);
+  await page.mouse.move(target.x - 30, target.y - 25); // hover the open day: the "+" shows on screen
+  const hoverMark = await page.evaluate((d) => getComputedStyle(document.querySelector(`.poster .year-grid__cell[data-date="${d}"]`), '::after').content, clicked);
+  await page.emulateMedia({ media: 'print' });
+  const printed = await page.evaluate((d) => ({
+    popover: [...document.querySelectorAll('.day-popover')].some((e) => getComputedStyle(e).display !== 'none'),
+    plus: getComputedStyle(document.querySelector(`.poster .year-grid__cell[data-date="${d}"]`), '::after').content,
+  }), clicked);
+  await page.emulateMedia({ media: null });
+  check('on screen the hovered day shows a "+"; a print snapshot has no popover and no "+"', hoverMark === '"+"' && !printed.popover && (printed.plus === 'none' || printed.plus === 'normal'), `${hoverMark} / ${JSON.stringify(printed)}`);
+  await dialog.getByRole('button', { name: 'Remove Dentist' }).click();
+  await page.keyboard.press('Escape');
+  check('Escape closes the day popover', (await dialog.count()) === 0);
 
   // print after zooming to 200%, both orientations
   await setZoomSetting('200');
@@ -381,6 +454,7 @@ try {
   check('print after zoom 200% and scrolled bottom-right: poster starts at ~0,0', Math.abs(printState.posterAt.left) <= 1 && Math.abs(printState.posterAt.top) <= 1, `${printState.posterAt.left}, ${printState.posterAt.top}`);
   await page.emulateMedia({ media: null });
   for (const [orientation, w, h] of [['landscape', 841, 594], ['portrait', 594, 841]]) {
+    await openTab(page, 'Poster');
     await page.check(`[name=orientation][value=${orientation}]`);
     const path = `${OUT}/yearwall-zoomed-${orientation}.pdf`;
     writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
@@ -388,6 +462,7 @@ try {
     check(`zoomed 200% ${orientation} PDF is 1 page, ${w} x ${h} mm`, info.pages === 1 && Math.abs(info.wMm - w) <= 1 && Math.abs(info.hMm - h) <= 1,
       `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
   }
+  await openTab(page, 'Poster');
   await page.check(`[name=orientation][value=landscape]`);
 
   // zoom survives a reload
@@ -448,11 +523,13 @@ try {
   };
   const fitsTrim = () =>
     page.evaluate(() => {
-      const trim = document.querySelector('.poster__trim');
+      // A split period shows every sheet: measure the current one (the one that prints).
+      const sheet = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+      const trim = sheet.querySelector('.poster__trim');
       const t = trim.getBoundingClientRect();
-      const g = document.querySelector('.year-grid, .week-grid').getBoundingClientRect();
+      const g = sheet.querySelector('.year-grid, .week-grid').getBoundingClientRect();
       const inside = g.left >= t.left - 1 && g.top >= t.top - 1 && g.right <= t.right + 1 && g.bottom <= t.bottom + 1;
-      const cellsInside = [...document.querySelectorAll('.week-grid__cell, .year-grid__cell')].every((c) => {
+      const cellsInside = [...sheet.querySelectorAll('.week-grid__cell, .year-grid__cell')].every((c) => {
         const r = c.getBoundingClientRect();
         return r.left >= g.left - 1 && r.top >= g.top - 1 && r.right <= g.right + 1 && r.bottom <= g.bottom + 1;
       });
@@ -504,15 +581,16 @@ try {
     const label = `${paper} 120-char title + quarter label`;
     await seed({ ...v3({ poster: { paper, orientation: 'landscape', period: { kind: 'quarter', index: 1 } } }), title: 'W'.repeat(120), subtitle: 'S'.repeat(120) });
     const m = await page.evaluate(() => {
+      const sheet = document.querySelector('.sheet-set__item--current .poster');
       const box = (sel) => {
-        const r = document.querySelector(sel).getBoundingClientRect();
+        const r = sheet.querySelector(sel).getBoundingClientRect();
         return { l: r.left, t: r.top, r: r.right, b: r.bottom };
       };
       const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
       const label = box('.poster__period');
       const trim = box('.poster__trim');
-      const header = document.querySelector('.poster__header');
-      const title = document.querySelector('.poster__title');
+      const header = sheet.querySelector('.poster__header');
+      const title = sheet.querySelector('.poster__title');
       const inTrim = (r) => r.l >= trim.l - 1 && r.r <= trim.r + 1 && r.t >= trim.t - 1 && r.b <= trim.b + 1;
       const titleLines = (e) => {
         const range = document.createRange();
@@ -562,10 +640,61 @@ try {
 
   // month period: Grid field hidden, note visible, header shows the month
   await seed(v3({ poster: { period: { kind: 'month', index: 5 } }, grid: 'weeks' }));
+  await openTab(page, 'Poster');
   check('month period: Grid field hidden', !(await page.locator('[name=grid]').first().isVisible()));
   check('month period: note "Month posters use weeks." visible', await page.getByText('Month posters use weeks.').isVisible());
-  const periodLabel = await page.textContent('.poster__period');
+  const periodLabel = await page.textContent('.sheet-set__item--current .poster__period');
   check('month period: header shows the month name', periodLabel?.includes('May') === true, periodLabel);
+
+  // split period overview: choosing Month shows all 12 sheets; a click on one makes it current; printing stays 1 page
+  await seed(v3({ grid: 'weeks' }));
+  await openTab(page, 'Poster');
+  await page.locator('#choice-periodKind-month').check({ force: true });
+  await page.waitForFunction(() => document.querySelectorAll('.sheet-stage .poster').length === 12);
+  check('overview: Month shows 12 posters on the stage', (await count('.sheet-stage .poster')) === 12);
+  check('overview: paper readout counts the sheets', (await page.textContent('.sheet-stage__paper')) === 'A1 · 841 × 594 mm · 12 sheets', await page.textContent('.sheet-stage__paper'));
+  const overviewFits = await page.evaluate(() => {
+    const s = document.querySelector('.sheet-stage').getBoundingClientRect();
+    const r = document.querySelector('.sheet-set').getBoundingClientRect();
+    return r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1;
+  });
+  check('overview: the whole set fits the stage', overviewFits);
+  const currentIndex = () => page.getAttribute('.sheet-set__item--current', 'data-period-index');
+  await page.locator('.sheet-set__item').nth(2).click();
+  await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '2');
+  check('overview: clicking the 3rd sheet makes it current (March)',
+    (await currentIndex()) === '2' && (await page.textContent('.sheet-set__item--current .poster__period'))?.includes('March') === true
+      && (await page.inputValue('[name=period]')) === '2');
+  // A day on another sheet selects that sheet, never opens the popover (Review Focus 1); mouse.click, since that sheet is inert.
+  const otherDay = await page.evaluate(() => {
+    const r = document.querySelector('.sheet-set__item[data-period-index="3"] .week-grid__cell[data-date]').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.click(otherDay.x, otherDay.y);
+  await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '3');
+  check('overview: a day on another sheet selects it, no popover', (await count('.day-popover')) === 0);
+  await page.locator('.sheet-set__item').nth(2).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '2');
+  check('overview: Enter on a sheet makes it current', (await currentIndex()) === '2');
+  const marchCell = await page.evaluate(() => {
+    const r = document.querySelector('.sheet-set__item--current .week-grid__cell[data-date$="-03-12"]').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.click(marchCell.x, marchCell.y);
+  check('overview: a day on the current sheet opens the popover', (await count('.day-popover')) === 1);
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ media: 'print' });
+  const printedSheets = await page.evaluate(() => [...document.querySelectorAll('.poster')].filter((p) => p.getBoundingClientRect().width > 0).map((p) => p.querySelector('.poster__period')?.textContent ?? ''));
+  await page.emulateMedia({ media: null });
+  check('overview: print shows only the March poster', printedSheets.length === 1 && printedSheets[0].includes('March'), JSON.stringify(printedSheets));
+  {
+    const path = `${OUT}/overview-march.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check('overview: March prints as 1 page, 841 x 594 mm', info.pages === 1 && Math.abs(info.wMm - 841) <= 0.5 && Math.abs(info.hMm - 594) <= 0.5,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+  }
 
   // v2 document still migrates and renders
   await seed(v2);
@@ -604,6 +733,7 @@ try {
   await shoot(themeDoc('wine', { poster: { paper: 'A4', orientation: 'portrait' } }), 'theme-wine-a4.png');
   await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-wine-a4-poster.png` });
   await shoot(themeDoc('spectrum', { poster: { paper: 'A4', orientation: 'portrait' } }), 'theme-spectrum-a4.png');
+  await openTab(shotPage, 'Style');
   await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-panel-swatches.png` });
   await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'polish-a1.png');
   await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'm', lines: 'wide' } }), 'polish-a4.png');
@@ -614,6 +744,7 @@ try {
     tiles.push(await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-${id}-poster.png` }));
     if (id === 'sand') {
       await shotPage.setViewportSize({ width: 1400, height: 3200 });
+      await openTab(shotPage, 'Style');
       await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-picker.png` });
       await shotPage.setViewportSize({ width: 1400, height: 900 });
     }
@@ -650,6 +781,7 @@ try {
       window.__prints = 0;
       window.print = () => { window.__prints += 1; };
     });
+    await openTab(page, 'Export');
     await page.check(`[name=split][value=${split}]`);
     await page.click(`button:has-text("Print set (${pages} pages)")`);
     check(`${label}: print called once, ${pages} posters in the set`,
@@ -890,6 +1022,7 @@ try {
   await page.evaluate(() => {
     window.print = () => {};
   });
+  await openTab(page, 'Export');
   await page.check('[name=split][value=quarter]');
   await page.click('button:has-text("Print set (4 pages)")');
   const setBlocks = await page.evaluate(() => [...document.querySelectorAll('.print-set .poster')].map((p) => p.querySelectorAll('.block').length));
@@ -948,12 +1081,14 @@ try {
       window.print = () => { window.__prints += 1; };
       window.confirm = (m) => { window.__confirms.push(m); return false; };
     });
+    await openTab(page, 'Export');
     await page.click('button:has-text("Print poster")');
     await page.click('button:has-text("Print set")');
     const r = await page.evaluate(() => ({ prints: window.__prints, confirms: window.__confirms }));
     check('Wine print: both go to the print dialog without a confirm', r.prints === 2 && r.confirms.length === 0, JSON.stringify(r));
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   }
+  await openTab(page, 'Style');
   check('Wine: dark paper note shown, Colour surfaces gone', (await page.locator('.theme-panel__note').isVisible()) && (await page.getByLabel('Colour surfaces').count()) === 0);
 
   // one sheet: no header band, and Colour per month makes each month a solid block
@@ -1015,6 +1150,7 @@ try {
   // poster actions: tick a to-do on the poster, edit the title through the editor, reload (Review Focus 1)
   await seed(v4({ poster: { paper: 'A4', orientation: 'landscape' } }));
   await page.locator('.todo__check').first().click();
+  await openTab(page, 'Poster');
   await page.fill(TITLE, 'Edited after tick');
   await page.waitForTimeout(400);
   await page.reload();
@@ -1033,8 +1169,10 @@ try {
   await seed(v4({ poster: { paper: 'A1', orientation: 'landscape' } }));
   const readoutText = () => page.textContent('.sheet-stage__paper');
   check('paper readout: A1 landscape', (await readoutText()) === 'A1 · 841 × 594 mm', await readoutText());
+  await openTab(page, 'Poster');
   await page.check('[name=paper][value=A4]');
   check('paper readout updates on a paper change (A4)', (await readoutText()) === 'A4 · 297 × 210 mm', await readoutText());
+  await openTab(page, 'Poster');
   await page.check('[name=orientation][value=portrait]');
   check('paper readout updates on an orientation change', (await readoutText()) === 'A4 · 210 × 297 mm', await readoutText());
 
@@ -1045,6 +1183,7 @@ try {
   await seed(v4doc);
   check('v4 seed: Line spacing defaults to Normal', await page.locator('[name=lines][value=normal]').isChecked());
   check('v4 seed: Soft becomes Sand and Colour surfaces is gone', await page.locator('[name=theme-preset][value=sand]').isChecked() && (await page.getByLabel('Colour surfaces').count()) === 0);
+  await openTab(page, 'Poster');
   await page.fill(TITLE, 'Migrated');
   await page.waitForTimeout(400);
   const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
@@ -1151,6 +1290,7 @@ try {
 
   // PNG wallpaper: exact size, opaque, corners take the paper colour, the poster sits in the middle
   const wallpaper = async (label, file, pick) => {
+    await openTab(page, 'Export');
     if (pick) await pick();
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('button:has-text("Download PNG")')]);
     const path = `${OUT}/${file}`;
@@ -1191,6 +1331,7 @@ try {
     wallpaperChecks(await wallpaper(preset, file), 1920, 1080);
   }
   await seed(v4({ theme: { preset: 'paper', overrides: {}, monthColors: false } }));
+  await openTab(page, 'Export');
   await page.check('[name=wallpaperSize][value=custom]');
   await page.fill('[name=width]', '1000');
   await page.fill('[name=height]', '1000');
@@ -1215,12 +1356,14 @@ try {
     await cal.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [wasteKey, wasteDoc]);
     await cal.goto(`${URL}`);
     await cal.waitForSelector('.poster');
+    await openTab(cal, 'Poster');
     await cal.fill('[name=year]', String(wasteYear));
     await cal.waitForSelector(`.year-grid__cell[data-date="${wasteDay}"]`);
     const calCount = (sel) => cal.locator(sel).count();
 
     check(`waste.ics upload: no mark on ${wasteDay} before the upload`, (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) === 0);
     // upload waste.ics
+    await openTab(cal, 'Content');
     await cal.check('[name=sourceOrigin][value=file]');
     await cal.fill('[name=sourceName]', 'Waste');
     await cal.setInputFiles('[name=sourceFile]', 'tests/fixtures/ical/waste.ics');
@@ -1229,34 +1372,39 @@ try {
     check('waste.ics upload: the source is listed with its event count', /\d+ events/.test((await cal.textContent('.sources-panel__item')) ?? ''), (await cal.textContent('.sources-panel__item')) ?? '');
     check(`waste.ics upload: a mark sits on ${wasteDay}`, (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
     check('waste.ics upload: the legend lists the calendar', ((await cal.locator('.legend__item').allTextContents()).join('|')).includes('Waste'));
+    await openTab(cal, 'Content');
     await cal.locator('.sources-panel').screenshot({ path: `${OUT}/p5-calendars-panel.png` });
 
     // CORS / network failure: the request is aborted; the panel says why and adds nothing
     await cal.route('https://blocked.example/**', (route) => route.abort());
+    await openTab(cal, 'Content');
     await cal.check('[name=sourceOrigin][value=url]');
     await cal.fill('[name=sourceUrl]', 'https://blocked.example/cal.ics');
     await cal.click('button:has-text("Add calendar")');
     const errorText = () => cal.evaluate(() => [...document.querySelectorAll('.sources-panel .data-panel__error')].map((e) => e.textContent).find(Boolean) ?? '');
     await cal.waitForFunction(() => [...document.querySelectorAll('.sources-panel .data-panel__error')].some((e) => e.textContent));
     const corsMessage = await errorText();
-    check('blocked URL: shows the CORS message', corsMessage === "This calendar can't be loaded from the browser — its site blocks it. Download the .ics file and upload it instead.", corsMessage ?? '');
+    check('blocked URL: shows the CORS message', corsMessage === "This calendar can't be loaded from the browser. Its site blocks it. Download the .ics file and upload it instead.", corsMessage ?? '');
     check('blocked URL: no source was added', (await calCount('.sources-panel__item')) === 1);
 
     // JSON export, remove the calendar, import it back
     await cal.waitForFunction(([k]) => (JSON.parse(localStorage.getItem(k) ?? '{}').sources?.ical ?? []).length === 1, [wasteKey]);
+    await openTab(cal, 'Export');
     const [download] = await Promise.all([cal.waitForEvent('download'), cal.click('button:has-text("Export JSON")')]);
     const jsonPath = `${OUT}/p5-backup.json`;
     await download.saveAs(jsonPath);
     const exported = JSON.parse(readFileSync(jsonPath, 'utf8'));
     check('JSON export: file name and one iCal source', download.suggestedFilename() === `yearwall-${wasteYear}.json` && exported.sources.ical.length === 1 && exported.sources.ical[0].events.length > 0, download.suggestedFilename());
+    await openTab(cal, 'Content');
     await cal.click('.sources-panel button:has-text("Remove")');
     const markGone = await cal.waitForFunction((sel) => document.querySelectorAll(sel).length === 0, `.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`).then(() => true, () => false);
     check('JSON round-trip: removing the calendar clears the mark', markGone);
     // the doc has this year in storage, so the import must ask before replacing it
+    await openTab(cal, 'Export');
     const [confirm] = await Promise.all([cal.waitForEvent('dialog', { timeout: 5000 }), cal.setInputFiles('[name=importJson]', jsonPath)]);
     check('JSON import: asks to replace the year', confirm.type() === 'confirm' && confirm.message() === `Replace your ${wasteYear} calendar with this file?`, confirm.message());
     await confirm.accept();
-    await cal.waitForSelector('.sources-panel__item');
+    await cal.waitForSelector('.sources-panel__item', { state: 'attached' }); // the Export tab is open: the list is in the hidden Content tab
     await cal.waitForFunction(([k]) => (JSON.parse(localStorage.getItem(k) ?? '{}').sources?.ical ?? []).length === 1, [wasteKey]);
     check('JSON round-trip: the mark is back after import', (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
     const restored = await cal.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), wasteKey);
@@ -1273,6 +1421,14 @@ try {
     cal.off('dialog', onDialog);
     const storedAfter = await cal.evaluate((k) => localStorage.getItem(k), wasteKey);
     check('JSON import: an invalid file shows the error message', (await cal.textContent('.editor__status')) === "This file isn't a YearWall calendar.");
+    check('JSON import: the error shows on the Export tab, under the tablist', await cal.locator('.editor__status').isVisible());
+    await cal.$eval('.editor', (e) => e.scrollTo(0, e.scrollHeight));
+    const seen = await cal.evaluate(() => {
+      const editor = document.querySelector('.editor').getBoundingClientRect();
+      const box = document.querySelector('.editor__status').getBoundingClientRect();
+      return { top: box.top - editor.top, bottom: editor.bottom - box.bottom, height: box.height };
+    });
+    check('JSON import: the error stays inside the viewport with the Export tab scrolled to the bottom', seen.height > 0 && seen.top >= -1 && seen.bottom >= 0, JSON.stringify(seen));
     check('JSON import: an invalid file asks nothing, the calendar and storage stay untouched', dialogs === 0 && (await calCount('.sources-panel__item')) === 1 && storedBefore !== null && storedAfter === storedBefore);
 
     // display mode

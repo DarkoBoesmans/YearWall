@@ -1,6 +1,5 @@
 import type { Orientation } from '../core/paper';
 import {
-  PERIOD_KIND_LABELS,
   periodOptionLabel,
   periodOptions,
   type Period,
@@ -16,7 +15,15 @@ export interface LayoutPanel {
   refresh(doc: CalendarDocument): void;
 }
 
-const KINDS = Object.keys(PERIOD_KIND_LABELS) as PeriodKind[];
+/** Short labels so five options fit one segmented row. */
+const KIND_LABELS: Record<PeriodKind, string> = {
+  year: 'Year',
+  half: 'Half',
+  third: 'Third',
+  quarter: 'Quarter',
+  month: 'Month',
+};
+const KINDS = Object.keys(KIND_LABELS) as PeriodKind[];
 
 function field(label: string, control: HTMLElement): HTMLElement {
   const wrap = document.createElement('label');
@@ -50,7 +57,7 @@ export function mountLayoutPanel(
   let poster = structuredClone(doc.poster);
   let layout = structuredClone(doc.layout);
   // Local view of the owned fields; the emitted update writes only these into whatever document is current.
-  const emit = () => {
+  const emit = (position?: 'right' | 'bottom') => {
     const owned = { poster: structuredClone(poster), grid: layout.grid };
     onChange((d) => ({
       ...d,
@@ -59,7 +66,12 @@ export function mountLayoutPanel(
         orientation: owned.poster.orientation,
         period: owned.poster.period,
       },
-      layout: { ...d.layout, grid: owned.grid },
+      layout: {
+        ...d.layout,
+        grid: owned.grid,
+        // Only an orientation change moves the blocks; period/grid changes keep a manual choice.
+        blocks: position ? { ...d.layout.blocks, position } : d.layout.blocks,
+      },
     }));
   };
 
@@ -68,10 +80,6 @@ export function mountLayoutPanel(
   const heading = document.createElement('h3');
   heading.className = 'editor__subheading';
   heading.textContent = 'Layout';
-
-  const kind = select('periodKind');
-  for (const k of KINDS) kind.add(option(PERIOD_KIND_LABELS[k], k));
-  kind.value = poster.period.kind;
 
   const which = select('period');
   const whichField = field('Which', which);
@@ -96,7 +104,7 @@ export function mountLayoutPanel(
     poster.orientation,
     (value) => {
       poster = { ...poster, orientation: value };
-      emit();
+      emit(value === 'portrait' ? 'bottom' : 'right');
     },
   );
 
@@ -128,20 +136,26 @@ export function mountLayoutPanel(
     syncGrid();
     emit();
   };
-  kind.addEventListener('change', () => {
-    const first = periodOptions(kind.value as PeriodKind)[0];
-    if (!first) return;
-    fillWhich(first);
-    setPeriod(first);
-  });
+  const kind = choiceGroup<PeriodKind>(
+    'periodKind',
+    'Period',
+    KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] })),
+    poster.period.kind,
+    (value) => {
+      const first = periodOptions(value)[0];
+      if (!first) return;
+      fillWhich(first);
+      setPeriod(first);
+    },
+  );
   which.addEventListener('change', () => {
-    const option = periodOptions(kind.value as PeriodKind)[Number(which.value)];
+    const option = periodOptions(kind.value)[Number(which.value)];
     if (option) setPeriod(option);
   });
 
   root.append(
     heading,
-    field('Period', kind),
+    kind.root,
     whichField,
     orientation.root,
     grid.root,
@@ -150,8 +164,15 @@ export function mountLayoutPanel(
   return {
     root,
     refresh(next) {
+      const periodMoved = periodOptionLabel(next.poster.period) !== periodOptionLabel(poster.period) || next.poster.period.kind !== poster.period.kind;
       poster = structuredClone(next.poster);
       layout = structuredClone(next.layout);
+      // The stage's sheet overview changes the period too: Period and Which follow it.
+      if (periodMoved) {
+        kind.value = poster.period.kind;
+        fillWhich(poster.period);
+        syncGrid();
+      }
     },
   };
 }

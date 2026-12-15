@@ -179,7 +179,54 @@
   cursor: pointer;
 }
 
+/* Click-a-day: on hover an accent inset line and a small "+"; the open day keeps the line. Screen only:
+   print and capture hide the ::after (utilities/_print.css). --stage-scale undoes the stage zoom, so the mark stays 2px. */
+.sheet-stage .week-grid__cell[data-date].is-open-day::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: calc(2px / var(--stage-scale, 1)) calc(4px / var(--stage-scale, 1));
+  font-family: var(--font-body);
+  font-size: calc(0.875rem / var(--stage-scale, 1));
+  line-height: 1;
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 calc(2px / var(--stage-scale, 1)) var(--color-accent);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .sheet-stage .week-grid__cell[data-date]:hover::after {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: calc(2px / var(--stage-scale, 1)) calc(4px / var(--stage-scale, 1));
+    font-family: var(--font-body);
+    font-size: calc(0.875rem / var(--stage-scale, 1));
+    line-height: 1;
+    color: var(--color-accent);
+    box-shadow: inset 0 0 0 calc(2px / var(--stage-scale, 1)) var(--color-accent);
+    pointer-events: none;
+    content: '+';
+  }
+}
+
 /* Weekend labels keep the weekend shade, like the weekend cells. */
 .week-grid__label--weekend {
   background: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
+}
+
+/* A month sheet: no rail column (the header names the month), weekday initials 1.5x (MONTH_WEEKDAY_SCALE in render/poster.ts). */
+.week-grid--month .week-grid__segment {
+  grid-template-columns: repeat(var(--grid-cols), var(--cell-w));
+}
+
+.week-grid--month .week-grid__label {
+  font-size: calc(max(2.2mm, calc(4.2mm * var(--paper-scale))) * 1.5);
 }

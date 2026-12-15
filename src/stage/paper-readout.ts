@@ -1,11 +1,14 @@
 import { pageSize } from '../core/paper';
+import { periodOptions } from '../core/period';
 import type { CalendarDocument } from '../model/document';
 
-/** Quiet one-line answer to "how big is this on paper?", e.g. `A1 · 841 × 594 mm`. */
+/** Quiet one-line answer to "how big is this on paper?", e.g. `A1 · 841 × 594 mm`; a split period adds the sheet count. */
 export function paperReadout(doc: CalendarDocument): string {
   const { widthMm, heightMm } = pageSize(doc.poster.paper, doc.poster.orientation);
   const base = `${doc.poster.paper} · ${widthMm} × ${heightMm} mm`;
-  return doc.poster.bleed.enabled ? `${base} + ${doc.poster.bleed.mm} mm bleed` : base;
+  const paper = doc.poster.bleed.enabled ? `${base} + ${doc.poster.bleed.mm} mm bleed` : base;
+  const sheets = periodOptions(doc.poster.period.kind).length;
+  return sheets > 1 ? `${paper} · ${sheets} sheets` : paper;
 }
 
 export interface PaperReadoutHandle {

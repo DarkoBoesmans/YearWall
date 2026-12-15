@@ -14,7 +14,10 @@ import { isTyping } from './stage/is-typing';
 import { layoutKey } from './stage/layout-key';
 import { focusAfterDelete } from './stage/todo-focus';
 import { mountPaperReadout } from './stage/paper-readout';
+import { openDayPopover, type DayPopoverHandle } from './stage/day-popover';
 import { mountZoomControls } from './stage/zoom-controls';
+import { currentPoster, layoutSheetSet, renderSheetSet } from './stage/sheet-set';
+import { periodOptions } from './core/period';
 import type { Storage } from './storage/storage';
 
 const SAVE_ERROR = "Couldn't save. Changes stay until you close this tab.";
@@ -40,9 +43,26 @@ let loadToken = 0;
 
 const stage = document.createElement('div');
 stage.className = 'sheet-stage';
+stage.id = 'poster-stage';
+stage.tabIndex = -1; // the day popover hands focus back here (day cells are not focusable)
+const skipLink = document.createElement('a');
+skipLink.className = 'skip-link';
+skipLink.href = '#poster-stage';
+skipLink.textContent = 'Skip to poster';
+skipLink.addEventListener('click', (e) => {
+  e.preventDefault(); // no hash change; just move focus
+  stage.focus();
+});
 app.append(stage);
 
 let doc = createDefaultDocument(new Date().getFullYear());
+
+/** The open click-a-day popover, if any, and its day. */
+let popover: { date: string; handle: DayPopoverHandle } | null = null;
+
+function closePopover(): void {
+  popover?.handle.close();
+}
 
 function setStatus(message: string): void {
   status = message;
@@ -105,29 +125,38 @@ const zoomControls = mountZoomControls(stage, {
 
 const paperReadout = mountPaperReadout(stage);
 
-/** Scales the poster (transform + margins keep the scroll area equal to the scaled size). */
+/** What zoom and fit act on: the lone poster, or the whole set of sheets as one unit. */
+function zoomTarget(): HTMLElement | null {
+  return stage.querySelector<HTMLElement>(':scope > .sheet-set, :scope > .poster');
+}
+
+/** Scales the poster or sheet set (transform + margins keep the scroll area equal to the scaled size). */
 function applyZoom(): void {
-  const poster = stage.querySelector<HTMLElement>('.poster');
-  if (!poster) return;
-  const pxPerMm = CSS_PX_PER_INCH / MM_PER_INCH;
-  const w = parseFloat(poster.style.getPropertyValue('--sheet-w')) * pxPerMm;
-  const h = parseFloat(poster.style.getPropertyValue('--sheet-h')) * pxPerMm;
+  const unit = zoomTarget();
+  if (!unit) return;
   const pad = stagePadding();
   const availW = Math.max(stage.clientWidth - pad.x * 2 - 1, 100);
   const availH = Math.max(stage.clientHeight - pad.y * 2 - 1, 100);
   // Fit keeps the poster clear of the zoom toolbar that floats over the bottom of the stage.
-  const fitH = zoom === 'fit' ? Math.max(availH - toolbarReserve(), 100) : availH;
+  const clearH = Math.max(availH - toolbarReserve(), 100);
+  const fitH = zoom === 'fit' ? clearH : availH;
+  const isSet = unit.classList.contains('sheet-set');
+  if (isSet) layoutSheetSet(unit, availW / clearH); // the columns follow the stage's shape
+  const pxPerMm = CSS_PX_PER_INCH / MM_PER_INCH;
+  const w = parseFloat(unit.style.getPropertyValue(isSet ? '--set-w' : '--sheet-w')) * pxPerMm;
+  const h = parseFloat(unit.style.getPropertyValue(isSet ? '--set-h' : '--sheet-h')) * pxPerMm;
   const fitScale = Math.min(availW / w, fitH / h, 1);
   scale = zoom === 'fit' ? fitScale : zoom / 100;
-  poster.style.transformOrigin = 'top left';
-  poster.style.transform = `scale(${scale})`;
+  unit.style.transformOrigin = 'top left';
+  unit.style.transform = `scale(${scale})`;
+  unit.style.setProperty('--stage-scale', String(scale)); // keeps the click-a-day mark 2px on screen
   // Centre when smaller than the stage; margin 0 when larger, so the top-left stays reachable.
   const spareX = Math.max(0, (availW - w * scale) / 2);
   const spareY = Math.max(0, (fitH - h * scale) / 2);
-  poster.style.marginLeft = `${spareX}px`;
-  poster.style.marginTop = `${spareY}px`;
-  poster.style.marginBottom = `${h * scale - h}px`;
-  poster.style.marginRight = `${w * scale - w}px`;
+  unit.style.marginLeft = `${spareX}px`;
+  unit.style.marginTop = `${spareY}px`;
+  unit.style.marginBottom = `${h * scale - h}px`;
+  unit.style.marginRight = `${w * scale - w}px`;
   stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 2 || h * scale > availH + 2);
   zoomControls.setPercent(scale * 100, zoom === 'fit');
 }
@@ -150,6 +179,7 @@ function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
   });
   stage.scrollLeft = focal.scrollLeft;
   stage.scrollTop = focal.scrollTop;
+  popover?.handle.reposition();
 }
 
 function setFit(): void {
@@ -161,13 +191,15 @@ function renderStage(): void {
   applyPageRule(doc);
   paperReadout.update(doc);
   const { scrollLeft, scrollTop } = stage;
-  const poster = renderPoster(doc, todayIso());
-  const old = stage.querySelector('.poster');
+  // A split period shows every sheet of the year; print, PNG and display keep rendering the single current period.
+  const poster = doc.poster.period.kind === 'year' ? renderPoster(doc, todayIso()) : renderSheetSet(doc, todayIso());
+  const old = zoomTarget();
   if (old) old.replaceWith(poster);
   else stage.prepend(poster);
   applyZoom();
   stage.scrollLeft = scrollLeft;
   stage.scrollTop = scrollTop;
+  popover?.handle.reposition(); // same day on the new poster, or closed when it is gone
 }
 
 async function loadYear(year: number): Promise<CalendarDocument> {
@@ -211,6 +243,7 @@ function mount(): void {
     (split) => printSet(doc, split, todayIso()),
     (file) => void importBackup(file),
   );
+  app.prepend(skipLink); // the editor prepends its form, so the link goes in front of it
   editor.setStatus(status);
 }
 
@@ -241,6 +274,7 @@ async function importBackup(file: File): Promise<void> {
   }
   if (plan.kind === 'cancelled') return;
   ++loadToken; // drop any year load still in flight
+  closePopover();
   doc = touch(plan.doc);
   mount();
   renderStage();
@@ -251,6 +285,7 @@ async function switchYear(year: number, refocus = true): Promise<void> {
   const token = ++loadToken;
   const loaded = await loadYear(year);
   if (token !== loadToken) return; // a newer year was requested meanwhile
+  closePopover();
   doc = loaded;
   mount();
   renderStage();
@@ -269,16 +304,46 @@ stage.addEventListener(
   },
   true,
 );
+/** Overview: shows the period of the sheet at index `index` and re-fits. */
+function selectSheet(index: number): void {
+  closePopover();
+  setFit();
+  onChange((d) => {
+    const period = periodOptions(d.poster.period.kind)[index];
+    return period ? { ...d, poster: { ...d.poster, period } } : d;
+  });
+}
+/** The other sheets of the overview, if `target` lies on one. */
+function otherSheet(target: EventTarget | null): HTMLElement | null {
+  const item = target instanceof Element ? target.closest<HTMLElement>('.sheet-set__item') : null;
+  return item && !item.classList.contains('sheet-set__item--current') ? item : null;
+}
+/** A click on another sheet (a day or a tick on it included) selects that sheet; it never edits it. Registered before the poster listeners below. */
+stage.addEventListener('click', (e) => {
+  const item = otherSheet(e.target);
+  if (!item) return;
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  selectSheet(Number(item.dataset['periodIndex']));
+});
+stage.addEventListener('keydown', (e) => {
+  const item = otherSheet(e.target);
+  if (!item || e.target !== item || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); // Space would scroll the stage
+  selectSheet(Number(item.dataset['periodIndex']));
+  stage.focus({ preventScroll: true }); // the pressed sheet is now the current one, which is not a button
+});
 /** Clicks on interactive poster bits (tick, delete). Runs as a DocUpdate, so it never overwrites newer edits. */
 stage.addEventListener('click', (e) => {
+  const sheet = currentPoster(stage);
   const target = e.target instanceof Element ? e.target.closest<HTMLElement>('.poster [data-action]') : null;
   const action = target?.dataset['action'];
-  if (!target || !action) return;
+  if (!target || !action || !sheet?.contains(target)) return;
   const id = target.dataset['id'];
   const quarter = target.dataset['quarter'];
   e.stopImmediatePropagation(); // not a click-a-day
   e.preventDefault(); // the document decides the checkbox state, not the browser
-  let selector = `.poster [data-action="${action}"]`;
+  let selector = `[data-action="${action}"]`;
   if (action === 'habit-toggle' && quarter) {
     const today = todayIso();
     onChange((d) => (d.plan.tracking && today.startsWith(`${d.year}-`) ? toggleHabitDay(d, quarterOf(today), today) : d));
@@ -287,22 +352,38 @@ stage.addEventListener('click', (e) => {
     onChange((d) => toggleTodo(d, id));
     selector += `[data-id="${CSS.escape(id)}"]`;
   } else if (id && action === 'todo-delete') {
-    const ids = [...stage.querySelectorAll<HTMLElement>('.poster .todo__check')].map((box) => box.dataset['id'] ?? '');
+    const ids = [...sheet.querySelectorAll<HTMLElement>('.todo__check')].map((box) => box.dataset['id'] ?? '');
     onChange((d) => removeTodo(d, id));
     const target = focusAfterDelete(ids, id);
-    const next = target.kind === 'item' ? stage.querySelector<HTMLElement>(`.poster .todo__check[data-id="${CSS.escape(target.id)}"]`) : null;
-    (next ?? stage.querySelector<HTMLElement>('.poster .block--todo .block__title'))?.focus();
+    const after = currentPoster(stage); // re-rendered by the change
+    const next = target.kind === 'item' ? (after?.querySelector<HTMLElement>(`.todo__check[data-id="${CSS.escape(target.id)}"]`) ?? null) : null;
+    (next ?? after?.querySelector<HTMLElement>('.block--todo .block__title'))?.focus();
     return;
   } else return;
-  stage.querySelector<HTMLElement>(selector)?.focus();
+  currentPoster(stage)?.querySelector<HTMLElement>(selector)?.focus();
 });
+/** Click-a-day: opens the quick-add popover; the open day again closes it, another day moves it. */
 stage.addEventListener('click', (e) => {
   const cell = e.target instanceof Element ? e.target.closest<HTMLElement>('.year-grid__cell[data-date], .week-grid__cell[data-date]') : null;
-  if (cell?.dataset['date']) editor?.focusDate(cell.dataset['date']);
+  const date = cell?.dataset['date'];
+  if (!date || !currentPoster(stage)?.contains(cell)) return; // only the sheet being edited opens the popover
+  const same = popover?.date === date;
+  closePopover();
+  if (same) return;
+  const entry: NonNullable<typeof popover> = { date, handle: { reposition() {}, close() {} } };
+  entry.handle = openDayPopover(stage, date, {
+    doc: () => doc,
+    emit: onChange,
+    returnFocus: stage,
+    onClose: () => {
+      if (popover === entry) popover = null;
+    },
+  });
+  popover = entry;
 });
 
 stage.addEventListener('pointerdown', (e) => {
-  const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls');
+  const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls, .day-popover');
   const onScrollbar = e.target === stage && (e.offsetX >= stage.clientWidth || e.offsetY >= stage.clientHeight);
   // The to-do list scrolls on its own: dragging inside it (its scrollbar included) must not pan the stage.
   const onTodoList = e.target instanceof Element && e.target.closest('.todo__list') !== null;
@@ -353,6 +434,9 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '1') setZoom(100);
 });
 
-window.addEventListener('resize', applyZoom);
+window.addEventListener('resize', () => {
+  applyZoom();
+  popover?.handle.reposition();
+});
 
 void switchYear(doc.year, false);

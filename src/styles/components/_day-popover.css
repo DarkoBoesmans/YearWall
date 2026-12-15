@@ -1,0 +1,89 @@
+/* Click-a-day quick-add popover: an absolute child of the scrolled stage (never inside the re-rendered poster).
+   Screen only: print hides every stage child but the poster. */
+.day-popover {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  width: 18rem;
+  max-width: calc(100% - 2 * var(--space-s));
+  padding: var(--space-m);
+  font-size: var(--text-m);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.18);
+  cursor: auto;
+  user-select: text;
+}
+
+.day-popover__heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-l);
+  font-weight: 400;
+}
+
+.day-popover__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-popover__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.day-popover__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.day-popover__remove {
+  flex: none;
+  min-height: 1.75rem;
+  padding: 0 var(--space-s);
+  font-size: var(--text-s);
+}
+
+.day-popover__empty {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-s);
+}
+
+.day-popover__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding-top: var(--space-s);
+  border-top: 1px solid var(--color-line);
+}
+
+/* Four types in 18rem: tighter segments than the sidebar's. */
+.day-popover .choice__label {
+  padding: var(--space-xs) 0.25rem;
+  font-size: var(--text-s);
+}
+
+.day-popover__error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--text-s);
+}
+
+.day-popover__error:empty {
+  display: none;
+}
+
+.day-popover__add {
+  align-self: flex-start;
+}

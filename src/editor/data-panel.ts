@@ -9,7 +9,8 @@ import {
   type CalendarEvent,
 } from '../model/document';
 import { newId } from '../model/id';
-import { addTodo, removeTodo, toggleTodo } from '../model/todos';
+import { addEntry, type EntryInput, type EntryKind } from '../model/entries';
+import { removeTodo, toggleTodo } from '../model/todos';
 import { choiceGroup } from './choice';
 import { mountSourcesPanel } from './sources-panel';
 import type { DocUpdate } from './editor';
@@ -20,8 +21,6 @@ import {
   type Community,
 } from '../sources/school-holidays';
 
-type Kind = 'birthday' | 'vacation' | 'event' | 'todo';
-
 const NEW_CATEGORY_NAME = 'New category';
 const COMMUNITY_LABELS: Record<Community, string> = {
   'BE-NL': 'Flemish',
@@ -30,8 +29,6 @@ const COMMUNITY_LABELS: Record<Community, string> = {
 };
 
 export interface DataPanelHandle {
-  /** Prefills the Add form for a clicked day and focuses its title field. */
-  focusDate(date: IsoDate): void;
   /** Re-renders the lists from the latest document; a list holding focus is left alone. */
   refresh(doc: CalendarDocument): void;
 }
@@ -122,9 +119,9 @@ function entriesFor(doc: CalendarDocument): Entry[] {
   return entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 }
 
-/** Adds `.data-panel` to `root` (the editor form). Emits `DocUpdate`s touching only events, categories, sources and to-dos. */
+/** Adds `.data-panel` to `container` (the Content tab panel). Emits `DocUpdate`s touching only events, categories, sources and to-dos. */
 export function mountDataPanel(
-  root: HTMLElement,
+  container: HTMLElement,
   doc: CalendarDocument,
   onChange: (update: DocUpdate) => void,
 ): DataPanelHandle {
@@ -139,7 +136,7 @@ export function mountDataPanel(
 
   // --- Add ---
   const add = section('Add');
-  const type = choiceGroup<Kind>(
+  const type = choiceGroup<EntryKind>(
     'type',
     'Type',
     [
@@ -172,7 +169,7 @@ export function mountDataPanel(
   errors.setAttribute('role', 'alert');
   const addButton = button('Add');
 
-  const kind = (): Kind => type.value;
+  const kind = (): EntryKind => type.value;
   const syncType = () => {
     const k = kind();
     titleLabel.textContent = k === 'birthday' ? 'Name' : 'Title';
@@ -182,8 +179,6 @@ export function mountDataPanel(
     categoryField.hidden = k !== 'event';
     errors.textContent = '';
   };
-
-  const categoryFor = (id: string) => (current.categories.some((c) => c.id === id) ? id : FALLBACK_CATEGORY);
 
   const submit = () => {
     const k = kind();
@@ -201,33 +196,20 @@ export function mountDataPanel(
     if (problems.length > 0) return;
 
     const id = newId();
-    if (k === 'todo') {
-      const when = date.value;
-      title.value = '';
-      date.value = '';
-      emit((d) => addTodo(d, when, name, id));
-      renderTodos();
-      return;
-    }
-    let event: CalendarEvent;
-    if (k === 'vacation') {
-      event = { id, kind: 'range', title: name, categoryId: categoryFor('vacation'), start: from.value, end: to.value };
-    } else if (k === 'birthday') {
-      const [y = 0, m = 1, d = 1] = date.value.split('-').map(Number);
-      const bornYear = Number(born.value);
-      const explicit = born.value.trim() !== '' && Number.isInteger(bornYear) && bornYear >= MIN_YEAR && bornYear <= MAX_YEAR;
-      const sinceYear = explicit ? bornYear : y < current.year ? y : undefined;
-      event = { id, kind: 'yearly', title: name, categoryId: categoryFor('birthday'), month: m, day: d, ...(sinceYear === undefined ? {} : { sinceYear }) };
-    } else {
-      event = { id, kind: 'day', title: name, categoryId: category.value || FALLBACK_CATEGORY, date: date.value };
-    }
+    const bornYear = Number(born.value);
+    const explicit = k === 'birthday' && born.value.trim() !== '' && Number.isInteger(bornYear) && bornYear >= MIN_YEAR && bornYear <= MAX_YEAR;
+    const entry: EntryInput =
+      k === 'vacation'
+        ? { kind: k, title: name, date: from.value, until: to.value }
+        : { kind: k, title: name, date: date.value, ...(k === 'event' ? { categoryId: category.value || FALLBACK_CATEGORY } : {}), ...(explicit ? { sinceYear: bornYear } : {}) };
     title.value = '';
     date.value = '';
     born.value = '';
     from.value = '';
     to.value = '';
-    emit((d) => ({ ...d, events: [...d.events, event] }));
-    renderList();
+    emit((d) => addEntry(d, entry, id));
+    if (k === 'todo') renderTodos();
+    else renderList();
   };
   addButton.addEventListener('click', submit);
   // Enter in an Add field adds the entry instead of submitting the editor form.
@@ -398,8 +380,8 @@ export function mountDataPanel(
 
   const sourcesPanel = mountSourcesPanel(doc, emit);
   panel.append(add.root, list.root, todos.root, cats.root, holidays.root, sourcesPanel.root);
-  root.querySelector('.data-panel')?.remove();
-  root.append(panel);
+  container.querySelector('.data-panel')?.remove();
+  container.append(panel);
   syncType();
   renderList();
   renderTodos();
@@ -420,15 +402,6 @@ export function mountDataPanel(
       community.value = next.sources.schoolHolidays.community;
       syncHolidays();
       sourcesPanel.refresh(next);
-    },
-    focusDate(day) {
-      if (kind() === 'vacation') {
-        if (from.value === '' || to.value !== '') {
-          from.value = day;
-          to.value = '';
-        } else to.value = day < from.value ? from.value : day;
-      } else date.value = day;
-      title.focus();
     },
   };
 }

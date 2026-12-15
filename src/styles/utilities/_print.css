@@ -5,6 +5,13 @@
   display: none;
 }
 
+/* The click-a-day mark (hover line, "+", open day) is screen-only.
+   Keep this selector list identical to the print rule below (tests/styles/print-capture.test.ts checks it). */
+.poster--capture .year-grid__cell::after,
+.poster--capture .week-grid__cell::after {
+  content: none !important;
+}
+
 @media print {
   /* Cap the document at one page: no margins, no desk background, no overflow. */
   html,
@@ -20,7 +27,8 @@
      so nothing can spill onto a second page. */
   .editor,
   #app > :not(.sheet-stage),
-  .sheet-stage > :not(.poster),
+  .sheet-stage > :not(.poster, .sheet-set),
+  .sheet-set__item:not(.sheet-set__item--current),
   .zoom-controls {
     display: none;
   }
@@ -37,9 +45,21 @@
   /* The on-screen scale() and margins are set inline, so !important is needed to beat them.
      The poster's own padding (sheet margin) is deliberately left alone. */
   .sheet-stage,
+  .sheet-set,
   .poster {
     transform: none !important;
     margin: 0 !important;
+  }
+
+  /* Overview: only the current sheet prints, exactly as the lone poster would. */
+  .sheet-set {
+    display: block;
+    width: auto;
+    height: auto;
+  }
+
+  .sheet-set__item--current {
+    outline: none;
   }
 
   .poster {
@@ -52,6 +72,16 @@
   .plan__habit-tick,
   .plan__habit-count,
   .todo__list {
+    display: none;
+  }
+
+  /* The click-a-day mark and its popover are screen-only (the popover is a stage child, hidden above too). */
+  .year-grid__cell::after,
+  .week-grid__cell::after {
+    content: none !important;
+  }
+
+  .day-popover {
     display: none;
   }
 
