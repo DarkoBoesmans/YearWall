@@ -30,3 +30,16 @@
 .sources-panel [hidden] {
   display: none;
 }
+
+/* The file picker's button matches the quiet editor button instead of the browser default. */
+.sources-panel input[type='file']::file-selector-button {
+  min-height: calc(var(--control-height) - 2 * var(--space-xs));
+  margin-right: var(--space-s);
+  padding: 0 var(--space-m);
+  font: inherit;
+  color: var(--color-ink);
+  background: none;
+  border: 1px solid var(--color-ink-soft);
+  border-radius: 4px;
+  cursor: pointer;
+}
