@@ -222,6 +222,36 @@ describe('occurrencesInYear', () => {
     expect(starts(e, 2026)).toEqual(['2026-01-05', '2026-01-07']);
   });
 
+  it('returns promptly for rules that never produce a date', () => {
+    const monthly = daily('FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=31', '20260228');
+    expect(starts(monthly, 2026)).toEqual([]);
+    expect(starts(monthly, 2030)).toEqual([]);
+    expect(starts(daily('FREQ=MONTHLY;INTERVAL=24;BYMONTHDAY=30', '20260215'), 2040)).toEqual([]);
+  });
+
+  it('finds 29 February for YEARLY INTERVAL=4 from a non-leap start', () => {
+    const e = daily('FREQ=YEARLY;INTERVAL=4', '20250229'.replace('0229', '0301'));
+    const feb = one('DTSTART;VALUE=DATE:20240229', 'RRULE:FREQ=YEARLY;INTERVAL=4', 'SUMMARY:x');
+    expect(starts(feb, 2028)).toEqual(['2028-02-29']);
+    expect(starts(feb, 2026)).toEqual([]);
+    const never = one('DTSTART;VALUE=DATE:20250228', 'RRULE:FREQ=YEARLY;INTERVAL=4', 'SUMMARY:x');
+    expect(starts(never, 2029)).toEqual(['2029-02-28']);
+    expect(starts(e, 2029)).toEqual(['2029-03-01']);
+  });
+
+  it('honours COUNT for MONTHLY and UNTIL for YEARLY', () => {
+    expect(starts(daily('FREQ=MONTHLY;COUNT=2'), 2026)).toEqual(['2026-01-05', '2026-02-05']);
+    const y = daily('FREQ=YEARLY;UNTIL=20280105', '20260105');
+    expect(starts(y, 2028)).toEqual(['2028-01-05']);
+    expect(starts(y, 2029)).toEqual([]);
+  });
+
+  it('dedupes BYDAY, reads FREQ/WKST case-insensitively, rejects years below 1900', () => {
+    expect(daily('FREQ=weekly;BYDAY=MO,MO;WKST=mo').rule?.byDay).toEqual(['MO']);
+    expect(parseIcal(wrap('DTSTART;VALUE=DATE:00500101', 'SUMMARY:x')).events).toEqual([]);
+    expect(new IcalError('x').name).toBe('IcalError');
+  });
+
   it('never returns more than 1000 occurrences for a year', () => {
     const e = daily('FREQ=DAILY', '20240101');
     expect(occurrencesInYear(e, 2026).length).toBeLessThanOrEqual(1000);

@@ -21,7 +21,9 @@ export interface IcalEvent {
   exdates: IsoDate[];
 }
 
-export class IcalError extends Error {}
+export class IcalError extends Error {
+  override name = 'IcalError';
+}
 
 const MAX_OCCURRENCES = 1000;
 const DAY_MS = 86_400_000;
@@ -74,7 +76,7 @@ function parseDateValue(value: string): { date: IsoDate; timed: boolean; midnigh
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?$/i.exec(value.trim());
   if (!m) return null;
   const date = `${m[1]}-${m[2]}-${m[3]}`;
-  if (!isRealDate(date)) return null;
+  if (!isRealDate(date) || Number(m[1]) < 1900) return null;
   const timed = m[4] !== undefined;
   return { date, timed, midnight: timed && m[4] === '00' && m[5] === '00' && m[6] === '00' };
 }
@@ -87,12 +89,12 @@ function parseRule(value: string): IcalRule | null {
     if (eq < 1) return null;
     parts.set(part.slice(0, eq).toUpperCase(), part.slice(eq + 1));
   }
-  const freq = FREQS.find((f) => f === parts.get('FREQ'));
+  const freq = FREQS.find((f) => f === parts.get('FREQ')?.toUpperCase());
   if (!freq) return null;
   const rule: IcalRule = { freq, interval: 1 };
   for (const [key, raw] of parts) {
     if (key === 'FREQ') continue;
-    if (key === 'WKST' && raw === 'MO') continue; // our weeks start on Monday anyway
+    if (key === 'WKST' && raw.toUpperCase() === 'MO') continue; // our weeks start on Monday anyway
     if (key === 'INTERVAL' || key === 'COUNT') {
       if (!/^\d+$/.test(raw) || Number(raw) < 1) return null;
       if (key === 'INTERVAL') rule.interval = Number(raw);
@@ -104,7 +106,7 @@ function parseRule(value: string): IcalRule | null {
     } else if (key === 'BYDAY' && freq === 'WEEKLY') {
       const days = raw.split(',').map((d) => WEEKDAYS.find((w) => w === d.toUpperCase()));
       if (days.some((d) => d === undefined)) return null;
-      rule.byDay = days.filter((d): d is Weekday => d !== undefined);
+      rule.byDay = [...new Set(days.filter((d): d is Weekday => d !== undefined))];
     } else if (key === 'BYMONTHDAY' && freq === 'MONTHLY') {
       if (!/^\d{1,2}$/.test(raw) || Number(raw) < 1 || Number(raw) > 31) return null;
       rule.byMonthDay = Number(raw);
@@ -200,7 +202,7 @@ export function parseIcal(text: string): { events: IcalEvent[]; skippedRules: nu
 }
 
 /** Candidate start days (epoch days) of the rule, ascending and endless; the caller stops. */
-function* candidates(event: IcalEvent, rule: IcalRule): Generator<number> {
+function* candidates(event: IcalEvent, rule: IcalRule, yearEnd: number): Generator<number> {
   const startDay = toDay(event.start);
   const year = Number(event.start.slice(0, 4));
   const month = Number(event.start.slice(5, 7));
@@ -225,6 +227,7 @@ function* candidates(event: IcalEvent, rule: IcalRule): Generator<number> {
       const index = month - 1 + n * rule.interval;
       const y = year + Math.floor(index / 12);
       const m = (index % 12) + 1;
+      if (Date.UTC(y, m - 1, 1) / DAY_MS > yearEnd) return; // every step counts, even skipped ones
       if (wanted > daysInMonth(y, m)) continue; // short month: no occurrence
       const candidate = toDay(toIsoDate(y, m, wanted));
       if (candidate >= startDay) yield candidate;
@@ -232,6 +235,7 @@ function* candidates(event: IcalEvent, rule: IcalRule): Generator<number> {
   } else {
     for (let n = 0; ; n++) {
       const y = year + n * rule.interval;
+      if (Date.UTC(y, month - 1, 1) / DAY_MS > yearEnd) return;
       if (day > daysInMonth(y, month)) continue; // 29 Feb in a non-leap year
       yield toDay(toIsoDate(y, month, day));
     }
@@ -260,7 +264,7 @@ export function occurrencesInYear(event: IcalEvent, year: number): Array<{ start
   }
   const untilDay = rule.until ? toDay(rule.until) : Infinity;
   let counted = 0;
-  for (const startDay of candidates(event, rule)) {
+  for (const startDay of candidates(event, rule, yearEnd)) {
     if (startDay > yearEnd || startDay > untilDay) break;
     counted++;
     if (rule.count !== undefined && counted > rule.count) break;
