@@ -48,7 +48,9 @@
 /* The native file input is hidden; the label acts as the button. */
 .export-panel__file {
   position: relative;
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 
