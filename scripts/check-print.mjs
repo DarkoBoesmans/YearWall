@@ -300,9 +300,9 @@ try {
   await page.$eval('.editor', (e) => e.scrollTo(0, e.scrollHeight));
   const stuck = await page.evaluate(() => {
     const editor = document.querySelector('.editor');
-    return { scrolled: editor.scrollTop, gap: document.querySelector('[role=tablist]').getBoundingClientRect().top - editor.getBoundingClientRect().top };
+    return { scrolled: editor.scrollTop, gap: document.querySelector('.tabs__header').getBoundingClientRect().top - editor.getBoundingClientRect().top };
   });
-  check('tabs: the tablist sticks to the top of the scrolled editor', stuck.scrolled > 0 && Math.abs(stuck.gap) <= 1, JSON.stringify(stuck));
+  check('tabs: the tab header (tablist and status) sticks to the top of the scrolled editor', stuck.scrolled > 0 && Math.abs(stuck.gap) <= 1, JSON.stringify(stuck));
   await page.$eval('.editor', (e) => e.scrollTo(0, 0));
   await openTab(page, 'Poster');
 
@@ -1422,6 +1422,13 @@ try {
     const storedAfter = await cal.evaluate((k) => localStorage.getItem(k), wasteKey);
     check('JSON import: an invalid file shows the error message', (await cal.textContent('.editor__status')) === "This file isn't a YearWall calendar.");
     check('JSON import: the error shows on the Export tab, under the tablist', await cal.locator('.editor__status').isVisible());
+    await cal.$eval('.editor', (e) => e.scrollTo(0, e.scrollHeight));
+    const seen = await cal.evaluate(() => {
+      const editor = document.querySelector('.editor').getBoundingClientRect();
+      const box = document.querySelector('.editor__status').getBoundingClientRect();
+      return { top: box.top - editor.top, bottom: editor.bottom - box.bottom, height: box.height };
+    });
+    check('JSON import: the error stays inside the viewport with the Export tab scrolled to the bottom', seen.height > 0 && seen.top >= -1 && seen.bottom >= 0, JSON.stringify(seen));
     check('JSON import: an invalid file asks nothing, the calendar and storage stay untouched', dialogs === 0 && (await calCount('.sources-panel__item')) === 1 && storedBefore !== null && storedAfter === storedBefore);
 
     // display mode

@@ -191,8 +191,8 @@ export function mountEditor(
     storedTab(),
     storeTab,
   );
-  // The status sits under the tablist, so a save error shows whichever tab is open.
-  tabs.root.querySelector('[role=tablist]')?.after(status);
+  // The status sits in the sticky header under the tablist, so an error shows whichever tab is open and however far it is scrolled.
+  tabs.header.append(status);
   form.append(heading, tabs.root);
 
   updateHints();

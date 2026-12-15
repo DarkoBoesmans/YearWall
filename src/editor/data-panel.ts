@@ -21,7 +21,6 @@ import {
   type Community,
 } from '../sources/school-holidays';
 
-
 const NEW_CATEGORY_NAME = 'New category';
 const COMMUNITY_LABELS: Record<Community, string> = {
   'BE-NL': 'Flemish',

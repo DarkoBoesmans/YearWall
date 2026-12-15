@@ -7,8 +7,10 @@ export interface Tab {
 }
 
 export interface Tabs {
-  /** The tablist followed by the panels. */
+  /** The sticky header (tablist) followed by the panels. */
   root: HTMLElement;
+  /** The sticky header; callers may append a status line under the tablist. */
+  header: HTMLElement;
   /** Shows this tab's panel without moving focus. */
   select(id: TabId): void;
 }
@@ -21,7 +23,10 @@ export function mountTabs(tabs: Tab[], initial: TabId, onSelect: (id: TabId) => 
   list.className = 'tabs__list';
   list.setAttribute('role', 'tablist');
   list.setAttribute('aria-label', 'Editor sections');
-  root.append(list);
+  const header = document.createElement('div');
+  header.className = 'tabs__header';
+  header.append(list);
+  root.append(header);
 
   const buttons = tabs.map((tab) => {
     const button = document.createElement('button');
@@ -82,5 +87,5 @@ export function mountTabs(tabs: Tab[], initial: TabId, onSelect: (id: TabId) => 
   });
 
   select(tabs.some((t) => t.id === initial) ? initial : (tabs[0]?.id ?? initial), false);
-  return { root, select: (id) => select(id) };
+  return { root, header, select: (id) => select(id) };
 }

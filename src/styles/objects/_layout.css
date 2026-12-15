@@ -21,6 +21,16 @@
   flex-direction: column;
 }
 
+/* The stage takes focus back when the popover closes; show it only for keyboard users. */
+.sheet-stage:focus {
+  outline: none;
+}
+
+.sheet-stage:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+
 .sheet-stage > .poster {
   flex: none;
 }

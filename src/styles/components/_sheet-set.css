@@ -17,9 +17,14 @@
   cursor: pointer;
 }
 
-.sheet-set__item:hover,
 .sheet-set__item:focus-visible {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .sheet-set__item:hover {
+    opacity: 1;
+  }
 }
 
 .sheet-set__item:focus-visible {
