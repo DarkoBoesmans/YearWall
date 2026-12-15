@@ -92,6 +92,21 @@ describe('layout panel', () => {
     expect(readFileSync('src/styles/utilities/_hidden.css', 'utf8')).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   });
 
+  it('orientation change moves blocks', () => {
+    const { q, last } = setup();
+    const before = createDefaultDocument(2027).layout.blocks;
+    q<HTMLInputElement>('[name=orientation][value=portrait]').click();
+    expect(last().layout.blocks).toEqual({ ...before, position: 'bottom' });
+    q<HTMLInputElement>('[name=orientation][value=landscape]').click();
+    expect(last().layout.blocks).toEqual({ ...before, position: 'right' });
+  });
+
+  it('a grid change keeps a manual blocks position', () => {
+    const { q, last } = setup();
+    q<HTMLInputElement>('[name=grid][value=weeks]').click();
+    expect(last().layout.blocks.position).toBe(createDefaultDocument(2027).layout.blocks.position);
+  });
+
   it('emits updates that keep fields it does not own', () => {
     const { q, onChange } = setup();
     q<HTMLInputElement>('[name=orientation][value=portrait]').click();

@@ -50,7 +50,7 @@ export function mountLayoutPanel(
   let poster = structuredClone(doc.poster);
   let layout = structuredClone(doc.layout);
   // Local view of the owned fields; the emitted update writes only these into whatever document is current.
-  const emit = () => {
+  const emit = (position?: 'right' | 'bottom') => {
     const owned = { poster: structuredClone(poster), grid: layout.grid };
     onChange((d) => ({
       ...d,
@@ -59,7 +59,12 @@ export function mountLayoutPanel(
         orientation: owned.poster.orientation,
         period: owned.poster.period,
       },
-      layout: { ...d.layout, grid: owned.grid },
+      layout: {
+        ...d.layout,
+        grid: owned.grid,
+        // Only an orientation change moves the blocks; period/grid changes keep a manual choice.
+        blocks: position ? { ...d.layout.blocks, position } : d.layout.blocks,
+      },
     }));
   };
 
@@ -96,7 +101,7 @@ export function mountLayoutPanel(
     poster.orientation,
     (value) => {
       poster = { ...poster, orientation: value };
-      emit();
+      emit(value === 'portrait' ? 'bottom' : 'right');
     },
   );
 
