@@ -1,4 +1,4 @@
-/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone, window, Event, Image */
+/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone, window, Event, Image, Buffer */
 // Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
 // Usage: npm run check:print   (starts its own Vite dev server; --bypass-lock lets it run next to another one)
 // One-time setup: npx playwright install chromium
@@ -1195,6 +1195,88 @@ try {
   await page.fill('[name=width]', '1000');
   await page.fill('[name=height]', '1000');
   wallpaperChecks(await wallpaper('custom 1000x1000', 'p5-wallpaper-custom.png'), 1000, 1000);
+
+  for (const [w, h] of [[2560, 1440], [3840, 2160]]) {
+    await seed(v4({ theme: { preset: 'paper', overrides: {}, monthColors: false } }));
+    wallpaperChecks(await wallpaper(`preset ${w}x${h}`, `p5-wallpaper-${w}.png`, () => page.check(`[name=wallpaperSize][value="${w}x${h}"]`)), w, h);
+  }
+
+  // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)
+  {
+    const cal = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
+    cal.on('pageerror', (e) => errors.push(e.message));
+    await cal.goto(URL);
+    const wasteDate = readFileSync('tests/fixtures/ical/waste.ics', 'utf8').match(/DTSTART;VALUE=DATE:(\d{4})(\d\d)(\d\d)/);
+    const wasteDay = wasteDate ? `${wasteDate[1]}-${wasteDate[2]}-${wasteDate[3]}` : '';
+    const wasteYear = wasteDate ? Number(wasteDate[1]) : year;
+    // the fixture is dated in one year, so the seeded document is that year
+    const wasteDoc = { ...v4(), year: wasteYear };
+    const wasteKey = `yearwall:doc:${wasteYear}`;
+    await cal.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [wasteKey, wasteDoc]);
+    await cal.goto(`${URL}`);
+    await cal.waitForSelector('.poster');
+    await cal.fill('[name=year]', String(wasteYear));
+    await cal.waitForSelector(`.year-grid__cell[data-date="${wasteDay}"]`);
+    const calCount = (sel) => cal.locator(sel).count();
+
+    // upload waste.ics
+    await cal.check('[name=sourceOrigin][value=file]');
+    await cal.fill('[name=sourceName]', 'Waste');
+    await cal.setInputFiles('[name=sourceFile]', 'tests/fixtures/ical/waste.ics');
+    await cal.click('button:has-text("Add calendar")');
+    await cal.waitForSelector('.sources-panel__item');
+    check('waste.ics upload: the source is listed with its event count', /\d+ events/.test((await cal.textContent('.sources-panel__item')) ?? ''), (await cal.textContent('.sources-panel__item')) ?? '');
+    check(`waste.ics upload: a mark sits on ${wasteDay}`, (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
+    check('waste.ics upload: the legend lists the calendar', ((await cal.locator('.legend__item').allTextContents()).join('|')).includes('Waste'));
+    await cal.locator('.sources-panel').screenshot({ path: `${OUT}/p5-calendars-panel.png` });
+
+    // CORS / network failure: the request is aborted; the panel says why and adds nothing
+    await cal.route('https://blocked.example/**', (route) => route.abort());
+    await cal.check('[name=sourceOrigin][value=url]');
+    await cal.fill('[name=sourceUrl]', 'https://blocked.example/cal.ics');
+    await cal.click('button:has-text("Add calendar")');
+    const errorText = () => cal.evaluate(() => [...document.querySelectorAll('.sources-panel .data-panel__error')].map((e) => e.textContent).find(Boolean) ?? '');
+    await cal.waitForFunction(() => [...document.querySelectorAll('.sources-panel .data-panel__error')].some((e) => e.textContent));
+    const corsMessage = await errorText();
+    check('blocked URL: shows the CORS message', corsMessage === "This calendar can't be loaded from the browser — its site blocks it. Download the .ics file and upload it instead.", corsMessage ?? '');
+    check('blocked URL: no source was added', (await calCount('.sources-panel__item')) === 1);
+
+    // JSON export, remove the calendar, import it back
+    await cal.waitForTimeout(400);
+    const [download] = await Promise.all([cal.waitForEvent('download'), cal.click('button:has-text("Export JSON")')]);
+    const jsonPath = `${OUT}/p5-backup.json`;
+    await download.saveAs(jsonPath);
+    const exported = JSON.parse(readFileSync(jsonPath, 'utf8'));
+    check('JSON export: file name and one iCal source', download.suggestedFilename() === `yearwall-${wasteYear}.json` && exported.sources.ical.length === 1 && exported.sources.ical[0].events.length > 0, download.suggestedFilename());
+    await cal.click('.sources-panel button:has-text("Remove")');
+    check('JSON round-trip: removing the calendar clears the mark', (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) === 0);
+    cal.once('dialog', (d) => d.accept());
+    await cal.setInputFiles('[name=importJson]', jsonPath);
+    await cal.waitForSelector('.sources-panel__item');
+    await cal.waitForTimeout(400);
+    check('JSON round-trip: the mark is back after import', (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
+    const restored = await cal.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), wasteKey);
+    const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+    const strip = (doc) => JSON.stringify(canon({ ...doc, updatedAt: null }));
+    check('JSON round-trip: the stored document equals the export (apart from updatedAt)', strip(restored) === strip(exported), strip(restored) === strip(exported) ? '' : `${strip(restored).slice(0, 200)} vs ${strip(exported).slice(0, 200)}`);
+    cal.once('dialog', (d) => d.dismiss());
+    await cal.setInputFiles('[name=importJson]', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
+    await cal.waitForTimeout(300);
+    check('JSON import: an invalid file leaves the calendar untouched', (await calCount('.sources-panel__item')) === 1);
+
+    // display mode
+    await cal.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [wasteKey, { ...v4({ theme: { preset: 'wine', overrides: {}, monthColors: false } }), year: wasteYear }]);
+    await cal.goto(`${URL}?mode=display&year=${wasteYear}`);
+    await cal.waitForSelector('.display__poster');
+    const display = await cal.evaluate(() => {
+      const r = document.querySelector('.display__poster').getBoundingClientRect();
+      return { editors: document.querySelectorAll('.editor').length, inside: r.left >= -1 && r.top >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1, box: [r.left, r.top, r.right, r.bottom].map(Math.round) };
+    });
+    check('display mode: no .editor in the page', display.editors === 0);
+    check('display mode: the poster lies inside the viewport', display.inside, JSON.stringify(display.box));
+    await cal.screenshot({ path: `${OUT}/p5-display-wine.png` });
+    await cal.close();
+  }
 
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
