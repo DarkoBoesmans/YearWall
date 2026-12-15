@@ -26,10 +26,12 @@ export class IcalError extends Error {
 }
 
 const MAX_OCCURRENCES = 1000;
+/** An event longer than this is clipped before expansion. */
+const MAX_EVENT_DAYS = 366;
 export const MAX_ICAL_EVENTS = 5000;
 const DAY_MS = 86_400_000;
-const WEEKDAYS: Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-const FREQS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
+export const WEEKDAYS: Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+export const FREQS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
 
 interface Line {
   name: string;
@@ -110,6 +112,7 @@ function parseRule(value: string): IcalRule | null {
       const days = raw.split(',').map((d) => WEEKDAYS.find((w) => w === d.toUpperCase()));
       if (days.some((d) => d === undefined)) return null;
       rule.byDay = [...new Set(days.filter((d): d is Weekday => d !== undefined))];
+      if (rule.byDay.length === 0) return null;
     } else if (key === 'BYMONTHDAY' && freq === 'MONTHLY') {
       if (!/^\d{1,2}$/.test(raw) || Number(raw) < 1 || Number(raw) > 31) return null;
       rule.byMonthDay = Number(raw);
@@ -204,21 +207,27 @@ export function parseIcal(text: string): { events: IcalEvent[]; skippedRules: nu
   return { events, skippedRules };
 }
 
-/** Candidate start days (epoch days) of the rule, ascending and endless; the caller stops. */
-function* candidates(event: IcalEvent, rule: IcalRule, yearEnd: number): Generator<number> {
+/**
+ * Candidate start days (epoch days) of the rule, ascending and endless; the caller stops.
+ * Without COUNT, DAILY and WEEKLY jump arithmetically to just before `from` instead of walking from the series start.
+ */
+function* candidates(event: IcalEvent, rule: IcalRule, yearEnd: number, from: number): Generator<number> {
   const startDay = toDay(event.start);
   const year = Number(event.start.slice(0, 4));
   const month = Number(event.start.slice(5, 7));
   const day = Number(event.start.slice(8, 10));
 
   if (rule.freq === 'DAILY') {
-    for (let n = 0; ; n++) yield startDay + n * rule.interval;
+    const skip = rule.count === undefined ? Math.max(0, Math.floor((from - startDay) / rule.interval)) : 0;
+    for (let n = skip; ; n++) yield startDay + n * rule.interval;
   } else if (rule.freq === 'WEEKLY') {
-    const offsets = (rule.byDay ?? [WEEKDAYS[weekdayIndex(event.start)] ?? 'MO'])
+    const days = rule.byDay?.length ? rule.byDay : [WEEKDAYS[weekdayIndex(event.start)] ?? 'MO'];
+    const offsets = days
       .map((d) => WEEKDAYS.indexOf(d))
       .sort((a, b) => a - b);
     const monday = startDay - weekdayIndex(event.start);
-    for (let n = 0; ; n++) {
+    const skip = rule.count === undefined ? Math.max(0, Math.floor((from - monday) / (7 * rule.interval))) : 0;
+    for (let n = skip; ; n++) {
       for (const offset of offsets) {
         const candidate = monday + n * rule.interval * 7 + offset;
         if (candidate >= startDay) yield candidate;
@@ -249,14 +258,14 @@ function* candidates(event: IcalEvent, rule: IcalRule, yearEnd: number): Generat
 export function occurrencesInYear(event: IcalEvent, year: number): Array<{ start: IsoDate; end: IsoDate }> {
   const yearStart = toDay(toIsoDate(year, 1, 1));
   const yearEnd = toDay(toIsoDate(year, 12, 31));
-  const length = toDay(event.end) - toDay(event.start);
+  const length = Math.min(toDay(event.end) - toDay(event.start), MAX_EVENT_DAYS);
   const excluded = new Set(event.exdates);
   const result: Array<{ start: IsoDate; end: IsoDate }> = [];
 
   const add = (startDay: number): void => {
+    if (startDay + length < yearStart || startDay > yearEnd) return;
     const start = fromDay(startDay);
     if (excluded.has(start)) return;
-    if (startDay + length < yearStart || startDay > yearEnd) return;
     result.push({ start, end: fromDay(startDay + length) });
   };
 
@@ -267,7 +276,7 @@ export function occurrencesInYear(event: IcalEvent, year: number): Array<{ start
   }
   const untilDay = rule.until ? toDay(rule.until) : Infinity;
   let counted = 0;
-  for (const startDay of candidates(event, rule, yearEnd)) {
+  for (const startDay of candidates(event, rule, yearEnd, yearStart - length - 1)) {
     if (startDay > yearEnd || startDay > untilDay) break;
     counted++;
     if (rule.count !== undefined && counted > rule.count) break;

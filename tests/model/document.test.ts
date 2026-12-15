@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildMarks } from '../../src/core/marks';
 import { DEFAULT_BLOCKS } from '../../src/core/blocks';
 import { defaultPlan } from '../../src/model/plan';
 import {
@@ -290,6 +291,17 @@ describe('iCal sources', () => {
     expect(result.map((s) => s.id)).toEqual(['s2', 's3']);
     expect(result[0]?.events).toHaveLength(1);
   });
+
+  it('drops an event whose WEEKLY rule has an empty byDay, so nothing hangs or renders', () => {
+    const rule = { freq: 'WEEKLY', interval: 1, byDay: [] };
+    const events = [{ uid: 'u', summary: 's', start: '2027-01-04', end: '2027-01-04', rule, exdates: [] }];
+    const result = ical({ ical: [source({ events })] });
+    expect(result[0]?.events).toEqual([]);
+    const doc = createDefaultDocument(2027, NOW);
+    doc.sources.ical = result;
+    doc.sources.schoolHolidays.enabled = false;
+    expect([...buildMarks(doc).values()].flat().filter((m) => m.source === 'ical')).toEqual([]);
+  });
 });
 
 describe('removeCategory', () => {
@@ -309,6 +321,17 @@ describe('removeCategory', () => {
     expect(doc).toEqual(before);
     expect(out.categories.map((c) => c.id)).toEqual(['vacation', 'event']);
     expect(out.events.map((e) => e.categoryId)).toEqual(['event', 'vacation']);
+  });
+
+  it('remaps iCal sources of the removed category to event', () => {
+    const doc = base();
+    doc.sources.ical = [
+      { id: 's1', name: 'A', categoryId: 'birthday', enabled: true, origin: { kind: 'file', fileName: 'a.ics' }, events: [], fetchedAt: null, skippedRules: 0 },
+      { id: 's2', name: 'B', categoryId: 'vacation', enabled: true, origin: { kind: 'file', fileName: 'b.ics' }, events: [], fetchedAt: null, skippedRules: 0 },
+    ];
+    const out = removeCategory(doc, 'birthday');
+    expect(out.sources.ical.map((x) => x.categoryId)).toEqual(['event', 'vacation']);
+    expect(doc.sources.ical[0]?.categoryId).toBe('birthday');
   });
 
   it('cannot remove event', () => {

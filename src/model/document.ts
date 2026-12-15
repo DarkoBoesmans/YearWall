@@ -2,7 +2,7 @@ import { parseBlocks, type Blocks } from '../core/blocks';
 import { daysInMonth, isRealDate, type IsoDate } from '../core/dates';
 import type { Orientation, Paper, SizeMm } from '../core/paper';
 import { isValidPeriod, type Period } from '../core/period';
-import { MAX_ICAL_EVENTS, type IcalEvent, type IcalRule, type Weekday } from '../sources/ical';
+import { FREQS, MAX_ICAL_EVENTS, WEEKDAYS, type IcalEvent, type IcalRule, type Weekday } from '../sources/ical';
 import { COMMUNITIES, type Community } from '../sources/school-holidays';
 import { defaultTheme, parseTheme, type Theme } from '../themes/theme';
 import { emptyHabitLog, parseHabitLog, type HabitLog } from './habits';
@@ -183,9 +183,6 @@ function parseEvents(value: unknown, categories: Category[]): CalendarEvent[] {
   return (value as unknown[]).flatMap((e) => parseEvent(e, ids) ?? []);
 }
 
-const FREQS: readonly IcalRule['freq'][] = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
-const WEEKDAYS: readonly Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-
 function parseIcalRule(value: unknown): IcalRule | undefined {
   if (!isObject(value) || !FREQS.includes(value.freq as IcalRule['freq'])) return undefined;
   if (!Number.isInteger(value.interval) || (value.interval as number) < 1) return undefined;
@@ -199,7 +196,7 @@ function parseIcalRule(value: unknown): IcalRule | undefined {
     rule.until = value.until;
   }
   if (value.byDay !== undefined) {
-    if (!Array.isArray(value.byDay) || !value.byDay.every((d) => WEEKDAYS.includes(d as Weekday))) return undefined;
+    if (!Array.isArray(value.byDay) || value.byDay.length === 0 || !value.byDay.every((d) => WEEKDAYS.includes(d as Weekday))) return undefined;
     rule.byDay = [...(value.byDay as Weekday[])];
   }
   if (value.byMonthDay !== undefined) {
@@ -273,6 +270,7 @@ export function removeCategory(doc: CalendarDocument, categoryId: string): Calen
   const copy = structuredClone(doc);
   copy.categories = copy.categories.filter((c) => c.id !== categoryId);
   copy.events = copy.events.map((e) => (e.categoryId === categoryId ? { ...e, categoryId: FALLBACK_CATEGORY } : e));
+  copy.sources.ical = copy.sources.ical.map((s) => (s.categoryId === categoryId ? { ...s, categoryId: FALLBACK_CATEGORY } : s));
   return copy;
 }
 

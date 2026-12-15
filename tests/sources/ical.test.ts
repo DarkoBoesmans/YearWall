@@ -273,3 +273,44 @@ describe('occurrencesInYear', () => {
     expect(occurrencesInYear(e, 2026)).toHaveLength(365);
   });
 });
+
+describe('bounded expansion', () => {
+  it('fast-forwards an old DAILY series to the target year', () => {
+    const event = one('DTSTART;VALUE=DATE:19000101', 'RRULE:FREQ=DAILY;INTERVAL=3', 'SUMMARY:x');
+    const t0 = performance.now();
+    const days = starts(event, 2027);
+    expect(performance.now() - t0).toBeLessThan(200);
+    expect(days.length).toBeGreaterThan(100);
+    // series stays aligned: day offset from 1900-01-01 is a multiple of 3
+    const base = Date.UTC(1900, 0, 1);
+    for (const d of days) expect((Date.parse(d) - base) / 86_400_000 % 3).toBe(0);
+  });
+
+  it('fast-forwards an old WEEKLY series and keeps its weekday', () => {
+    const event = one('DTSTART;VALUE=DATE:19000101', 'RRULE:FREQ=WEEKLY;BYDAY=MO,TH', 'SUMMARY:x');
+    const days = starts(event, 2027);
+    expect(days.length).toBeGreaterThan(100);
+    expect(days[0]).toBe('2027-01-04');
+  });
+
+  it('clips an event length to 366 days', () => {
+    const event = one('DTSTART;VALUE=DATE:20250101', 'DTEND;VALUE=DATE:20271231', 'SUMMARY:x');
+    const [range] = occurrencesInYear(event, 2025);
+    expect(range?.end).toBe('2026-01-02');
+  });
+
+  it('expands 200 daily 3-year events quickly', () => {
+    const event = one('DTSTART;VALUE=DATE:19000101', 'RRULE:FREQ=DAILY', 'SUMMARY:x');
+    const t0 = performance.now();
+    for (let i = 0; i < 200; i++) occurrencesInYear(event, 2027);
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
+  it('a WEEKLY rule with empty byDay in a crafted event cannot hang', () => {
+    const event: IcalEvent = {
+      uid: 'u', summary: 'x', start: '2027-01-04', end: '2027-01-04', exdates: [],
+      rule: { freq: 'WEEKLY', interval: 1, byDay: [] },
+    };
+    expect(starts(event, 2027).length).toBeGreaterThan(40);
+  });
+});

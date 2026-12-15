@@ -192,3 +192,38 @@ describe('adventure marks', () => {
     expect(clipped.get('2028-01-01')).toBeUndefined();
   });
 });
+
+describe('buildMarks iCal budget', () => {
+  const heavy = (n: number, start: string, end: string): IcalSource['events'] =>
+    Array.from({ length: n }, (_, i) => ({
+      uid: `u${i}`, summary: `e${i}`, start, end, rule: { freq: 'DAILY' as const, interval: 1 }, exdates: [],
+    }));
+
+  it('stays bounded for 200 long daily events', () => {
+    const doc = docWith([]);
+    doc.sources.ical = [icalSource({ events: heavy(200, '2025-01-01', '2027-12-31') })];
+    const t0 = performance.now();
+    const marks = buildMarks(doc, null);
+    expect(performance.now() - t0).toBeLessThan(1000);
+    let total = 0;
+    for (const list of marks.values()) total += list.filter((m) => m.source === 'ical').length;
+    expect(total).toBeLessThanOrEqual(20_000);
+  });
+
+  it('is fast for 200 daily events starting in 1900', () => {
+    const doc = docWith([]);
+    doc.sources.ical = [icalSource({ events: heavy(200, '1900-01-01', '1900-01-01') })];
+    const t0 = performance.now();
+    buildMarks(doc, null);
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
+  it('caps the whole document at 50000 marks', () => {
+    const doc = docWith([]);
+    doc.sources.ical = ['a', 'b', 'c', 'd'].map((id) => icalSource({ id, events: heavy(200, '2025-01-01', '2027-12-31') }));
+    const marks = buildMarks(doc, null);
+    let total = 0;
+    for (const list of marks.values()) total += list.filter((m) => m.source === 'ical').length;
+    expect(total).toBeLessThanOrEqual(50_000);
+  });
+});

@@ -78,15 +78,21 @@ function eventMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
   return result;
 }
 
+/** Most marks one source, and the whole document, may add; the rest of a runaway calendar is ignored. */
+const MAX_SOURCE_MARKS = 20_000;
+const MAX_ICAL_MARKS = 50_000;
+
 function icalMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
   const colors = new Map(doc.categories.map((c) => [c.id, c.color]));
   const result: Array<[IsoDate, DayMark]> = [];
   for (const source of doc.sources.ical) {
     if (!source.enabled) continue;
     const color = colors.get(source.categoryId) ?? colors.get(FALLBACK_CATEGORY) ?? EVENT_COLOR;
-    for (const event of source.events) {
+    const limit = Math.min(result.length + MAX_SOURCE_MARKS, MAX_ICAL_MARKS);
+    events: for (const event of source.events) {
       for (const range of occurrencesInYear(event, doc.year)) {
         for (const [day, position] of clippedDays(range, doc.year)) {
+          if (result.length >= limit) break events;
           result.push([day, { source: 'ical', label: event.summary, color, position }]);
         }
       }
