@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { exportJson, planImport, readImport } from '../../src/export/json';
+import { IMPORT_TOO_LARGE, exportJson, planImport, readImport, readImportFile } from '../../src/export/json';
 import { createDefaultDocument, DOCUMENT_VERSION, type CalendarDocument } from '../../src/model/document';
 import type { Storage } from '../../src/storage/storage';
 
@@ -86,5 +86,20 @@ describe('planImport', () => {
     const plan = await planImport('nope', fakeStorage([2027]), confirm);
     expect(plan).toEqual({ kind: 'error', message: "This file isn't a YearWall calendar." });
     expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('readImportFile', () => {
+  it('refuses a file over 2 MB without reading it', async () => {
+    const file = new File(['{}'], 'big.json');
+    Object.defineProperty(file, 'size', { value: 2 * 1024 * 1024 + 1 });
+    const read = vi.spyOn(file, 'text');
+    expect(await readImportFile(file)).toEqual({ ok: false, error: 'This file is larger than 2 MB.' });
+    expect(IMPORT_TOO_LARGE).toBe('This file is larger than 2 MB.');
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('reads a small file', async () => {
+    expect(await readImportFile(new File(['{"a":1}'], 'a.json'))).toEqual({ ok: true, text: '{"a":1}' });
   });
 });

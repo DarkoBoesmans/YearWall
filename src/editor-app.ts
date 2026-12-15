@@ -2,7 +2,7 @@ import { todayIso } from './core/dates';
 import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
 import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
-import { planImport } from './export/json';
+import { planImport, readImportFile } from './export/json';
 import { printSet } from './export/print-set';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { quarterOf, toggleHabitDay } from './model/habits';
@@ -229,14 +229,12 @@ function onChange(update: DocUpdate): void {
 
 /** Replaces the file's year with the backup, then shows that year. The current year stays untouched otherwise. */
 async function importBackup(file: File): Promise<void> {
-  let text: string;
-  try {
-    text = await file.text();
-  } catch {
-    setStatus("This file couldn't be read.");
+  const read = await readImportFile(file);
+  if (!read.ok) {
+    setStatus(read.error);
     return;
   }
-  const plan = await planImport(text, storage, (message) => window.confirm(message));
+  const plan = await planImport(read.text, storage, (message) => window.confirm(message));
   if (plan.kind === 'error') {
     setStatus(plan.message);
     return;

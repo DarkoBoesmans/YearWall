@@ -3,6 +3,19 @@ import type { Storage } from '../storage/storage';
 
 export const IMPORT_ERROR = "This file isn't a YearWall calendar.";
 
+export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+export const IMPORT_TOO_LARGE = 'This file is larger than 2 MB.';
+
+/** The file's text, refusing oversized files before they are read into memory. */
+export async function readImportFile(file: File): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: IMPORT_TOO_LARGE };
+  try {
+    return { ok: true, text: await file.text() };
+  } catch {
+    return { ok: false, error: "This file couldn't be read." };
+  }
+}
+
 export function exportJson(doc: CalendarDocument): { fileName: string; text: string } {
   return { fileName: `yearwall-${doc.year}.json`, text: JSON.stringify(doc, null, 2) };
 }
