@@ -203,7 +203,7 @@ describe('buildMarks iCal budget', () => {
     const doc = docWith([]);
     doc.sources.ical = [icalSource({ events: heavy(200, '2025-01-01', '2027-12-31') })];
     const t0 = performance.now();
-    const marks = buildMarks(doc, null);
+    const marks = buildMarks(doc);
     expect(performance.now() - t0).toBeLessThan(1000);
     let total = 0;
     for (const list of marks.values()) total += list.filter((m) => m.source === 'ical').length;
@@ -214,14 +214,14 @@ describe('buildMarks iCal budget', () => {
     const doc = docWith([]);
     doc.sources.ical = [icalSource({ events: heavy(200, '1900-01-01', '1900-01-01') })];
     const t0 = performance.now();
-    buildMarks(doc, null);
+    buildMarks(doc);
     expect(performance.now() - t0).toBeLessThan(1000);
   });
 
   it('caps the whole document at 50000 marks', () => {
     const doc = docWith([]);
     doc.sources.ical = ['a', 'b', 'c', 'd'].map((id) => icalSource({ id, events: heavy(200, '2025-01-01', '2027-12-31') }));
-    const marks = buildMarks(doc, null);
+    const marks = buildMarks(doc);
     let total = 0;
     for (const list of marks.values()) total += list.filter((m) => m.source === 'ical').length;
     expect(total).toBeLessThanOrEqual(50_000);
