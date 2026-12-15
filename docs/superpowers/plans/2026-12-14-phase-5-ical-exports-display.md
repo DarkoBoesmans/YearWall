@@ -7,7 +7,8 @@
 - JSON export and import of a year;
 - a PNG wallpaper at screen resolutions;
 - a fullscreen display mode (`?mode=display`);
-- the 2 open follow-ups from phase 4b.
+- a theme redo after the owner's reference reels (Part A);
+- the open follow-up from phase 4b.
 
 **Architecture:**
 - iCal uses a small parser of our own in `src/sources/ical.ts`. It is pure: it parses into `IcalEvent` and expands occurrences per year.
@@ -84,7 +85,6 @@ When the fetch throws or returns a non-2xx status, the message is: `This calenda
 - Print & export gets a link `Open display mode` (opens in a new tab, same year).
 
 **Follow-ups**
-- Ctrl/Cmd+P in the editor goes through the same `onPrint` (`confirmPrint` for Night) instead of the browser's direct print.
 - Ruled lines in a block are spread so the last line sits on the block's bottom edge. The pitch is `bodyHeight / rows`, never below the chosen pitch.
 
 **Document:** `DOCUMENT_VERSION` = 6. v5 migrates with `sources.ical = []`. Invalid entries are dropped; unknown categories fall back to `event`. `createYearFrom` keeps iCal sources including their events.
@@ -119,9 +119,121 @@ scripts/check-print.mjs
 tests/fixtures/ical/*.ics
 ```
 
+## Part A — Theme redo (owner feedback 2026-12-15, before the iCal work)
+
+Owner: "The themes are a nice idea but badly executed. Why is the header a different colour from the rest of the sheet?" The owner's reference reels (`/home/darkoboesmans/Videos/Inspo/Calender/`) show three styles:
+1. **Solid sheet:** the whole poster is one deep colour (e.g. burgundy) with fine light lines, small spaced caps for labels, and white paint-marker writing.
+2. **Colour per month:** each month is a fully coloured block (pink, ochre, green, blue…) with white lines and big month names, either bold condensed caps or light lowercase.
+3. **Minimal lines:** white sheet, black lines, bold grotesque labels.
+
+**Theme model**
+
+**Overall look**
+- **One colour per sheet:** no header band and no `--surface-*` tokens. Header, grid and blocks all sit on `--color-paper`. Remove `theme.surfaces` (v6 migration drops it) and the Colour surfaces checkbox.
+- **Lines** are `color-mix(in srgb, var(--color-ink) 40%, transparent)`, hairline-thin (0.25 mm × scale, min 0.15 mm). Day numbers and labels are `--color-ink`; soft text is ink at 70 %.
+- **Weekend** is ink at 7 % over the cell ground. A `weekend` override still wins.
+- **Marks:** each fill is `color-mix(in srgb, var(--mark-color) 45%, var(--cell-ground))`, and stays opaque. The school wash is the mark colour at 18 %.
+
+**Colour per month**
+- Checkbox `Colour per month`. When on, every day cell, plus the month's label cell, takes that month's colour as its ground (`--cell-ground`) instead of the paper.
+- For month rows, segments and week lines this means the month regions read as coloured blocks. Gaps between months show the paper.
+- The ink on a month colour is the preset's `monthInk` (usually white).
+
+**Presets: typography and palettes**
+- Each preset sets:
+  - `--font-title`;
+  - `--font-label` (month and weekday labels);
+  - `--label-case` (`uppercase` | `lowercase` | `none`);
+  - `--label-weight`;
+  - `--label-tracking`;
+  - a month-label size factor (`monthLabelScale`; 1 = today's size; the "big" styles use 1.6).
+- Fonts are system stacks only:
+  - grotesque: `'Helvetica Neue', Arial, sans-serif`;
+  - condensed: `'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif` + `font-stretch: condensed`;
+  - light: `'Helvetica Neue', 'Segoe UI', Arial, sans-serif` at weight 300;
+  - serif: as now.
+
+**Presets (replace all eight)**
+
+| id | label | paper | ink | style |
+|---|---|---|---|---|
+| `paper` | Paper | `#FFFFFF` | `#111111` | Grotesque bold labels, caps; minimal (reel 3) |
+| `wine` | Wine | `#5E1F2E` | `#F3E4D7` | Serif light title, spaced small caps labels (reel 1) |
+| `forest` | Forest | `#24402F` | `#EFE9DA` | Like Wine |
+| `navy` | Navy | `#1D2F4A` | `#E8EEF5` | Like Wine |
+| `ochre` | Ochre | `#C8962F` | `#2B1D08` | Light lowercase big month names (reel 2b) |
+| `blush` | Blush | `#E7A9AE` | `#3A1621` | Light lowercase big month names |
+| `spectrum` | Spectrum | `#F4F1EA` | `#1E1E1E` | Colour per month on by default; months are saturated (rose, raspberry, burnt orange, mustard, olive, green, teal, sky, denim, indigo, plum, wine). `monthInk` is `#FFFFFF`. Bold condensed caps, big (reel 2a). |
+| `sand` | Sand | `#EDE4D3` | `#2A2520` | Calm light option, serif title |
+
+**Contrast rules**
+- ink/paper ≥ 7;
+- soft ink/paper ≥ 4.5;
+- for Colour per month, `monthInk` on every month colour ≥ 4.5;
+- mark fills keep the label (ink) ≥ 4.5;
+- the old paper-luminance rule is dropped.
+
+**Migration of old preset ids:** soft→sand, bold→paper, ink→paper, sea→navy, sunset→blush, retro→ochre, night→navy, forest→forest.
+
+**Dark paper**
+- No confirm, and `screenOnly`, `SCREEN_ONLY_NOTE` and `confirmPrint` are removed.
+- The theme panel shows a quiet note when paper luminance < 0.3: `Dark paper: write on the glass with white or chalk markers. Printing it uses a lot of ink.`
+- `color-scheme` follows the paper luminance, so form controls on the poster match.
+
+**Paper swatches:** White, Sand, Blush, Ochre, Forest, Navy, Wine, Black (`#161616`), plus Custom.
+- Picking a swatch also picks a matching ink automatically: the preset's ink if its contrast is ≥ 7, otherwise `#111111` or `#F5F1EA`, whichever contrasts more.
+
+### Task A1: Theme engine: one-colour sheet, month blocks, typography tokens
+
+**Files:**
+- Modify: `src/themes/theme.ts`, `src/model/document.ts` (v6 theme migration), `_tokens.css`, `_poster.css`, `_week-grid.css`, `_month-rows.css` (or wherever month rows are styled), `_marks.css`, `_blocks.css`, `src/render/poster.ts` (remove header band), `src/export/print.ts` and `main.ts` (remove `confirmPrint`), `theme-panel.ts` (remove the surfaces checkbox and the Night note; add the dark-paper note; add auto-ink on swatches).
+- Test: `tests/themes/theme.test.ts`, `tests/model/document.test.ts`, `tests/editor/theme-panel.test.ts`, check-print.
+
+**Interfaces:**
+- `Preset { label; vars; months: readonly string[]; monthInk: string; monthLabelScale: number; monthColorsByDefault?: boolean }`.
+- `themeVars(theme)` emits:
+  - `--cell-ground` defaults;
+  - the label tokens;
+  - `--month-N` and `--month-ink`.
+- `inkFor(paper: string, preferred: string): string`.
+- `isDarkPaper(hex): boolean` (luminance < 0.3).
+
+- [ ] **Step 1: Write failing tests.**
+  - No `--surface-*` vars and no header-band element or background.
+  - Every preset meets the contrast rules (loop).
+  - Old ids migrate per the table.
+  - `surfaces` is dropped.
+  - A month-colour cell gets `--cell-ground: var(--month-N)` and ink `--month-ink`.
+  - `inkFor` picks the higher-contrast fallback.
+  - The dark-paper note shows for Wine and not for Paper.
+  - check-print: with Colour per month on, a January cell's computed background equals month 1's colour. Print is still 1 page for every preset, and the white-space checks hold.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.** Use `official-skills-extras:frontend-design`.
+- [ ] **Step 4: Run** `npm test && npm run test:tz && npm run check:print`. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(themes): one-colour sheets, month colour blocks and label typography`.
+
+### Task A2: The eight presets, tuned against the reels
+
+**Files:**
+- Modify: `src/themes/theme.ts` (values), `theme-panel.ts` (picker cards show paper + ink lines + a month label sample in the preset's typography).
+- Test: `tests/themes/theme.test.ts`, check-print screenshots.
+
+- [ ] **Step 1: Write failing tests.**
+  - `THEME_IDS` equals the table order.
+  - Spectrum has `monthColorsByDefault` and 12 distinct month colours, each ≥ 4.5 with white.
+  - Picker cards render 8 radios with a label sample.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement.** Then LOOK and iterate. Screenshot every preset at A1 landscape (year, months grid), plus Spectrum in weeks grid, plus Wine A4 portrait. Compare them side by side with frames from the reels: extract frames with `ffmpeg -i <video> -vf fps=1/4,scale=480:-1 frame%02d.png` into the scratchpad and read them. Tune line opacity, label sizes and month colours until the poster reads like the reels: a solid sheet, fine light lines, and big confident month names where the style calls for them.
+- [ ] **Step 4: Run** `npm test && npm run check:print`. Expected: PASS. Save `.check-out/theme-<id>.png` and `.check-out/theme-grid.png`.
+- [ ] **Step 5: Commit** `feat(themes): paper, wine, forest, navy, ochre, blush, spectrum and sand`.
+
+**The controller shows the owner the screenshots before Part B starts.**
+
 ---
 
-### Task 1: Follow-ups — Ctrl+P confirm and lines that fill the block
+## Part B — iCal, exports, display mode
+
+### Task 1: Follow-up — lines that fill the block
 
 **Files:**
 - Modify: `src/main.ts`, `src/render/blocks.ts`, `_blocks.css`.
@@ -134,11 +246,10 @@ tests/fixtures/ical/*.ics
   - `linePitchMm(5, 12)` → `{ rows: 1, pitchMm: 5 }`.
   - check-print:
     - on A4 portrait bottom wide and A1 right default, the last ruled line's bottom of every block is within 0.5 mm of the block bottom;
-    - Night + Ctrl+P with confirm stubbed to false → `window.print` is not called.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm test && npm run check:print`. Expected: PASS.
-- [ ] **Step 5: Commit** `fix: ruled lines fill their block; Ctrl+P asks before printing Night`.
+- [ ] **Step 5: Commit** `fix(blocks): ruled lines fill their block`.
 
 ---
 
