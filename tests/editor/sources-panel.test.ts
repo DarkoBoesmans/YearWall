@@ -81,7 +81,7 @@ describe('mountSourcesPanel', () => {
     t.q<HTMLInputElement>('input[name=sourceUrl]').value = 'webcal://x.org/a.ics';
     t.button('Add calendar').click();
     await vi.waitFor(() => expect(t.onChange).toHaveBeenCalled());
-    expect(fetchFn).toHaveBeenCalledWith('https://x.org/a.ics');
+    expect(fetchFn).toHaveBeenCalledWith('https://x.org/a.ics', expect.anything());
     const added = t.result().sources.ical[0];
     expect(added?.origin).toEqual({ kind: 'url', url: 'https://x.org/a.ics' });
     expect(added?.fetchedAt).not.toBeNull();
@@ -142,6 +142,67 @@ describe('mountSourcesPanel', () => {
     t.button('Add calendar').click();
     await vi.waitFor(() => expect(t.q('[role=alert]').textContent).not.toBe(''));
     expect(fetchFn).not.toHaveBeenCalled();
+    expect(t.onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps focus on the Show checkbox after toggling', () => {
+    const doc = createDefaultDocument(2027);
+    doc.sources.ical = [source(), source({ id: 's2', name: 'Other' })];
+    const t = setup(doc);
+    const box = t.q<HTMLInputElement>('input[data-source-id=s2][data-role=show]');
+    box.focus();
+    box.checked = false;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    const now = document.activeElement as HTMLElement;
+    expect(now.dataset.sourceId).toBe('s2');
+    expect(now.dataset.role).toBe('show');
+  });
+
+  it('after Remove, focus moves to the next source, or to the form when none is left', () => {
+    const doc = createDefaultDocument(2027);
+    doc.sources.ical = [source(), source({ id: 's2', name: 'Other' })];
+    const t = setup(doc);
+    t.button('Remove Bins').click();
+    expect((document.activeElement as HTMLElement).dataset.sourceId).toBe('s2');
+    t.button('Remove Other').click();
+    expect((document.activeElement as HTMLInputElement).name).toBe('sourceName');
+  });
+
+  it('drops an Add result that arrives after the year changed', async () => {
+    let release: (r: Response) => void = () => {};
+    const fetchFn = vi.fn(() => new Promise<Response>((resolve) => (release = resolve))) as unknown as typeof fetch;
+    const t = setup(undefined, fetchFn);
+    t.q<HTMLInputElement>('input[name=sourceUrl]').value = 'https://x.org/a.ics';
+    t.button('Add calendar').click();
+    t.handle.refresh(createDefaultDocument(2028));
+    release(new Response(ICS));
+    await vi.waitFor(() => expect(t.q('[role=alert]').textContent).toContain('year changed'));
+    expect(t.onChange).not.toHaveBeenCalled();
+  });
+
+  it('drops a Refresh result that arrives after the year changed', async () => {
+    let release: (r: Response) => void = () => {};
+    const fetchFn = vi.fn(() => new Promise<Response>((resolve) => (release = resolve))) as unknown as typeof fetch;
+    const doc = createDefaultDocument(2027);
+    doc.sources.ical = [source()];
+    const t = setup(doc, fetchFn);
+    t.button('Refresh').click();
+    const next = createDefaultDocument(2028);
+    next.sources.ical = [source()];
+    t.handle.refresh(next);
+    release(new Response(ICS));
+    await new Promise((r) => setTimeout(r, 30)); // the list was re-rendered for the new year, so the message has no node left
+    expect(t.onChange).not.toHaveBeenCalled();
+  });
+
+  it('shows a refresh error under its source and leaves the doc unchanged', async () => {
+    const fetchFn = vi.fn(async () => new Response('no', { status: 500 })) as unknown as typeof fetch;
+    const doc = createDefaultDocument(2027);
+    doc.sources.ical = [source()];
+    const t = setup(doc, fetchFn);
+    t.button('Refresh').click();
+    const item = t.q('.sources-panel__item');
+    await vi.waitFor(() => expect(item.querySelector('[role=alert]')?.textContent).toContain("can't be loaded from the browser"));
     expect(t.onChange).not.toHaveBeenCalled();
   });
 });

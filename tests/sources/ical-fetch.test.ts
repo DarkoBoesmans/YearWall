@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchIcal, ICAL_BLOCKED, ICAL_TOO_LARGE, normaliseIcalUrl, readIcalFile } from '../../src/sources/ical-fetch';
+import { fetchIcal, ICAL_BLOCKED, ICAL_TIMEOUT, ICAL_TOO_LARGE, normaliseIcalUrl, readIcalFile } from '../../src/sources/ical-fetch';
 import { IcalError } from '../../src/sources/ical';
 
 describe('normaliseIcalUrl', () => {
@@ -26,6 +26,13 @@ describe('fetchIcal', () => {
     }) as unknown as typeof fetch;
     await expect(fetchIcal('https://x.org/a.ics', fetchFn)).rejects.toThrow(ICAL_BLOCKED);
     await expect(fetchIcal('https://x.org/a.ics', fetchFn)).rejects.toBeInstanceOf(IcalError);
+  });
+  it('gives the timeout message when the request times out, and passes a signal', async () => {
+    const fetchFn = vi.fn(async () => {
+      throw new DOMException('t', 'TimeoutError');
+    }) as unknown as typeof fetch;
+    await expect(fetchIcal('https://x.org/a.ics', fetchFn)).rejects.toThrow(ICAL_TIMEOUT);
+    expect(fetchFn).toHaveBeenCalledWith('https://x.org/a.ics', { signal: expect.any(AbortSignal) });
   });
   it('gives the CORS message on a 404', async () => {
     const fetchFn = vi.fn(async () => new Response('nope', { status: 404 })) as unknown as typeof fetch;
