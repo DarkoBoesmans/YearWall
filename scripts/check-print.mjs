@@ -77,7 +77,8 @@ try {
   await page.waitForSelector('.poster');
   await page.keyboard.press('Tab');
   const firstFocus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));
-  check('skip link is the first focusable element and visible on focus', firstFocus.includes('skip-link'), firstFocus);
+  const skipBox = await page.evaluate(() => { const r = document.querySelector('.skip-link').getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  check('skip link is the first focusable element and visible on focus', firstFocus.includes('skip-link') && skipBox.top >= 0 && skipBox.bottom > 0, `${firstFocus} ${JSON.stringify(skipBox)}`);
   let reached = false;
   const seen = [];
   for (let i = 0; i < 60 && !reached; i++) {
@@ -1383,7 +1384,7 @@ try {
     const errorText = () => cal.evaluate(() => [...document.querySelectorAll('.sources-panel .data-panel__error')].map((e) => e.textContent).find(Boolean) ?? '');
     await cal.waitForFunction(() => [...document.querySelectorAll('.sources-panel .data-panel__error')].some((e) => e.textContent));
     const corsMessage = await errorText();
-    check('blocked URL: shows the CORS message', corsMessage === "This calendar can't be loaded from the browser — its site blocks it. Download the .ics file and upload it instead.", corsMessage ?? '');
+    check('blocked URL: shows the CORS message', corsMessage === "This calendar can't be loaded from the browser. Its site blocks it. Download the .ics file and upload it instead.", corsMessage ?? '');
     check('blocked URL: no source was added', (await calCount('.sources-panel__item')) === 1);
 
     // JSON export, remove the calendar, import it back
