@@ -43,7 +43,16 @@ let loadToken = 0;
 
 const stage = document.createElement('div');
 stage.className = 'sheet-stage';
+stage.id = 'poster-stage';
 stage.tabIndex = -1; // the day popover hands focus back here (day cells are not focusable)
+const skipLink = document.createElement('a');
+skipLink.className = 'skip-link';
+skipLink.href = '#poster-stage';
+skipLink.textContent = 'Skip to poster';
+skipLink.addEventListener('click', (e) => {
+  e.preventDefault(); // no hash change; just move focus
+  stage.focus();
+});
 app.append(stage);
 
 let doc = createDefaultDocument(new Date().getFullYear());
@@ -234,6 +243,7 @@ function mount(): void {
     (split) => printSet(doc, split, todayIso()),
     (file) => void importBackup(file),
   );
+  app.prepend(skipLink); // the editor prepends its form, so the link goes in front of it
   editor.setStatus(status);
 }
 

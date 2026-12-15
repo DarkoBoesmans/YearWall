@@ -77,7 +77,7 @@ describe('mountEditor', () => {
 
   it('tells the user which browsers print best', () => {
     const { q } = setup();
-    expect(q('.export-panel').textContent).toContain('Best in Chrome or Edge \u2014 choose Save as PDF.');
+    expect(q('.export-panel').textContent).toContain('Best in Chrome or Edge. Choose Save as PDF.');
   });
 
   it('shows the maximum cell size and updates it when the orientation changes', () => {

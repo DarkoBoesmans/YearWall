@@ -316,7 +316,7 @@ export function mountExportPanel(
     note('Most print shops ask for 3 mm.'),
     crop.wrap,
     print,
-    note('Best in Chrome or Edge — choose Save as PDF.'),
+    note('Best in Chrome or Edge. Choose Save as PDF.'),
     printSetBox,
     wallpaperBox,
     backupBox,

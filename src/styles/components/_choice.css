@@ -48,6 +48,10 @@
   cursor: pointer;
 }
 
+.choice__label:hover {
+  background: color-mix(in srgb, var(--color-ink) 8%, #fff);
+}
+
 .choice__option + .choice__option .choice__label {
   margin-left: -1px;
 }

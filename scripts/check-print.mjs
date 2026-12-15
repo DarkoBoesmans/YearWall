@@ -72,6 +72,22 @@ try {
   check('title persists after reload', (await page.inputValue(TITLE)) === 'Persist me');
   check('poster shows persisted title', (await page.textContent('.poster__title')) === 'Persist me');
 
+  // b2) keyboard: skip link first, and Tab reaches the zoom controls (no focus loop)
+  await page.reload();
+  await page.waitForSelector('.poster');
+  await page.keyboard.press('Tab');
+  const firstFocus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));
+  check('skip link is the first focusable element and visible on focus', firstFocus.includes('skip-link'), firstFocus);
+  let reached = false;
+  const seen = [];
+  for (let i = 0; i < 60 && !reached; i++) {
+    await page.keyboard.press('Tab');
+    const d = await page.evaluate(() => ({ zoom: !!document.activeElement?.closest('.zoom-controls'), id: document.activeElement?.id || document.activeElement?.className || document.activeElement?.tagName }));
+    seen.push(d.id);
+    reached = d.zoom;
+  }
+  check('keyboard: Tab from the skip link reaches a zoom control within 60 presses', reached, seen.slice(-6).join(' > '));
+
   // c) long titles: no clipping, grid inside the poster, still one page of the right size
   const longTitles = [
     ['landscape', 'lowercase', 'x'.repeat(120), 841, 594],
@@ -264,7 +280,7 @@ try {
   };
   const readout = () => page.textContent('.zoom-controls__readout');
   const percent = async () => Number.parseInt((await readout()) ?? '', 10);
-  const btn = (label) => page.locator(`.zoom-controls [aria-label="${label}"]`);
+  const btn = (label) => page.locator(`.zoom-controls [aria-label="${label}"], .zoom-controls [title="${label}"]`);
 
   await page.setViewportSize({ width: 1400, height: 900 });
   const editorW = await page.$eval('.editor', (e) => e.getBoundingClientRect().width);
