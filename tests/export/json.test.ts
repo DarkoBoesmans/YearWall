@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from 'vitest';
+import { exportJson, planImport, readImport } from '../../src/export/json';
+import { createDefaultDocument, DOCUMENT_VERSION, type CalendarDocument } from '../../src/model/document';
+import type { Storage } from '../../src/storage/storage';
+
+function richDoc(year: number): CalendarDocument {
+  const d = createDefaultDocument(year);
+  d.title = 'Our year';
+  d.theme = { preset: 'paper', overrides: { accent: '#112233' }, monthColors: true } as CalendarDocument['theme'];
+  d.todos = [{ id: 't1', date: `${year}-03-04`, text: 'Call', done: true }];
+  d.habitLog = { q1: [`${year}-01-02`], q2: [], q3: [], q4: [] };
+  d.notes = 'hello';
+  return d;
+}
+
+function fakeStorage(years: number[]): Storage {
+  return {
+    listYears: async () => years,
+    load: async () => null,
+    save: async () => {},
+  };
+}
+
+describe('exportJson', () => {
+  it('names the file after the year and pretty-prints with 2 spaces', () => {
+    const { fileName, text } = exportJson(createDefaultDocument(2026));
+    expect(fileName).toBe('yearwall-2026.json');
+    expect(text).toContain('\n  "year": 2026');
+  });
+});
+
+describe('readImport', () => {
+  it('round-trips a feature-rich document', () => {
+    const doc = richDoc(2026);
+    const result = readImport(exportJson(doc).text);
+    expect(result).toEqual({ ok: true, doc });
+  });
+
+  it('rejects garbage with the exact message', () => {
+    const expected = { ok: false, error: "This file isn't a YearWall calendar." };
+    expect(readImport('not json at all')).toEqual(expected);
+    expect(readImport('{"year":"x"}')).toEqual(expected);
+    expect(readImport('[1,2]')).toEqual(expected);
+  });
+
+  it('migrates an older version to the current one', () => {
+    const old = { ...createDefaultDocument(2024), version: 4 };
+    const result = readImport(JSON.stringify(old));
+    expect(result.ok && result.doc.version).toBe(DOCUMENT_VERSION);
+  });
+});
+
+describe('planImport', () => {
+  const text = exportJson(createDefaultDocument(2027)).text;
+
+  it('asks before replacing a stored year, and cancel changes nothing', async () => {
+    const confirm = vi.fn(() => false);
+    const plan = await planImport(text, fakeStorage([2026, 2027]), confirm);
+    expect(confirm).toHaveBeenCalledWith('Replace your 2027 calendar with this file?');
+    expect(plan).toEqual({ kind: 'cancelled' });
+  });
+
+  it('replaces when confirmed', async () => {
+    const plan = await planImport(text, fakeStorage([2027]), () => true);
+    expect(plan.kind).toBe('replace');
+  });
+
+  it('does not ask when the year is not stored', async () => {
+    const confirm = vi.fn(() => false);
+    const plan = await planImport(text, fakeStorage([2026]), confirm);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(plan.kind).toBe('replace');
+  });
+
+  it('reports an invalid file without asking', async () => {
+    const confirm = vi.fn(() => true);
+    const plan = await planImport('nope', fakeStorage([2027]), confirm);
+    expect(plan).toEqual({ kind: 'error', message: "This file isn't a YearWall calendar." });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});

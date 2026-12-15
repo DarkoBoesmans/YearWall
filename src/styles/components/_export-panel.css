@@ -18,3 +18,30 @@
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
+
+.export-panel__backup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* The native file input is hidden; the label acts as the button. */
+.export-panel__file {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+}
+
+.export-panel__file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.export-panel__file:focus-within {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}

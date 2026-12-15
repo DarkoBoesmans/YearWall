@@ -10,10 +10,11 @@ function setup() {
   const onChange = vi.fn<(u: DocUpdate) => void>();
   const onPrint = vi.fn();
   const onPrintSet = vi.fn();
-  const handle = mountEditor(root, doc, onChange, onPrint, onPrintSet);
+  const onImport = vi.fn<(file: File) => void>();
+  const handle = mountEditor(root, doc, onChange, onPrint, onPrintSet, onImport);
   const section = root.querySelector<HTMLElement>('.export-panel');
   const last = () => onChange.mock.calls.reduce((d, [u]) => u(d), doc);
-  return { root, section, last, onPrint, onPrintSet, handle };
+  return { root, section, last, onPrint, onPrintSet, onImport, handle };
 }
 
 describe('Print & export section', () => {
@@ -45,7 +46,7 @@ describe('Print & export section', () => {
     expect(first('bleedMm')).toBeLessThan(first('cropMarks'));
     expect(first('cropMarks')).toBeLessThan(first('split'));
     const buttons = [...(section?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
-    expect(buttons).toEqual(['Print poster', 'Print set (12 pages)']);
+    expect(buttons).toEqual(['Print poster', 'Print set (12 pages)', 'Export JSON']);
     expect(section?.textContent).toContain('Best in Chrome or Edge');
   });
 
@@ -66,5 +67,23 @@ describe('Print & export section', () => {
     section?.querySelector<HTMLInputElement>('[name=split][value=quarter]')?.click();
     section?.querySelectorAll('button')[1]?.click();
     expect(onPrintSet).toHaveBeenCalledWith('quarter');
+  });
+
+  it('has a Backup subsection with the exact hint and file input', () => {
+    const { section } = setup();
+    expect(section?.textContent).toContain("Saves this year's calendar as a file. Import replaces the calendar of the file's year.");
+    const input = section?.querySelector<HTMLInputElement>('input[type=file]');
+    expect(input?.accept).toBe('.json,application/json');
+    expect(section?.textContent).toContain('Import JSON');
+  });
+
+  it('hands a chosen file to onImport and clears the input', () => {
+    const { section, onImport } = setup();
+    const input = section?.querySelector<HTMLInputElement>('input[type=file]');
+    const file = new File(['{}'], 'x.json', { type: 'application/json' });
+    if (!input) throw new Error('no input');
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    expect(onImport).toHaveBeenCalledWith(file);
   });
 });

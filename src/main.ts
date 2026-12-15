@@ -3,6 +3,7 @@ import { todayIso } from './core/dates';
 import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
 import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
 import { applyPageRule, printPoster } from './export/print';
+import { planImport } from './export/json';
 import { printSet } from './export/print-set';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { quarterOf, toggleHabitDay } from './model/habits';
@@ -209,6 +210,7 @@ function mount(): void {
     onChange,
     () => printPoster(doc),
     (split) => printSet(doc, split, todayIso()),
+    (file) => void importBackup(file),
   );
   editor.setStatus(status);
 }
@@ -224,6 +226,28 @@ function onChange(update: DocUpdate): void {
   renderStage();
   editor?.refresh(doc);
   void persist(doc);
+}
+
+/** Replaces the file's year with the backup, then shows that year. The current year stays untouched otherwise. */
+async function importBackup(file: File): Promise<void> {
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    setStatus("This file couldn't be read.");
+    return;
+  }
+  const plan = await planImport(text, storage, (message) => window.confirm(message));
+  if (plan.kind === 'error') {
+    setStatus(plan.message);
+    return;
+  }
+  if (plan.kind === 'cancelled') return;
+  ++loadToken; // drop any year load still in flight
+  doc = touch(plan.doc);
+  mount();
+  renderStage();
+  await persist(doc);
 }
 
 async function switchYear(year: number, refocus = true): Promise<void> {

@@ -1,4 +1,5 @@
 import type { Paper } from '../core/paper';
+import { downloadJson } from '../export/json';
 import { SPLIT_LABELS, periodsFor, type SplitKind } from '../export/print-set';
 import { MAX_BLEED_MM, type CalendarDocument } from '../model/document';
 import { choiceGroup } from './choice';
@@ -34,11 +35,13 @@ function note(text: string): HTMLElement {
 
 /** Paper, bleed, crop marks, printing and print sets. Emits updates touching only paper, bleed and crop marks. */
 export function mountExportPanel(
-  doc: CalendarDocument,
+  initial: CalendarDocument,
   onChange: (update: DocUpdate) => void,
   onPrint: () => void,
   onPrintSet: (split: SplitKind) => void,
+  onImport: (file: File) => void = () => {},
 ): ExportPanel {
+  let doc = structuredClone(initial);
   let poster = structuredClone(doc.poster);
   const emit = () => {
     const owned = structuredClone(poster);
@@ -148,6 +151,37 @@ export function mountExportPanel(
     note('One PDF with one page per period, to print everything at once.'),
   );
 
+  const backupBox = document.createElement('div');
+  backupBox.className = 'export-panel__backup';
+  const backupHeading = document.createElement('h4');
+  backupHeading.className = 'editor__label';
+  backupHeading.textContent = 'Backup';
+  const exportJsonButton = document.createElement('button');
+  exportJsonButton.type = 'button';
+  exportJsonButton.className = 'editor__button';
+  exportJsonButton.textContent = 'Export JSON';
+  exportJsonButton.addEventListener('click', () => downloadJson(doc));
+  const importLabel = document.createElement('label');
+  importLabel.className = 'editor__button export-panel__file';
+  const importText = document.createElement('span');
+  importText.textContent = 'Import JSON';
+  const importInput = document.createElement('input');
+  importInput.type = 'file';
+  importInput.name = 'importJson';
+  importInput.accept = '.json,application/json';
+  importInput.addEventListener('change', () => {
+    const file = importInput.files?.[0];
+    importInput.value = ''; // the same file can be picked again
+    if (file) onImport(file);
+  });
+  importLabel.append(importText, importInput);
+  backupBox.append(
+    backupHeading,
+    exportJsonButton,
+    importLabel,
+    note("Saves this year's calendar as a file. Import replaces the calendar of the file's year."),
+  );
+
   root.append(
     heading,
     paper.root,
@@ -158,10 +192,12 @@ export function mountExportPanel(
     print,
     note('Best in Chrome or Edge — choose Save as PDF.'),
     printSetBox,
+    backupBox,
   );
   return {
     root,
     refresh(next) {
+      doc = structuredClone(next);
       poster = structuredClone(next.poster);
       paper.value = poster.paper;
       bleed.input.checked = poster.bleed.enabled;
