@@ -87,7 +87,7 @@ When the fetch throws or returns a non-2xx status, the message is: `This calenda
 **Follow-ups**
 - Ruled lines in a block are spread so the last line sits on the block's bottom edge. The pitch is `bodyHeight / rows`, never below the chosen pitch.
 
-**Document:** `DOCUMENT_VERSION` = 6. v5 migrates with `sources.ical = []`. Invalid entries are dropped; unknown categories fall back to `event`. `createYearFrom` keeps iCal sources including their events.
+**Document:** `DOCUMENT_VERSION` = 6 (bumped in Task A1 for the theme migration). Task 4 adds `sources.ical`, defaulting to `[]` when missing, with no further bump. Invalid entries are dropped; unknown categories fall back to `event`. `createYearFrom` keeps iCal sources including their events.
 
 ## Review Focus
 
@@ -322,7 +322,7 @@ export function occurrencesInYear(event: IcalEvent, year: number): Array<{ start
 - `buildMarks` expands enabled sources for `doc.year` and clips ranges to the year.
 
 - [ ] **Step 1: Write failing tests.**
-  - v5 → v6 adds `ical: []`.
+  - A doc without `sources.ical` parses with `ical: []`.
   - Malformed sources are dropped; an unknown category becomes `event`.
   - A weekly source makes marks on the right days with the category colour.
   - A disabled source makes none.
@@ -390,7 +390,7 @@ export function occurrencesInYear(event: IcalEvent, year: number): Array<{ start
   - check-print: the downloaded PNG is the exact size (read the PNG IHDR), the centre pixel isn't transparent, and the corner pixel equals the paper colour (±2).
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.** Use a dynamic `import('html-to-image')`. Show "Rendering…" on the button while busy.
-- [ ] **Step 4: Run** `npm test && npm run build && npm run check:print`. Expected: PASS. LOOK at the 1920×1080 Soft and Night PNGs.
+- [ ] **Step 4: Run** `npm test && npm run build && npm run check:print`. Expected: PASS. LOOK at the 1920×1080 Paper and Wine PNGs.
 - [ ] **Step 5: Commit** `feat(export): PNG wallpaper at screen sizes`.
 
 ---
@@ -415,7 +415,7 @@ export function occurrencesInYear(event: IcalEvent, year: number): Array<{ start
   - `displayUrl`.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** `npm test`. Expected: PASS. LOOK at a 1920×1080 screenshot of display mode with Night and with Soft.
+- [ ] **Step 4: Run** `npm test`. Expected: PASS. LOOK at a 1920×1080 screenshot of display mode with Wine and with Spectrum.
 - [ ] **Step 5: Commit** `feat(display): fullscreen display mode for a wall screen`.
 
 ---
@@ -433,7 +433,7 @@ Add only what Tasks 1–7 didn't cover:
 - PNG export sizes;
 - all earlier checks stay green.
 
-Screenshots (deviceScaleFactor 2): `p5-calendars-panel.png`, `p5-display-night.png`, `p5-wallpaper-1920.png`.
+Screenshots (deviceScaleFactor 2): `p5-calendars-panel.png`, `p5-display-wine.png`, `p5-wallpaper-1920.png`.
 
 - [ ] **Step 1: Write the cases.** Run `npm run check:print`. Expected: 0 FAIL. Paste the summary into the report.
 - [ ] **Step 2: LOOK** at the screenshots.
