@@ -815,6 +815,24 @@ try {
     check(`notes ${paper} ${orientation} ${position}: text height is a whole number of lines`, Math.abs(lines.ratio - Math.round(lines.ratio)) < 0.02 && Math.round(lines.ratio) >= 1, JSON.stringify(lines));
   }
 
+  // ruled lines fill their block: the last whole line's bottom sits on the block body's bottom edge (within 0.5 mm)
+  for (const [paper, orientation, position, size, lines] of [['A4', 'portrait', 'bottom', 'm', 'wide'], ['A1', 'landscape', 'right', 'm', 'normal']]) {
+    await seed(v4({ poster: { paper, orientation }, blocks: { position, size, lines } }));
+    const gaps = await page.evaluate(() =>
+      [...document.querySelectorAll('.poster__blocks .block')].flatMap((block) => {
+        const rows = [...block.querySelectorAll('.block__line, .todo__row')];
+        const body = block.querySelector('.block__body');
+        if (rows.length === 0 || !body) return [];
+        const pitchMm = parseFloat(block.style.getPropertyValue('--block-pitch'));
+        const bodyBox = body.getBoundingClientRect();
+        const first = rows[0].getBoundingClientRect();
+        const mmPerPx = pitchMm / first.height;
+        const last = Math.max(...rows.map((r) => r.getBoundingClientRect().bottom).filter((b) => b <= bodyBox.bottom + 0.5));
+        return [{ block: block.className, gapMm: (bodyBox.bottom - last) * mmPerPx }];
+      }));
+    check(`lines fill the block ${paper} ${orientation} ${position}: last line within 0.5 mm of the bottom`, gaps.length >= 2 && gaps.every((g) => Math.abs(g.gapMm) <= 0.5), JSON.stringify(gaps));
+  }
+
   // short bottom blocks: habits and Done today stay inside the plan block
   for (const [paper, orientation] of [['A4', 'landscape'], ['A4', 'portrait']]) {
     await seed(v4({ poster: { paper, orientation }, blocks: { position: 'bottom', size: 's' }, plan: fullPlan }));

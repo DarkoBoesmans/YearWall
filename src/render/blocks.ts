@@ -80,8 +80,8 @@ export interface BlockGeometry { heightMm: number; pitchMm: number; gapMm: numbe
 /** Share of the stack the plan gets in the right position: flex-grow 2 against 1 for notes and to-do (the legend sizes to its rows). */
 const GROW = { plan: 2, notes: 1, todo: 1 } as const;
 
-/** Height (mm) of the plan or to-do block body: bottom blocks share the full height; right blocks split what the titles and legend leave. */
-function bodyMm(doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo'): number {
+/** Height (mm) of the plan, to-do or notes block body: bottom blocks share the full height; right blocks split what the titles and legend leave. */
+function bodyMm(doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo' | 'notes'): number {
   const { items, position } = doc.layout.blocks;
   if (position === 'bottom') return g.heightMm - g.titleMm;
   // The legend block is title + rows; the others split the rest by flex-grow, and each block's title is part of its share.
@@ -89,6 +89,17 @@ function bodyMm(doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo'):
   const free = g.heightMm - (items.length - 1) * g.gapMm - legendMm;
   const grow = items.reduce((sum, k) => sum + (k === 'legend' ? 0 : GROW[k]), 0);
   return (free * GROW[kind]) / grow - g.titleMm;
+}
+
+/** Whole rows of at least `minPitchMm` that fit `bodyMm`, with the pitch stretched so the last row ends on the body's bottom edge. */
+export function linePitchMm(bodyMm: number, minPitchMm: number): { rows: number; pitchMm: number } {
+  const rows = Math.max(1, Math.floor(bodyMm / minPitchMm + 1e-6));
+  return { rows, pitchMm: bodyMm / rows };
+}
+
+function spreadLines(block: HTMLElement, doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo' | 'notes'): void {
+  const { pitchMm } = linePitchMm(bodyMm(doc, g, kind), g.pitchMm);
+  block.style.setProperty('--block-pitch', `${Math.round(pitchMm * 1000) / 1000}mm`);
 }
 
 /** Pitches the plan block body can show (an estimate; the CSS clips whatever still does not fit). */
@@ -207,6 +218,7 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
       continue;
     }
     if (kind === 'todo') {
+      spreadLines(block, doc, geometry, kind);
       const body = el('div', 'block__body');
       body.append(todoBody(doc, today, todoBudget(doc, geometry)));
       const heading = el('h2', 'block__title', titleOf(kind, doc));
@@ -215,6 +227,8 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
       root.append(block);
       continue;
     }
+    // Spread the lines so the last one sits on the block's bottom edge (the legend keeps the plain pitch).
+    spreadLines(block, doc, geometry, kind);
     const body = el('div', 'block__body');
     // Real elements, not a gradient: borders keep at least one device pixel at any zoom.
     const lines = el('div', 'block__lines');

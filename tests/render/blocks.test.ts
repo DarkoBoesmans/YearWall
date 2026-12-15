@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultDocument } from '../../src/model/document';
 import { contrastRatio, THEME_IDS, themeVars } from '../../src/themes/theme';
 import { fittedCell, renderPoster } from '../../src/render/poster';
+import { linePitchMm } from '../../src/render/blocks';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 const text = (nodes: NodeListOf<Element>): (string | null)[] => [...nodes].map((n) => n.textContent);
@@ -275,5 +276,15 @@ describe('habit tracking tick', () => {
     const poster = renderPoster(tracked(false), '2027-03-04');
     expect(poster.querySelector('.plan__habit-tick')).toBeNull();
     expect(poster.querySelector('.plan__habit-count')).toBeNull();
+  });
+});
+
+describe('linePitchMm', () => {
+  it('spreads whole rows over the body height', () => {
+    expect(linePitchMm(100, 12)).toEqual({ rows: 8, pitchMm: 12.5 });
+  });
+
+  it('keeps one row when the body is shorter than the pitch', () => {
+    expect(linePitchMm(5, 12)).toEqual({ rows: 1, pitchMm: 5 });
   });
 });
