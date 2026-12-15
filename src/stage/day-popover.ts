@@ -4,6 +4,7 @@ import { choiceGroup } from '../editor/choice';
 import type { CalendarDocument } from '../model/document';
 import { addEntry, formatDay, itemsOn, removeItem, type EntryKind } from '../model/entries';
 import { newId } from '../model/id';
+import { currentPoster } from './sheet-set';
 
 export interface DayPopoverDeps {
   doc: () => CalendarDocument;
@@ -23,7 +24,7 @@ export interface DayPopoverHandle {
 /** Space (px) between the cell and the popover, and between the popover and the stage's visible edge. */
 const GAP = 8;
 
-const CELL = (date: IsoDate) => `.poster .year-grid__cell[data-date="${date}"], .poster .week-grid__cell[data-date="${date}"]`;
+const CELL = (date: IsoDate) => `.year-grid__cell[data-date="${date}"], .week-grid__cell[data-date="${date}"]`;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -179,7 +180,7 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
 
   const reposition = () => {
     if (!open) return;
-    const next = stage.querySelector<HTMLElement>(CELL(date));
+    const next = currentPoster(stage)?.querySelector<HTMLElement>(CELL(date)) ?? null; // only the sheet being edited
     if (!next) {
       close();
       return;

@@ -18,6 +18,14 @@ describe('paper readout', () => {
     expect(paperReadout(docWith('A4', 'portrait', true))).toBe('A4 · 210 × 297 mm + 3 mm bleed');
   });
 
+  it('counts the sheets when the period splits the year', () => {
+    const d = docWith('A1', 'landscape');
+    d.poster = { ...d.poster, period: { kind: 'month', index: 3 } };
+    expect(paperReadout(d)).toBe('A1 · 841 × 594 mm · 12 sheets');
+    d.poster = { ...d.poster, period: { kind: 'half', index: 1 } };
+    expect(paperReadout(d)).toBe('A1 · 841 × 594 mm · 2 sheets');
+  });
+
   it('mounts a polite live region on the stage and updates it', () => {
     const stage = document.createElement('div');
     const handle = mountPaperReadout(stage);

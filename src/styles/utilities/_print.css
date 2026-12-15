@@ -27,7 +27,8 @@
      so nothing can spill onto a second page. */
   .editor,
   #app > :not(.sheet-stage),
-  .sheet-stage > :not(.poster),
+  .sheet-stage > :not(.poster, .sheet-set),
+  .sheet-set__item:not(.sheet-set__item--current),
   .zoom-controls {
     display: none;
   }
@@ -44,9 +45,21 @@
   /* The on-screen scale() and margins are set inline, so !important is needed to beat them.
      The poster's own padding (sheet margin) is deliberately left alone. */
   .sheet-stage,
+  .sheet-set,
   .poster {
     transform: none !important;
     margin: 0 !important;
+  }
+
+  /* Overview: only the current sheet prints, exactly as the lone poster would. */
+  .sheet-set {
+    display: block;
+    width: auto;
+    height: auto;
+  }
+
+  .sheet-set__item--current {
+    outline: none;
   }
 
   .poster {

@@ -123,4 +123,15 @@ describe('layout panel', () => {
     expect(next.title).toBe('Changed elsewhere');
     expect(next.poster.orientation).toBe('portrait');
   });
+
+  it('follows a period change made outside the panel (the stage overview)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const doc = createDefaultDocument(2027);
+    doc.poster = { ...doc.poster, period: { kind: 'month', index: 1 } };
+    const editor = mountEditor(root, doc, vi.fn(), vi.fn());
+    editor.refresh({ ...doc, poster: { ...doc.poster, period: { kind: 'month', index: 3 } } });
+    expect(root.querySelector<HTMLSelectElement>('[name=period]')?.value).toBe('2');
+    expect(root.querySelector<HTMLInputElement>('[name=periodKind][value=month]')?.checked).toBe(true);
+  });
 });

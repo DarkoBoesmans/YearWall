@@ -506,11 +506,13 @@ try {
   };
   const fitsTrim = () =>
     page.evaluate(() => {
-      const trim = document.querySelector('.poster__trim');
+      // A split period shows every sheet: measure the current one (the one that prints).
+      const sheet = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+      const trim = sheet.querySelector('.poster__trim');
       const t = trim.getBoundingClientRect();
-      const g = document.querySelector('.year-grid, .week-grid').getBoundingClientRect();
+      const g = sheet.querySelector('.year-grid, .week-grid').getBoundingClientRect();
       const inside = g.left >= t.left - 1 && g.top >= t.top - 1 && g.right <= t.right + 1 && g.bottom <= t.bottom + 1;
-      const cellsInside = [...document.querySelectorAll('.week-grid__cell, .year-grid__cell')].every((c) => {
+      const cellsInside = [...sheet.querySelectorAll('.week-grid__cell, .year-grid__cell')].every((c) => {
         const r = c.getBoundingClientRect();
         return r.left >= g.left - 1 && r.top >= g.top - 1 && r.right <= g.right + 1 && r.bottom <= g.bottom + 1;
       });
@@ -562,15 +564,16 @@ try {
     const label = `${paper} 120-char title + quarter label`;
     await seed({ ...v3({ poster: { paper, orientation: 'landscape', period: { kind: 'quarter', index: 1 } } }), title: 'W'.repeat(120), subtitle: 'S'.repeat(120) });
     const m = await page.evaluate(() => {
+      const sheet = document.querySelector('.sheet-set__item--current .poster');
       const box = (sel) => {
-        const r = document.querySelector(sel).getBoundingClientRect();
+        const r = sheet.querySelector(sel).getBoundingClientRect();
         return { l: r.left, t: r.top, r: r.right, b: r.bottom };
       };
       const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
       const label = box('.poster__period');
       const trim = box('.poster__trim');
-      const header = document.querySelector('.poster__header');
-      const title = document.querySelector('.poster__title');
+      const header = sheet.querySelector('.poster__header');
+      const title = sheet.querySelector('.poster__title');
       const inTrim = (r) => r.l >= trim.l - 1 && r.r <= trim.r + 1 && r.t >= trim.t - 1 && r.b <= trim.b + 1;
       const titleLines = (e) => {
         const range = document.createRange();
@@ -623,8 +626,58 @@ try {
   await openTab(page, 'Poster');
   check('month period: Grid field hidden', !(await page.locator('[name=grid]').first().isVisible()));
   check('month period: note "Month posters use weeks." visible', await page.getByText('Month posters use weeks.').isVisible());
-  const periodLabel = await page.textContent('.poster__period');
+  const periodLabel = await page.textContent('.sheet-set__item--current .poster__period');
   check('month period: header shows the month name', periodLabel?.includes('May') === true, periodLabel);
+
+  // split period overview: choosing Month shows all 12 sheets; a click on one makes it current; printing stays 1 page
+  await seed(v3({ grid: 'weeks' }));
+  await openTab(page, 'Poster');
+  await page.locator('#choice-periodKind-month').check({ force: true });
+  await page.waitForFunction(() => document.querySelectorAll('.sheet-stage .poster').length === 12);
+  check('overview: Month shows 12 posters on the stage', (await count('.sheet-stage .poster')) === 12);
+  check('overview: paper readout counts the sheets', (await page.textContent('.sheet-stage__paper')) === 'A1 · 841 × 594 mm · 12 sheets', await page.textContent('.sheet-stage__paper'));
+  const overviewFits = await page.evaluate(() => {
+    const s = document.querySelector('.sheet-stage').getBoundingClientRect();
+    const r = document.querySelector('.sheet-set').getBoundingClientRect();
+    return r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1;
+  });
+  check('overview: the whole set fits the stage', overviewFits);
+  const currentIndex = () => page.getAttribute('.sheet-set__item--current', 'data-period-index');
+  await page.locator('.sheet-set__item').nth(2).click();
+  await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '2');
+  check('overview: clicking the 3rd sheet makes it current (March)',
+    (await currentIndex()) === '2' && (await page.textContent('.sheet-set__item--current .poster__period'))?.includes('March') === true
+      && (await page.inputValue('[name=period]')) === '2');
+  // A day on another sheet selects that sheet, never opens the popover (Review Focus 1); mouse.click, since that sheet is inert.
+  const otherDay = await page.evaluate(() => {
+    const r = document.querySelector('.sheet-set__item[data-period-index="3"] .week-grid__cell[data-date]').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.click(otherDay.x, otherDay.y);
+  await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '3');
+  check('overview: a day on another sheet selects it, no popover', (await count('.day-popover')) === 0);
+  await page.locator('.sheet-set__item').nth(2).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '2');
+  check('overview: Enter on a sheet makes it current', (await currentIndex()) === '2');
+  const marchCell = await page.evaluate(() => {
+    const r = document.querySelector('.sheet-set__item--current .week-grid__cell[data-date$="-03-12"]').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.click(marchCell.x, marchCell.y);
+  check('overview: a day on the current sheet opens the popover', (await count('.day-popover')) === 1);
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ media: 'print' });
+  const printedSheets = await page.evaluate(() => [...document.querySelectorAll('.poster')].filter((p) => p.getBoundingClientRect().width > 0).map((p) => p.querySelector('.poster__period')?.textContent ?? ''));
+  await page.emulateMedia({ media: null });
+  check('overview: print shows only the March poster', printedSheets.length === 1 && printedSheets[0].includes('March'), JSON.stringify(printedSheets));
+  {
+    const path = `${OUT}/overview-march.pdf`;
+    writeFileSync(path, await page.pdf({ preferCSSPageSize: true }));
+    const info = pdfInfo(path);
+    check('overview: March prints as 1 page, 841 x 594 mm', info.pages === 1 && Math.abs(info.wMm - 841) <= 0.5 && Math.abs(info.hMm - 594) <= 0.5,
+      `${info.pages} page(s), ${info.wMm.toFixed(1)} x ${info.hMm.toFixed(1)} mm`);
+  }
 
   // v2 document still migrates and renders
   await seed(v2);

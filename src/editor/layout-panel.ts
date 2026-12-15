@@ -164,8 +164,15 @@ export function mountLayoutPanel(
   return {
     root,
     refresh(next) {
+      const periodMoved = periodOptionLabel(next.poster.period) !== periodOptionLabel(poster.period) || next.poster.period.kind !== poster.period.kind;
       poster = structuredClone(next.poster);
       layout = structuredClone(next.layout);
+      // The stage's sheet overview changes the period too: Period and Which follow it.
+      if (periodMoved) {
+        kind.value = poster.period.kind;
+        fillWhich(poster.period);
+        syncGrid();
+      }
     },
   };
 }
