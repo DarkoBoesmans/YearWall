@@ -677,13 +677,31 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '2');
   check('overview: Enter on a sheet makes it current', (await currentIndex()) === '2');
+  check('overview: focus lands on the new current sheet, not the stage', await page.evaluate(() => document.activeElement?.classList.contains('sheet-set__item--current') && document.activeElement.dataset.periodIndex === '2'));
   const marchCell = await page.evaluate(() => {
     const r = document.querySelector('.sheet-set__item--current .week-grid__cell[data-date$="-03-12"]').getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
   await page.mouse.click(marchCell.x, marchCell.y);
   check('overview: a day on the current sheet opens the popover', (await count('.day-popover')) === 1);
+  const labelOverflow = await page.evaluate(() => [...document.querySelectorAll('.day-popover .choice__label')].filter((l) => l.scrollWidth > l.clientWidth).map((l) => l.textContent));
+  const popBox = await page.locator('.day-popover').boundingBox();
+  check('day popover: no Type label overflows its box, and it is 20rem wide', labelOverflow.length === 0 && popBox !== null && Math.abs(popBox.width - 320) <= 2, `${JSON.stringify(labelOverflow)} ${popBox?.width}`);
+  const chrome = await page.evaluate(() => {
+    const r = document.querySelector('.sheet-set__item--current .poster__title').getBoundingClientRect();
+    return { x: r.left + 4, y: r.top + r.height / 2 };
+  });
+  await page.mouse.move(chrome.x, chrome.y);
+  await page.mouse.down();
+  await page.mouse.move(chrome.x + 30, chrome.y + 20, { steps: 6 });
+  await page.mouse.up();
+  check('day popover: a pan starting on the poster chrome keeps it open', (await count('.day-popover')) === 1);
+  await page.locator('.editor [name=title], form [name=title]').first().focus();
   await page.keyboard.press('Escape');
+  check('day popover: Escape inside the sidebar does not close it', (await count('.day-popover')) === 1);
+  await page.locator('.sheet-stage').focus();
+  await page.keyboard.press('Escape');
+  check('day popover: Escape on the stage closes it', (await count('.day-popover')) === 0);
   await page.emulateMedia({ media: 'print' });
   const printedSheets = await page.evaluate(() => [...document.querySelectorAll('.poster')].filter((p) => p.getBoundingClientRect().width > 0).map((p) => p.querySelector('.poster__period')?.textContent ?? ''));
   await page.emulateMedia({ media: null });

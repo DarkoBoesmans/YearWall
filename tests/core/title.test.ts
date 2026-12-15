@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headerHeightMm, periodLabelWidthMm, titleLines, titleSizeMm } from '../../src/core/title';
+import { headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, titleLines, titleSizeMm } from '../../src/core/title';
 
 describe('titleSizeMm with a title scale', () => {
   const fits = (length: number, width: number, size: number) => length * size * 0.72 <= 2 * width * 0.9 + 1e-6;
@@ -73,5 +73,20 @@ describe('headerHeightMm', () => {
   it('estimates the line count', () => {
     expect(titleLines(10, 20, 811)).toBe(1);
     expect(titleLines(100, 20, 811)).toBe(2);
+  });
+});
+
+describe('monthPeriodWidthMm', () => {
+  // Layout constants: largest title step 20 mm, glyphs 0.72 em, month name 0.5 em of the title, gap 6 mm x scale.
+  it('reserves two numeral digits, the name and the gap at the largest title step', () => {
+    expect(titleSizeMm(0, 811)).toBe(20);
+    expect(monthPeriodWidthMm('March', 1, 1)).toBe(70.8); // 28.8 + 36 + 6
+  });
+  it('never sizes below the minimum title', () => {
+    expect(titleSizeMm(0, 811, 0.2)).toBe(8);
+    expect(monthPeriodWidthMm('May', 0.2, 1)).toBe(21.4); // 11.52 + 8.64 + 1.2
+  });
+  it('grows with the title multiplier', () => {
+    expect(monthPeriodWidthMm('May', 1, 1.5)).toBeGreaterThan(monthPeriodWidthMm('May', 1, 1));
   });
 });

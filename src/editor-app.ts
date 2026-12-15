@@ -14,7 +14,7 @@ import { isTyping } from './stage/is-typing';
 import { layoutKey } from './stage/layout-key';
 import { focusAfterDelete } from './stage/todo-focus';
 import { mountPaperReadout } from './stage/paper-readout';
-import { openDayPopover, type DayPopoverHandle } from './stage/day-popover';
+import { DRAG_THRESHOLD_PX, openDayPopover, type DayPopoverHandle } from './stage/day-popover';
 import { mountZoomControls } from './stage/zoom-controls';
 import { currentPoster, layoutSheetSet, renderSheetSet } from './stage/sheet-set';
 import { periodOptions } from './core/period';
@@ -70,7 +70,6 @@ function setStatus(message: string): void {
 }
 
 const ZOOM_KEY = 'yearwall:ui:zoom';
-const DRAG_THRESHOLD_PX = 4;
 let zoom: ZoomSetting = readZoom();
 let scale = 1;
 
@@ -331,7 +330,8 @@ stage.addEventListener('keydown', (e) => {
   if (!item || e.target !== item || (e.key !== 'Enter' && e.key !== ' ')) return;
   e.preventDefault(); // Space would scroll the stage
   selectSheet(Number(item.dataset['periodIndex']));
-  stage.focus({ preventScroll: true }); // the pressed sheet is now the current one, which is not a button
+  // The pressed sheet is now the current one: keep focus on it (not the stage).
+  stage.querySelector<HTMLElement>('.sheet-set__item--current')?.focus({ preventScroll: true });
 });
 /** Clicks on interactive poster bits (tick, delete). Runs as a DocUpdate, so it never overwrites newer edits. */
 stage.addEventListener('click', (e) => {

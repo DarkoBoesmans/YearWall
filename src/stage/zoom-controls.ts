@@ -9,7 +9,14 @@ export interface ZoomControlsHandle {
   setPercent(percent: number, isFit: boolean): void;
 }
 
-function button(label: string, ariaLabel: string | null, onClick: () => void, title?: string): HTMLButtonElement {
+interface ButtonOptions {
+  label: string;
+  ariaLabel?: string;
+  title?: string;
+  onClick: () => void;
+}
+
+function button({ label, ariaLabel, title, onClick }: ButtonOptions): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'zoom-controls__button';
@@ -31,15 +38,15 @@ export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers): Z
   readout.className = 'zoom-controls__readout';
   readout.setAttribute('aria-live', 'polite');
 
-  const fit = button('Fit', 'Fit to screen', handlers.fit);
+  const fit = button({ label: 'Fit', ariaLabel: 'Fit to screen', onClick: handlers.fit });
   fit.setAttribute('aria-pressed', 'false');
 
   bar.append(
-    button('−', 'Zoom out', handlers.zoomOut),
+    button({ label: '−', ariaLabel: 'Zoom out', onClick: handlers.zoomOut }),
     readout,
-    button('+', 'Zoom in', handlers.zoomIn),
+    button({ label: '+', ariaLabel: 'Zoom in', onClick: handlers.zoomIn }),
     fit,
-    button('100%', null, handlers.actual, 'Actual size'),
+    button({ label: '100%', title: 'Actual size', onClick: handlers.actual }),
   );
   stage.append(bar);
 

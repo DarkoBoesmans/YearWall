@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountTabs, type TabId } from '../../src/editor/tabs';
+import { mountTabs, TAB_IDS, type TabId } from '../../src/editor/tabs';
 
 function setup(initial: TabId = 'poster') {
   const panel = (text: string) => {
@@ -83,5 +83,11 @@ describe('mountTabs', () => {
     tabs.select('export');
     expect(onSelect).toHaveBeenLastCalledWith('export');
     expect(document.activeElement).not.toBe(tabButtons()[3]);
+  });
+});
+
+describe('TAB_IDS', () => {
+  it('lists the tab ids in order', () => {
+    expect(TAB_IDS).toEqual(['poster', 'content', 'style', 'export']);
   });
 });

@@ -7,10 +7,9 @@ import { mountDataPanel } from './data-panel';
 import type { SplitKind } from '../export/print-set';
 import { mountLayoutPanel } from './layout-panel';
 import { mountExportPanel } from './export-panel';
-import { mountTabs, type TabId } from './tabs';
+import { mountTabs, TAB_IDS, type TabId } from './tabs';
 
 const TAB_KEY = 'yearwall:ui:tab';
-const TAB_IDS: readonly TabId[] = ['poster', 'content', 'style', 'export'];
 
 function storedTab(): TabId {
   try {

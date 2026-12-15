@@ -103,23 +103,26 @@
   display: flex;
   align-items: baseline;
   gap: calc(2mm * var(--paper-scale));
-  font-size: var(--title-size, 20mm);
 }
 
 .poster__period-number {
   font-size: var(--title-size, 20mm);
+  text-box: trim-both cap alphabetic;
   font-variant-numeric: tabular-nums;
   color: var(--color-accent);
 }
 
 .poster__period-name {
   font-size: calc(var(--title-size, 20mm) * 0.5);
+  text-box: trim-both cap alphabetic;
 }
 
 /* Without text-box-trim: pull the title up by the font's leading above the cap height (approximate). */
 @supports not (text-box: trim-both cap alphabetic) {
   .poster__title,
-  .poster__period {
+  .poster__period:not(.poster__period--month),
+  .poster__period-number,
+  .poster__period-name {
     margin-top: -0.18em;
   }
 }

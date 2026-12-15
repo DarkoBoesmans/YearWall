@@ -25,7 +25,7 @@ function setup(date = '2026-03-12') {
   const handle = openDayPopover(stage, date, { doc: () => doc, emit, returnFocus, onClose });
   const dialog = () => stage.querySelector<HTMLElement>('[role=dialog]');
   const q = <T extends HTMLElement>(sel: string) => stage.querySelector(sel) as T;
-  return { stage, cell, handle, emit, onClose, dialog, q, returnFocus, doc: () => doc };
+  return { stage, poster, cell, handle, emit, onClose, dialog, q, returnFocus, doc: () => doc };
 }
 
 describe('openDayPopover', () => {
@@ -64,7 +64,7 @@ describe('openDayPopover', () => {
   it('Escape closes it and focuses returnFocus', () => {
     const { dialog, returnFocus, onClose, cell } = setup();
     expect(dialog()?.contains(document.activeElement)).toBe(true);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    dialog()?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(returnFocus);
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -76,6 +76,27 @@ describe('openDayPopover', () => {
     cell.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     expect(dialog()).not.toBeNull();
     returnFocus.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(dialog()).toBeNull();
+  });
+
+  it('Escape from outside the stage (the sidebar) leaves it open', () => {
+    const { dialog } = setup();
+    const outside = document.createElement('input');
+    document.body.append(outside);
+    outside.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(dialog()).not.toBeNull();
+  });
+
+  it('a pan from the stage keeps it open; a click without drag closes it', () => {
+    const { dialog, stage, poster } = setup();
+    const press = (x: number, y: number) => poster.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }));
+    const release = (x: number, y: number) => window.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y }));
+    press(10, 10);
+    release(60, 40);
+    expect(dialog()).not.toBeNull();
+    expect(stage.contains(dialog())).toBe(true);
+    press(10, 10);
+    release(11, 10);
     expect(dialog()).toBeNull();
   });
 

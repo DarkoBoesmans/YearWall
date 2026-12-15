@@ -23,6 +23,8 @@ export interface DayPopoverHandle {
 
 /** Space (px) between the cell and the popover, and between the popover and the stage's visible edge. */
 const GAP = 8;
+/** Pointer travel (px) from which a press on the stage is a pan, not a click. */
+export const DRAG_THRESHOLD_PX = 4;
 
 const CELL = (date: IsoDate) => `.year-grid__cell[data-date="${date}"], .week-grid__cell[data-date="${date}"]`;
 
@@ -148,16 +150,32 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
     if (hadFocus) deps.returnFocus.focus({ preventScroll: true });
     deps.onClose?.();
   };
+  /** Escape closes only from inside the popover or the stage; the sidebar keeps its own Escape. */
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
+    if (!(e.target instanceof Node) || !stage.contains(e.target)) return; // the popover lives inside the stage
     e.preventDefault();
     close();
   };
-  /** A press outside closes; a day cell is left to the stage's click handler (same day closes, another day moves). */
+  /**
+   * A press outside closes; a day cell is left to the stage's click handler (same day closes, another day moves).
+   * A press on the stage closes only when released without a drag, so a pan keeps the popover open.
+   */
   const onPointer = (e: PointerEvent) => {
     const target = e.target instanceof Node ? e.target : null;
     if (target && root.contains(target)) return;
-    if (target instanceof Element && stage.contains(target) && target.closest('.year-grid__cell[data-date], .week-grid__cell[data-date]')) return;
+    if (target instanceof Element && stage.contains(target)) {
+      if (target.closest('.year-grid__cell[data-date], .week-grid__cell[data-date]')) return;
+      const { clientX, clientY } = e;
+      const onUp = (up: PointerEvent) => {
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (up.type === 'pointerup' && Math.hypot(up.clientX - clientX, up.clientY - clientY) < DRAG_THRESHOLD_PX) close();
+      };
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+      return;
+    }
     close();
   };
 

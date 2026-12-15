@@ -107,9 +107,12 @@ describe('layout panel', () => {
   });
 
   it('a grid change keeps a manual blocks position', () => {
-    const { q, last } = setup();
+    const start = createDefaultDocument(2027);
+    start.layout = { ...start.layout, blocks: { ...start.layout.blocks, position: 'bottom' } }; // not the landscape default ('right')
+    const { q, last } = setup(start);
     q<HTMLInputElement>('[name=grid][value=weeks]').click();
-    expect(last().layout.blocks.position).toBe(createDefaultDocument(2027).layout.blocks.position);
+    expect(last().layout.grid).toBe('weeks');
+    expect(last().layout.blocks.position).toBe('bottom');
   });
 
   it('emits updates that keep fields it does not own', () => {

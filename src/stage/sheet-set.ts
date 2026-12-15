@@ -26,6 +26,7 @@ export function renderSheetSet(doc: CalendarDocument, today: IsoDate): HTMLEleme
     const poster = renderPoster({ ...doc, poster: { ...doc.poster, period } }, today);
     if (periodOptionLabel(period) === current) {
       item.classList.add('sheet-set__item--current');
+      item.tabIndex = -1; // focusable by script only: keyboard focus lands here after choosing this sheet
     } else {
       item.tabIndex = 0;
       item.setAttribute('role', 'button');
