@@ -207,3 +207,12 @@
 .week-grid__label--weekend {
   background: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
 }
+
+/* A month sheet: no rail column (the header names the month), weekday initials 1.5x (MONTH_WEEKDAY_SCALE in render/poster.ts). */
+.week-grid--month .week-grid__segment {
+  grid-template-columns: repeat(var(--grid-cols), var(--cell-w));
+}
+
+.week-grid--month .week-grid__label {
+  font-size: calc(max(2.2mm, calc(4.2mm * var(--paper-scale))) * 1.5);
+}

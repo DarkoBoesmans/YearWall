@@ -1,6 +1,6 @@
 import type { IsoDate } from '../core/dates';
 import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, type SizeMm } from '../core/paper';
-import { headerHeightMm, periodLabelWidthMm, titleLines, titleSizeMm } from '../core/title';
+import { headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, titleLines, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodOptionLabel } from '../core/period';
@@ -16,6 +16,9 @@ const LABEL_COLUMN_MM = 20;
 const LABEL_ROW_MM = 8;
 /** Cells shorter than this (mm) get the compact mark layout. */
 const COMPACT_CELL_MM = 8;
+
+/** Weekday header size on a month sheet, relative to the other week grids; keep in step with `.week-grid--month` in components/_week-grid.css. */
+const MONTH_WEEKDAY_SCALE = 1.5;
 
 const tenth = (value: number): number => Math.round(value * 10) / 10;
 
@@ -44,16 +47,21 @@ function monthAxisOf(doc: CalendarDocument): MonthAxis {
 
 function chromeOf(doc: CalendarDocument, headerMm: number) {
   const { paper, orientation } = doc.poster;
-  return chromeMm(paperScale(paper, orientation), headerMm, PRESETS[doc.theme.preset].monthLabelScale, monthAxisOf(doc));
+  const chrome = chromeMm(paperScale(paper, orientation), headerMm, PRESETS[doc.theme.preset].monthLabelScale, monthAxisOf(doc));
+  // A month sheet has no month rail (its header names the month) and a larger weekday row.
+  if (doc.poster.period.kind !== 'month') return chrome;
+  return { ...chrome, labelColumnMm: 0, labelRowMm: tenth(chrome.labelRowMm * MONTH_WEEKDAY_SCALE) };
 }
 
 /** Title size (mm) and header height (mm) for a document, both from the title block. */
 export function headerOf(doc: CalendarDocument): { titleMm: number; headerMm: number } {
   const { paper, orientation, marginMm, period } = doc.poster;
   const scale = paperScale(paper, orientation);
-  const label = period.kind === 'year' ? '' : periodOptionLabel(period);
-  const widthMm = pageSize(paper, orientation).widthMm - 2 * marginMm - periodLabelWidthMm(label, scale);
-  const titleMm = titleSizeMm(doc.title.length, widthMm, scale, titleScaleOf(doc.theme));
+  const titleScale = titleScaleOf(doc.theme);
+  const reserved =
+    period.kind === 'year' ? 0 : period.kind === 'month' ? monthPeriodWidthMm(periodOptionLabel(period), scale, titleScale) : periodLabelWidthMm(periodOptionLabel(period), scale);
+  const widthMm = pageSize(paper, orientation).widthMm - 2 * marginMm - reserved;
+  const titleMm = titleSizeMm(doc.title.length, widthMm, scale, titleScale);
   const lines = titleLines(doc.title.length, titleMm, widthMm);
   return { titleMm, headerMm: headerHeightMm(titleMm, lines, scale, doc.subtitle !== '') };
 }
@@ -160,8 +168,6 @@ export function renderPoster(
 
   const { sheet, trimOffsetMm } = sheetSize(paper, orientation, doc.poster.bleed, doc.poster.cropMarks);
 
-  const periodLabel = doc.poster.period.kind === 'year' ? '' : periodOptionLabel(doc.poster.period);
-
   const poster = el('div', cell.heightMm < COMPACT_CELL_MM ? 'poster poster--compact' : 'poster');
   const vars: Record<string, string> = {
     '--page-w': `${page.widthMm}mm`,
@@ -193,10 +199,17 @@ export function renderPoster(
   header.append(headline);
 
   const grid = usesWeeks(doc)
-    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors)
+    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors, doc.poster.period.kind === 'month')
     : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors);
 
-  if (periodLabel !== '') header.append(el('p', 'poster__period', periodLabel));
+  const { period } = doc.poster;
+  if (period.kind === 'month') {
+    const block = el('p', 'poster__period poster__period--month');
+    block.append(el('span', 'poster__period-number', String(period.index).padStart(2, '0')), el('span', 'poster__period-name', periodOptionLabel(period)));
+    header.append(block);
+  } else if (period.kind !== 'year') {
+    header.append(el('p', 'poster__period', periodOptionLabel(period)));
+  }
 
   const trim = el('div', 'poster__trim');
   const body = el('div', `poster__body poster__body--${doc.layout.blocks.position}`);

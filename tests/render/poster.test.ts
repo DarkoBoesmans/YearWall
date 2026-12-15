@@ -244,9 +244,47 @@ describe('renderPoster layouts', () => {
     expect(poster.querySelectorAll('[data-date]')).toHaveLength(31);
     expect(poster.style.getPropertyValue('--grid-cols')).toBe('7');
     expect(poster.style.getPropertyValue('--grid-rows')).toBe('6');
-    expect(poster.querySelector('.poster__period')?.textContent).toBe('May');
+    expect(poster.querySelector('.poster__period')?.textContent).toBe('05May');
     expect(parseFloat(poster.style.getPropertyValue('--cell-w'))).toBeGreaterThan(80);
     expect(renderPoster(doc, '2027-03-04').querySelector('.poster__period')).toBeNull();
+  });
+
+  describe('month sheet header', () => {
+    const march = { ...doc, poster: { ...doc.poster, period: { kind: 'month' as const, index: 3 } } };
+
+    it('shows a numeral and the month name in the header', () => {
+      const header = renderPoster(march, '2027-03-04').querySelector('.poster__header');
+      expect(header?.querySelector('.poster__period .poster__period-number')?.textContent).toBe('03');
+      expect(header?.querySelector('.poster__period .poster__period-name')?.textContent).toBe('March');
+    });
+
+    it('drops the month rail label and the rail column', () => {
+      const poster = renderPoster(march, '2027-03-04');
+      expect(poster.querySelectorAll('.week-grid__rail-label')).toHaveLength(0);
+      expect(poster.querySelectorAll('.week-grid__rail')).toHaveLength(0);
+      expect(poster.style.getPropertyValue('--label-col-w')).toBe('0mm');
+      expect(poster.querySelector('.week-grid--month')).not.toBeNull();
+    });
+
+    it('fits the cells to the full width, with no rail column', () => {
+      const bare = { ...march, layout: { ...march.layout, blocks: { ...march.layout.blocks, items: [] } } };
+      const cell = fittedCell(bare);
+      const { widthMm } = pageSize(march.poster.paper, march.poster.orientation);
+      expect(cell.widthMm * 7 + 6 * march.layout.gutterMm).toBeLessThanOrEqual(widthMm - 2 * march.poster.marginMm);
+      expect(cell.widthMm * 7 + 6 * march.layout.gutterMm).toBeGreaterThan(widthMm - 2 * march.poster.marginMm - 1);
+      const quarter = { ...march, layout: { ...march.layout, grid: 'weeks' as const }, poster: { ...march.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
+      expect(renderPoster(quarter, '2027-03-04').querySelectorAll('.week-grid__rail').length).toBeGreaterThan(0);
+    });
+
+    it('keeps a 30-character title beside the numeral on A4 portrait', () => {
+      const long = { ...march, title: 'A'.repeat(30), poster: { ...march.poster, paper: 'A4' as const, orientation: 'portrait' as const } };
+      const { titleMm } = headerOf(long);
+      const scale = paperScale('A4', 'portrait');
+      const numeralMm = 2 * titleMm * 0.6;
+      const nameMm = 'March'.length * titleMm * 0.5 * 0.72;
+      const textMm = pageSize('A4', 'portrait').widthMm - 2 * long.poster.marginMm - numeralMm - nameMm - 6 * scale;
+      expect(30 * titleMm * 0.72).toBeLessThanOrEqual(2 * textMm);
+    });
   });
 
   it('labels every non-year period', () => {

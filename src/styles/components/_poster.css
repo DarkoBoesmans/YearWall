@@ -98,6 +98,24 @@
   color: var(--color-ink);
 }
 
+/* Month sheets: a big numeral at title size in the accent colour, the name at half that size beside it (monthPeriodWidthMm). */
+.poster__period--month {
+  display: flex;
+  align-items: baseline;
+  gap: calc(2mm * var(--paper-scale));
+  font-size: var(--title-size, 20mm);
+}
+
+.poster__period-number {
+  font-size: var(--title-size, 20mm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent);
+}
+
+.poster__period-name {
+  font-size: calc(var(--title-size, 20mm) * 0.5);
+}
+
 /* Without text-box-trim: pull the title up by the font's leading above the cap height (approximate). */
 @supports not (text-box: trim-both cap alphabetic) {
   .poster__title,
