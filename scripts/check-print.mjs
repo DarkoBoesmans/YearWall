@@ -1,4 +1,4 @@
-/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone, window, Event */
+/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone, window, Event, Image */
 // Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
 // Usage: npm run check:print   (starts its own Vite dev server; --bypass-lock lets it run next to another one)
 // One-time setup: npx playwright install chromium
@@ -1124,6 +1124,29 @@ try {
       await page.emulateMedia({ media: null });
       check(`to-do rows ${name} (${label}): every row and box lies inside the block`, todo.rows > 0 && todo.rowsIn && todo.boxesIn, JSON.stringify(todo));
     }
+  }
+
+  // Capture host: the wallpaper hides editor-only UI like print does, but keeps today's highlight
+  await seed(v4({ blocks: { position: 'right', size: 'm', items: ['plan', 'todo', 'notes', 'legend'] }, plan: { tracking: true } }));
+  {
+    const capture = await page.evaluate(() => {
+      const visible = (e) => getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-100000px;top:0;';
+      const clone = document.querySelector('.poster').cloneNode(true);
+      clone.classList.add('poster--capture');
+      host.append(clone);
+      document.body.append(host);
+      const out = {
+        buttons: [...clone.querySelectorAll('button')].filter(visible).length,
+        todoList: [...clone.querySelectorAll('.todo__list')].filter(visible).length,
+        today: clone.querySelectorAll('.year-grid__cell--today').length > 0 && getComputedStyle(clone.querySelector('.year-grid__cell--today')).outlineStyle !== 'none',
+      };
+      host.remove();
+      return out;
+    });
+    check('capture host: no visible button and no visible .todo__list', capture.buttons === 0 && capture.todoList === 0, JSON.stringify(capture));
+    check("capture host: today's highlight is kept", capture.today, JSON.stringify(capture));
   }
 
   // PNG wallpaper: exact size, opaque, corners take the paper colour, the poster sits in the middle

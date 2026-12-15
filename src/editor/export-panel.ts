@@ -1,7 +1,7 @@
 import type { Paper } from '../core/paper';
 import { todayIso } from '../core/dates';
 import { downloadJson } from '../export/json';
-import { WALLPAPER_MAX, WALLPAPER_MIN, WALLPAPER_PRESETS, clampDimension, downloadPng, exportPng, pngFileName, type WallpaperSize } from '../export/png';
+import { WALLPAPER_TOO_LARGE, WALLPAPER_MAX, WALLPAPER_MIN, WALLPAPER_PRESETS, clampDimension, downloadPng, exportPng, pngFileName, type WallpaperSize } from '../export/png';
 import { SPLIT_LABELS, periodsFor, type SplitKind } from '../export/print-set';
 import { MAX_BLEED_MM, type CalendarDocument } from '../model/document';
 import { choiceGroup } from './choice';
@@ -176,6 +176,7 @@ export function mountExportPanel(
       customRow.hidden = value !== 'custom';
     },
   );
+  const dimensionInputs: Partial<Record<'w' | 'h', HTMLInputElement>> = {};
   const dimension = (name: 'width' | 'height', label: string, key: 'w' | 'h') => {
     const wrap = document.createElement('label');
     wrap.className = 'export-panel__dimension';
@@ -189,6 +190,7 @@ export function mountExportPanel(
     input.min = String(WALLPAPER_MIN);
     input.max = String(WALLPAPER_MAX);
     input.value = String(custom[key]);
+    dimensionInputs[key] = input;
     input.addEventListener('change', () => {
       custom[key] = clampDimension(Number(input.value));
       input.value = String(custom[key]);
@@ -206,8 +208,9 @@ export function mountExportPanel(
   wallpaperButton.textContent = 'Download PNG';
   const wallpaperStatus = note('');
   wallpaperStatus.hidden = true;
+  wallpaperStatus.setAttribute('aria-live', 'polite');
   wallpaperButton.addEventListener('click', async () => {
-    const target = sizeChoice === 'custom' ? { ...custom } : (WALLPAPER_PRESETS.find((s) => sizeKey(s) === sizeChoice) ?? { w: 1920, h: 1080 });
+    const target = sizeChoice === 'custom' ? { w: clampDimension(Number(dimensionInputs.w?.value ?? custom.w)), h: clampDimension(Number(dimensionInputs.h?.value ?? custom.h)) } : (WALLPAPER_PRESETS.find((s) => sizeKey(s) === sizeChoice) ?? { w: 1920, h: 1080 });
     const snapshot = structuredClone(doc);
     wallpaperButton.disabled = true;
     wallpaperButton.textContent = 'Rendering\u2026';
@@ -215,7 +218,7 @@ export function mountExportPanel(
     try {
       downloadPng(await exportPng(snapshot, target, todayIso()), pngFileName(snapshot.year, target));
     } catch {
-      wallpaperStatus.textContent = 'The wallpaper could not be created.';
+      wallpaperStatus.textContent = WALLPAPER_TOO_LARGE;
       wallpaperStatus.hidden = false;
     } finally {
       wallpaperButton.disabled = false;

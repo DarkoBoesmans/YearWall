@@ -1,3 +1,10 @@
+/* The PNG wallpaper renders the poster like the printed sheet (no editor-only UI), but keeps today's highlight. */
+.poster--capture .plan__habit-tick,
+.poster--capture .plan__habit-count,
+.poster--capture .todo__list {
+  display: none;
+}
+
 @media print {
   /* Cap the document at one page: no margins, no desk background, no overflow. */
   html,
@@ -40,7 +47,8 @@
     break-after: avoid;
   }
 
-  /* To-do items and habit tracking are screen-only; the empty checkbox rows stay. */
+  /* To-do items and habit tracking are screen-only; the empty checkbox rows stay.
+     Keep this selector list identical to the capture rule below (tests/styles/print-capture.test.ts checks it). */
   .plan__habit-tick,
   .plan__habit-count,
   .todo__list {

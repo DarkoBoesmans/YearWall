@@ -4,7 +4,7 @@ import { createDefaultDocument } from '../../src/model/document';
 const toCanvas = vi.fn();
 vi.mock('html-to-image', () => ({ toCanvas }));
 
-const { clampDimension, exportPng, pngFileName, wallpaperLayout, WALLPAPER_MAX, WALLPAPER_MIN } = await import('../../src/export/png');
+const { clampDimension, exportPng, pngFileName, wallpaperLayout, WALLPAPER_MAX, WALLPAPER_MIN, WALLPAPER_TOO_LARGE } = await import('../../src/export/png');
 
 const A1 = { widthMm: 841, heightMm: 594 };
 
@@ -72,18 +72,37 @@ describe('exportPng', () => {
     const doc = createDefaultDocument(2026);
     doc.poster = { ...doc.poster, paper: 'A1', orientation: 'landscape', bleed: { enabled: true, mm: 3 }, cropMarks: true };
     let seen = '';
+    let captured = false;
     toCanvas.mockImplementation(async (node: HTMLElement) => {
+      captured = node.classList.contains('poster--capture');
       seen = `${node.style.getPropertyValue('--sheet-w')}x${node.style.getPropertyValue('--sheet-h')}`;
       return document.createElement('canvas');
     });
     const blob = await exportPng(doc, { w: 1920, h: 1080 }, '2026-06-01');
     expect(blob.type).toBe('image/png');
     expect(seen).toBe('841mmx594mm');
+    expect(captured).toBe(true);
     const options = toCanvas.mock.calls[0]?.[1] as { pixelRatio: number };
     const cssWidth = (841 * 96) / 25.4;
     expect(options.pixelRatio * cssWidth).toBeCloseTo(1529, 0);
     expect(fillRect).toHaveBeenCalledWith(0, 0, 1920, 1080);
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 196, 0, 1529, 1080);
     expect(document.body.querySelector('.poster')).toBeNull();
+  });
+
+  it('removes the host when rendering fails', async () => {
+    toCanvas.mockRejectedValue(new Error('boom'));
+    await expect(exportPng(createDefaultDocument(2026), { w: 1920, h: 1080 }, '2026-06-01')).rejects.toThrow('boom');
+    expect(document.body.querySelector('.poster')).toBeNull();
+  });
+
+  it('rejects sizes over the canvas area limit before rendering', async () => {
+    await expect(exportPng(createDefaultDocument(2026), { w: 7680, h: 4320 }, '2026-06-01')).rejects.toThrow(WALLPAPER_TOO_LARGE);
+    expect(toCanvas).not.toHaveBeenCalled();
+  });
+
+  it('rejects an empty blob', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob([], { type: 'image/png' })));
+    await expect(exportPng(createDefaultDocument(2026), { w: 1920, h: 1080 }, '2026-06-01')).rejects.toThrow(WALLPAPER_TOO_LARGE);
   });
 });

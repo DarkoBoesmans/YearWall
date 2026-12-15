@@ -75,4 +75,23 @@ describe('Wallpaper (PNG) subsection', () => {
     await vi.waitFor(() => expect(exportPng).toHaveBeenCalled());
     expect(exportPng.mock.calls[0]?.[1]).toEqual({ w: 1920, h: 900 });
   });
+
+  it('clamps stale custom values at click time', async () => {
+    const { q } = setup();
+    q<HTMLInputElement>('[name=wallpaperSize][value=custom]')?.click();
+    const width = q<HTMLInputElement>('[name=width]');
+    if (!width) throw new Error('no width');
+    width.value = '99999'; // typed, no change event yet
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Download PNG')?.click();
+    await vi.waitFor(() => expect(exportPng).toHaveBeenCalled());
+    expect(exportPng.mock.calls[0]?.[1]).toEqual({ w: 7680, h: 1080 });
+  });
+
+  it('shows a smaller-size hint, in a polite live region, when rendering fails', async () => {
+    exportPng.mockRejectedValue(new Error('x'));
+    const { q } = setup();
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Download PNG')?.click();
+    await vi.waitFor(() => expect(q('.export-panel__wallpaper [aria-live=polite]')?.hidden).toBe(false));
+    expect(q('.export-panel__wallpaper [aria-live=polite]')?.textContent).toBe('The wallpaper could not be created. Try a smaller size.');
+  });
 });
