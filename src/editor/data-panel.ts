@@ -11,6 +11,7 @@ import {
 import { newId } from '../model/id';
 import { addTodo, removeTodo, toggleTodo } from '../model/todos';
 import { choiceGroup } from './choice';
+import { mountSourcesPanel } from './sources-panel';
 import type { DocUpdate } from './editor';
 import {
   COMMUNITIES,
@@ -395,7 +396,8 @@ export function mountDataPanel(
     attribution,
   );
 
-  panel.append(add.root, list.root, todos.root, cats.root, holidays.root);
+  const sourcesPanel = mountSourcesPanel(doc, emit);
+  panel.append(add.root, list.root, todos.root, cats.root, holidays.root, sourcesPanel.root);
   root.querySelector('.data-panel')?.remove();
   root.append(panel);
   syncType();
@@ -417,6 +419,7 @@ export function mountDataPanel(
       schoolBox.checked = next.sources.schoolHolidays.enabled;
       community.value = next.sources.schoolHolidays.community;
       syncHolidays();
+      sourcesPanel.refresh(next);
     },
     focusDate(day) {
       if (kind() === 'vacation') {
