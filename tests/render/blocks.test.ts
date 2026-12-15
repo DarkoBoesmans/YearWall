@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createDefaultDocument } from '../../src/model/document';
-import { contrastRatio, PRESETS, THEME_IDS } from '../../src/themes/theme';
+import { contrastRatio, THEME_IDS, themeVars } from '../../src/themes/theme';
 import { fittedCell, renderPoster } from '../../src/render/poster';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
@@ -201,9 +201,9 @@ describe('year plan layout', () => {
 
   it('pressed Done today text (ink on paper) and the small dates (ink-soft on paper) pass 4.5:1 in every preset', () => {
     for (const id of THEME_IDS) {
-      const v = PRESETS[id].vars;
-      expect(contrastRatio(v['--color-ink'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(v['--color-ink-soft'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
+      const v = themeVars({ preset: id, overrides: {}, monthColors: false });
+      expect(contrastRatio(v['--color-ink'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(v['--color-ink-soft'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

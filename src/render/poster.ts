@@ -177,11 +177,7 @@ export function renderPoster(
     ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors)
     : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors);
 
-  if (periodLabel !== '') {
-    const period = el('p', 'poster__period', periodLabel);
-    if (doc.theme.monthColors && doc.poster.period.kind === 'month') period.style.setProperty('--month-color', `var(--month-${doc.poster.period.index})`);
-    header.append(period);
-  }
+  if (periodLabel !== '') header.append(el('p', 'poster__period', periodLabel));
 
   const trim = el('div', 'poster__trim');
   const body = el('div', `poster__body poster__body--${doc.layout.blocks.position}`);

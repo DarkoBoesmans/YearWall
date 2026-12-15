@@ -28,7 +28,7 @@ describe('theme panel', () => {
     const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
     expect(headings.slice(0, 5)).toEqual(['Poster settings', 'Layout', 'Blocks', 'Year plan', 'Theme']);
     const labels = [...root.querySelectorAll('.theme-panel input[name=theme-preset] + .choice__label')].map((l) => l.textContent);
-    expect(labels).toEqual(['Soft', 'Bold', 'Ink', 'Sea', 'Sunset', 'Forest', 'Retro', 'Night']);
+    expect(labels).toEqual(['Paper', 'Wine', 'Forest', 'Navy', 'Ochre', 'Blush', 'Spectrum', 'Sand']);
     const fields = [...root.querySelectorAll('.theme-panel .editor__label')].map((l) => l.textContent);
     expect(fields).toEqual(['Paper', 'Ink', 'Accent', 'Weekend', 'Title size', 'Day number size']);
     expect(q('.theme-panel__reset').textContent).toBe('Reset to preset');
@@ -36,55 +36,59 @@ describe('theme panel', () => {
 
   it('the preset picker is a grid of eight radio cards with a mini preview', () => {
     const { root } = setup();
-    const radios = root.querySelectorAll('.theme-panel input[name=theme-preset]');
-    expect(radios).toHaveLength(8);
+    expect(root.querySelectorAll('.theme-panel input[name=theme-preset]')).toHaveLength(8);
     expect(root.querySelector('input[name=theme-preset]')?.closest('.choice')?.classList.contains('choice--grid')).toBe(true);
     expect(root.querySelectorAll('input[name=theme-preset] + .choice__label .choice__chip')).toHaveLength(8 * 3);
   });
 
-  it('Night disables the paper swatches and the paper colour with a hint; other presets keep them', () => {
-    const night = createDefaultDocument(2027);
-    night.theme = { preset: 'night', overrides: {}, monthColors: false, surfaces: true };
-    const { q, root, handle } = setup(night);
-    const swatches = () => root.querySelector('input[name=paperSwatch]')?.closest('fieldset') as HTMLFieldSetElement;
-    expect(swatches().disabled).toBe(true);
-    expect(q<HTMLInputElement>('input[name=theme-paper]').disabled).toBe(true);
-    expect(q('.theme-panel__paper-hint').hidden).toBe(false);
-    expect(q('.theme-panel__paper-hint').textContent).toBe('Night keeps its own paper.');
-    handle.refresh(createDefaultDocument(2027));
-    expect(swatches().disabled).toBe(false);
-    expect(q<HTMLInputElement>('input[name=theme-paper]').disabled).toBe(false);
-    expect(q('.theme-panel__paper-hint').hidden).toBe(true);
+  it('shows the dark paper note for Wine and not for Paper; it is quiet, not a warning', () => {
+    const note = 'Dark paper: write on the glass with white or chalk markers. Printing it uses a lot of ink.';
+    const base = createDefaultDocument(2027);
+    base.theme = { preset: 'wine', overrides: {}, monthColors: false };
+    const wine = setup(base);
+    expect(wine.q('.theme-panel__note').hidden).toBe(false);
+    expect(wine.q('.theme-panel__note').textContent).toBe(note);
+    expect(wine.q('.theme-panel__note').classList.contains('theme-panel__warning')).toBe(false);
+    expect(wine.root.querySelector('.theme-panel__paper-hint, .theme-panel__warning--paper')).toBeNull();
+    document.body.innerHTML = '';
+    const paper = setup();
+    expect(paper.q('.theme-panel__note').hidden).toBe(true);
   });
 
-  it('Night shows its note instead of the dark paper warning, other presets show neither', () => {
-    const note = "Night is made for screens and wallpapers. Printing uses lots of ink and you can't write on it.";
+  it('every preset leaves the paper swatches and colour input enabled (no screen-only preset)', () => {
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'night', overrides: {}, monthColors: false, surfaces: true };
-    const night = setup(base);
-    expect(night.q('.theme-panel__note').hidden).toBe(false);
-    expect(night.q('.theme-panel__note').textContent).toBe(note);
-    expect(night.q('.theme-panel__warning--paper').hidden).toBe(true);
-    document.body.innerHTML = '';
-    const soft = setup();
-    expect(soft.q('.theme-panel__note').hidden).toBe(true);
-    expect(soft.q('.theme-panel__warning--paper').hidden).toBe(true);
+    base.theme = { preset: 'navy', overrides: {}, monthColors: false };
+    const { q, root } = setup(base);
+    expect(root.querySelector<HTMLFieldSetElement>('input[name=paperSwatch]')?.closest('fieldset')?.disabled).toBe(false);
+    expect(q<HTMLInputElement>('input[name=theme-paper]').disabled).toBe(false);
+  });
+
+  it('has no Colour surfaces checkbox', () => {
+    const { root } = setup();
+    expect(root.querySelector('input[name=theme-surfaces]')).toBeNull();
+    expect(root.textContent).not.toContain('Colour surfaces');
   });
 
   it('shows the effective colour values', () => {
     const { q } = setup();
-    expect(q<HTMLInputElement>('input[name=theme-paper]').value).toBe('#f6efe3');
+    expect(q<HTMLInputElement>('input[name=theme-paper]').value).toBe('#ffffff');
   });
 
-  it('a preset switch clears overrides', () => {
+  it('a preset switch clears overrides and keeps Colour per month, Spectrum turns it on', () => {
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'soft', overrides: { ink: '#112233', titleScale: 1.3 }, monthColors: true, surfaces: true };
+    base.theme = { preset: 'paper', overrides: { ink: '#112233', titleScale: 1.3 }, monthColors: true };
     const { root, last } = setup(base);
-    root.querySelector<HTMLInputElement>('input[name=theme-preset][value=ink]')?.click();
+    root.querySelector<HTMLInputElement>('input[name=theme-preset][value=wine]')?.click();
     const theme = last(base).theme;
-    expect(theme.preset).toBe('ink');
+    expect(theme.preset).toBe('wine');
     expect(theme.overrides).toEqual({});
     expect(theme.monthColors).toBe(true);
+    const off = createDefaultDocument(2027);
+    const second = setup(off);
+    second.root.querySelector<HTMLInputElement>('input[name=theme-preset][value=sand]')?.click();
+    expect(second.last(off).theme.monthColors).toBe(false);
+    second.root.querySelector<HTMLInputElement>('input[name=theme-preset][value=spectrum]')?.click();
+    expect(second.last(off).theme.monthColors).toBe(true);
   });
 
   it('a colour input emits an override', () => {
@@ -111,68 +115,59 @@ describe('theme panel', () => {
     expect(q('.theme-panel__warning').textContent).toBe('Low contrast: text may be hard to read.');
   });
 
-  it('warns separately when the effective paper is dark', () => {
+  it('the dark paper note follows the effective paper colour', () => {
     const { q, set } = setup();
-    expect(q('.theme-panel__warning--paper').hidden).toBe(true);
+    expect(q('.theme-panel__note').hidden).toBe(true);
     set(q<HTMLInputElement>('input[name=theme-paper]'), '#202020');
     set(q<HTMLInputElement>('input[name=theme-ink]'), '#ffffff');
-    expect(q('.theme-panel__warning--paper').hidden).toBe(false);
-    expect(q('.theme-panel__warning--paper').textContent).toBe('Dark paper is hard to write on with markers.');
-    expect(q('.theme-panel__warning:not(.theme-panel__warning--paper)').hidden).toBe(true);
-    set(q<HTMLInputElement>('input[name=theme-paper]'), '#fdfcfa');
-    expect(q('.theme-panel__warning--paper').hidden).toBe(true);
+    expect(q('.theme-panel__note').hidden).toBe(false);
+    set(q<HTMLInputElement>('input[name=theme-paper]'), '#ffffff');
+    expect(q('.theme-panel__note').hidden).toBe(true);
   });
 
   it('Reset to preset clears overrides', () => {
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'sea', overrides: { ink: '#112233' }, monthColors: false, surfaces: true };
+    base.theme = { preset: 'navy', overrides: { ink: '#112233' }, monthColors: false };
     const { q, last } = setup(base);
     q<HTMLButtonElement>('.theme-panel__reset').click();
-    expect(last(base).theme).toEqual({ preset: 'sea', overrides: {}, monthColors: false, surfaces: true });
+    expect(last(base).theme).toEqual({ preset: 'navy', overrides: {}, monthColors: false });
   });
 
   it('refresh shows the new document without replacing a focused input', () => {
     const { q, handle } = setup();
     const next = createDefaultDocument(2027);
-    next.theme = { preset: 'bold', overrides: {}, monthColors: false, surfaces: true };
+    next.theme = { preset: 'ochre', overrides: {}, monthColors: false };
     handle.refresh(next);
-    expect(q<HTMLInputElement>('input[name=theme-preset][value=bold]').checked).toBe(true);
-    expect(q<HTMLInputElement>('input[name=theme-accent]').value).toBe('#e4572e');
+    expect(q<HTMLInputElement>('input[name=theme-preset][value=ochre]').checked).toBe(true);
+    expect(q<HTMLInputElement>('input[name=theme-accent]').value).toBe('#8a2a1a');
   });
 });
 
-describe('paper swatches and surfaces', () => {
+describe('paper swatches', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
   });
 
-  it('has a paperSwatch radio group with six swatches plus Custom', () => {
+  it('has a paperSwatch radio group with eight swatches plus Custom', () => {
     const { root } = setup();
     const labels = [...root.querySelectorAll('input[name=paperSwatch] + label')].map((l) => l.textContent);
-    expect(labels).toEqual(['White', 'Cream', 'Sage', 'Blush', 'Sky', 'Sand', 'Custom']);
-    expect(root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=cream]')?.checked).toBe(true);
+    expect(labels).toEqual(['White', 'Sand', 'Blush', 'Ochre', 'Forest', 'Navy', 'Wine', 'Black', 'Custom']);
+    expect(root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=white]')?.checked).toBe(true);
   });
 
-  it('a swatch click emits overrides.paper', () => {
+  it('a light swatch keeps the preset ink; a dark one also picks a readable ink', () => {
     const { root, last } = setup();
-    root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=sage]')?.click();
-    expect(last().theme.overrides.paper).toMatch(/^#[0-9a-f]{6}$/);
-    expect(last().theme.overrides.paper).not.toBe('#f6efe3');
+    root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=sand]')?.click();
+    expect(last().theme.overrides).toEqual({ paper: '#EDE4D3' });
+    root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=wine]')?.click();
+    expect(last().theme.overrides).toEqual({ paper: '#5E1F2E', ink: '#F5F1EA' });
   });
 
-  it('a custom paper selects Custom', () => {
-    const { root, q, set } = setup();
+  it('a custom paper selects Custom and leaves the ink alone', () => {
+    const { root, q, set, last } = setup();
     set(q<HTMLInputElement>('input[name=theme-paper]'), '#123456');
     expect(root.querySelector<HTMLInputElement>('input[name=paperSwatch][value=custom]')?.checked).toBe(true);
-  });
-
-  it('has a Colour surfaces checkbox, on by default, that emits the change', () => {
-    const { root, last } = setup();
-    const box = root.querySelector<HTMLInputElement>('input[name=theme-surfaces]');
-    expect(box?.checked).toBe(true);
-    expect(box?.closest('label')?.textContent).toBe('Colour surfaces');
-    box?.click();
-    expect(last().theme.surfaces).toBe(false);
+    expect(last().theme.overrides).toEqual({ paper: '#123456' });
   });
 });
 
@@ -190,10 +185,10 @@ describe('colour per month', () => {
     expect(last().theme.monthColors).toBe(true);
   });
 
-  it('a preset switch keeps it and refresh shows it', () => {
+  it('refresh shows it', () => {
     const { root, handle } = setup();
     const next = createDefaultDocument(2027);
-    next.theme = { preset: 'soft', overrides: {}, monthColors: true, surfaces: true };
+    next.theme = { preset: 'spectrum', overrides: {}, monthColors: true };
     handle.refresh(next);
     expect(root.querySelector<HTMLInputElement>('input[name=theme-month-colors]')?.checked).toBe(true);
   });

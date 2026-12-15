@@ -1,6 +1,5 @@
 import { sheetSize } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
-import { PRESETS, SCREEN_ONLY_NOTE } from '../themes/theme';
 
 const STYLE_ID = 'yearwall-page';
 
@@ -25,9 +24,4 @@ export function applyPageRule(doc: CalendarDocument, target: Document = document
 export function printPoster(doc: CalendarDocument, win: Window = window): void {
   applyPageRule(doc, win.document);
   win.print();
-}
-
-/** True unless the theme is screen-only and the user cancels the warning. */
-export function confirmPrint(doc: CalendarDocument, win: Window = window): boolean {
-  return !PRESETS[doc.theme.preset].screenOnly || win.confirm(SCREEN_ONLY_NOTE);
 }

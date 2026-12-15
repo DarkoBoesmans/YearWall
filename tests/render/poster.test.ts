@@ -269,11 +269,12 @@ describe('renderPoster paper scale', () => {
 
 describe('renderPoster theme', () => {
   it('puts the theme variables inline and the preset on data-theme', () => {
-    const sea = { ...doc, theme: { ...doc.theme, preset: 'sea' as const } };
-    const poster = renderPoster(sea, '2027-03-04');
-    expect(poster.dataset['theme']).toBe('sea');
-    expect(poster.style.getPropertyValue('--color-accent')).toBe('#0f8b8d');
-    expect(poster.style.getPropertyValue('--marks-filter')).toBe('none');
+    const wine = { ...doc, theme: { ...doc.theme, preset: 'wine' as const } };
+    const poster = renderPoster(wine, '2027-03-04');
+    expect(poster.dataset['theme']).toBe('wine');
+    expect(poster.style.getPropertyValue('--color-accent')).toBe('#C8553D');
+    expect(poster.style.getPropertyValue('--color-scheme')).toBe('dark');
+    expect(poster.style.getPropertyValue('--surface-header')).toBe('');
     expect(poster.style.getPropertyValue('--day-scale')).toBe('1');
   });
 
@@ -290,25 +291,47 @@ describe('renderPoster theme', () => {
     expect(parseFloat(renderPoster(big, '2027-03-04').style.getPropertyValue('--title-size'))).toBeCloseTo(base * 1.5, 1);
   });
 
-  it('Bold scales the title by its preset default', () => {
+  it('Spectrum scales the title by its preset default', () => {
     const base = parseFloat(renderPoster(doc, '2027-03-04').style.getPropertyValue('--title-size'));
-    const bold = { ...doc, theme: { ...doc.theme, preset: 'bold' as const } };
-    expect(parseFloat(renderPoster(bold, '2027-03-04').style.getPropertyValue('--title-size'))).toBeCloseTo(base * 1.15, 1);
+    const spectrum = { ...doc, theme: { ...doc.theme, preset: 'spectrum' as const } };
+    expect(parseFloat(renderPoster(spectrum, '2027-03-04').style.getPropertyValue('--title-size'))).toBeCloseTo(base * 1.1, 1);
   });
 });
 
 describe('renderPoster month colours', () => {
-  const on = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, theme: { ...doc.theme, monthColors: true, surfaces: true } };
+  const on = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, theme: { ...doc.theme, monthColors: true } };
+  const off = { ...on, theme: { ...on.theme, monthColors: false } };
 
-  it('colours the rail labels only when on', () => {
-    expect(renderPoster(on, '2027-03-04').querySelector<HTMLElement>('.week-grid__rail-label')?.style.getPropertyValue('--month-color')).toBe('var(--month-1)');
-    expect(renderPoster({ ...on, theme: { ...on.theme, monthColors: false, surfaces: true } }, '2027-03-04').querySelectorAll('[style*="--month-color"]')).toHaveLength(0);
+  it('has no header band: the header carries no background of its own', () => {
+    const poster = renderPoster(on, '2027-03-04');
+    expect(poster.querySelector('.poster__header')?.getAttribute('style')).toBeNull();
+    expect(poster.querySelectorAll('[style*="--surface"]')).toHaveLength(0);
   });
 
-  it('colours the period title of a month poster', () => {
-    const month = { ...on, poster: { ...on.poster, period: { kind: 'month' as const, index: 5 } } };
-    expect(renderPoster(month, '2027-03-04').querySelector<HTMLElement>('.poster__period')?.style.getPropertyValue('--month-color')).toBe('var(--month-5)');
-    const plain = { ...month, theme: { ...month.theme, monthColors: false, surfaces: true } };
-    expect(renderPoster(plain, '2027-03-04').querySelector<HTMLElement>('.poster__period')?.style.getPropertyValue('--month-color')).toBe('');
+  it('gives each day cell and rail its month as ground, only when on', () => {
+    const poster = renderPoster(on, '2027-03-04');
+    const cell = poster.querySelector<HTMLElement>('.week-grid__cell[data-date="2027-01-05"]');
+    expect(cell?.classList.contains('month-ground')).toBe(true);
+    expect(cell?.style.getPropertyValue('--ground')).toBe('var(--month-1)');
+    expect(poster.querySelector<HTMLElement>('.week-grid__cell[data-date="2027-03-05"]')?.style.getPropertyValue('--ground')).toBe('var(--month-3)');
+    expect(poster.querySelector<HTMLElement>('.week-grid__rail.month-ground')?.style.getPropertyValue('--ground')).toBe('var(--month-1)');
+    const plain = renderPoster(off, '2027-03-04');
+    expect(plain.querySelectorAll('.month-ground, [style*="--ground"]')).toHaveLength(0);
+  });
+
+  it('month rows: the cells and the month label take the month; the day labels stay on paper', () => {
+    const rows = { ...doc, theme: { ...doc.theme, monthColors: true } };
+    const poster = renderPoster(rows, '2027-03-04');
+    expect(poster.querySelector<HTMLElement>('.year-grid__cell[data-date="2027-02-10"]')?.style.getPropertyValue('--ground')).toBe('var(--month-2)');
+    const label = [...poster.querySelectorAll<HTMLElement>('.year-grid__label--row')][1];
+    expect(label?.classList.contains('month-ground')).toBe(true);
+    expect(label?.style.getPropertyValue('--ground')).toBe('var(--month-2)');
+    expect(poster.querySelector('.year-grid__label--column')?.classList.contains('month-ground')).toBe(false);
+    expect(renderPoster(doc, '2027-03-04').querySelectorAll('.month-ground')).toHaveLength(0);
+  });
+
+  it('marks month names so the label scale applies in both grids', () => {
+    expect(renderPoster(doc, '2027-03-04').querySelectorAll('.year-grid__label--month')).toHaveLength(12);
+    expect(renderPoster(off, '2027-03-04').querySelector('.week-grid__rail-label')).not.toBeNull();
   });
 });

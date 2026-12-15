@@ -1,6 +1,6 @@
 /* A marked day is filled: one colour stripe per mark, split top to bottom, edge to edge. Stripes are opaque mixes with the
-   cell's ground (the paper, or the weekend shade via --cell-ground), so they cover the school-holiday wash cleanly
-   and a range keeps its weekend rhythm.
+   cell's ground (the paper, the month colour or the weekend shade, all via --cell-ground), so they cover the school-holiday
+   wash cleanly and a range keeps its weekend rhythm.
    Layers in a cell: paper, weekend shade, these stripes, day number, label, today outline. */
 .day-fill {
   --mark-label: max(1.6mm, calc(var(--cell-h) * 0.05));
@@ -10,8 +10,6 @@
   display: flex;
   flex-direction: column;
   pointer-events: none;
-  /* Ink: fills print as greyscale. */
-  filter: var(--marks-filter);
 }
 
 .day-fill__stripe {

@@ -8,7 +8,7 @@ import { emptyHabitLog, parseHabitLog, type HabitLog } from './habits';
 import { defaultPlan, parsePlan, type YearPlan } from './plan';
 import { parseTodos, type Todo } from './todos';
 
-export const DOCUMENT_VERSION = 5;
+export const DOCUMENT_VERSION = 6;
 
 export type GridKind = 'months' | 'weeks';
 export interface Bleed { enabled: boolean; mm: number }

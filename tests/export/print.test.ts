@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyPageRule, confirmPrint, printPoster, pageRule } from '../../src/export/print';
+import { applyPageRule, printPoster, pageRule } from '../../src/export/print';
 import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
 
 function docWith(orientation: 'landscape' | 'portrait'): CalendarDocument {
@@ -59,28 +59,5 @@ describe('printPoster', () => {
     expect(styles).toHaveLength(1);
     expect(styles[0]?.textContent).toBe('@page { size: 594mm 841mm; margin: 0; }');
     expect(print).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('confirmPrint', () => {
-  const NOTE = "Night is made for screens and wallpapers. Printing uses lots of ink and you can't write on it.";
-  const withPreset = (preset: 'soft' | 'night'): CalendarDocument => {
-    const doc = createDefaultDocument(2026);
-    return { ...doc, theme: { ...doc.theme, preset } };
-  };
-
-  it('does not ask for a light preset', () => {
-    const confirm = vi.fn(() => false);
-    expect(confirmPrint(withPreset('soft'), { confirm } as unknown as Window)).toBe(true);
-    expect(confirm).not.toHaveBeenCalled();
-  });
-
-  it('asks for Night and follows the answer', () => {
-    const confirm = vi.fn(() => false);
-    const win = { confirm } as unknown as Window;
-    expect(confirmPrint(withPreset('night'), win)).toBe(false);
-    expect(confirm).toHaveBeenCalledWith(NOTE);
-    confirm.mockReturnValue(true);
-    expect(confirmPrint(withPreset('night'), win)).toBe(true);
   });
 });

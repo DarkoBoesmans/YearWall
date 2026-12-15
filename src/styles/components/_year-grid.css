@@ -10,8 +10,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font-label);
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  font-stretch: var(--label-stretch);
+  text-transform: var(--label-case);
   font-size: max(2.2mm, calc(4mm * var(--paper-scale)));
   color: var(--color-ink-soft);
+  background: var(--ground);
   border-right: var(--line-width) solid var(--color-line);
   border-bottom: var(--line-width) solid var(--color-line);
 }
@@ -23,13 +31,28 @@
   color: var(--color-ink);
 }
 
+/* Month names (the row label in landscape, the column label in portrait): the preset sets how big. */
+.year-grid__label--month {
+  color: var(--color-ink);
+}
+
+.year-grid__label--month.year-grid__label--row {
+  font-size: calc(max(2.4mm, calc(5mm * var(--paper-scale))) * var(--month-label-scale));
+}
+
+.year-grid__label--month.year-grid__label--column {
+  font-size: calc(max(2.2mm, calc(4mm * var(--paper-scale))) * var(--month-label-scale));
+}
+
 .year-grid__cell {
+  --cell-ground: var(--ground);
   position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   padding: calc(0.8mm * var(--paper-scale)) calc(1.2mm * var(--paper-scale));
   overflow: hidden;
+  background: var(--cell-ground);
   border-right: var(--line-width) solid var(--color-line);
   border-bottom: var(--line-width) solid var(--color-line);
 }
@@ -58,18 +81,17 @@
 }
 
 .year-grid__cell--weekend {
-  --cell-ground: var(--surface-weekend);
-  background: var(--cell-ground);
+  --cell-ground: var(--color-weekend, color-mix(in srgb, var(--color-ink) 7%, var(--ground)));
 }
 
+/* A day that does not exist (30 Feb) keeps the month's ground, so the month stays one block. */
 .year-grid__cell--empty {
-  background: transparent;
   border-color: transparent;
 }
 
 /* Single rule so print CSS can neutralize it. */
 .year-grid__cell--today {
-  background: var(--color-today);
+  background: color-mix(in srgb, var(--color-ink) 16%, var(--cell-ground));
   outline: max(0.4mm, calc(0.6mm * var(--paper-scale))) solid var(--color-ink);
   outline-offset: calc(-0.6mm * var(--paper-scale));
 }
@@ -87,36 +109,4 @@
 
 .sheet-stage .year-grid__cell[data-date] {
   cursor: pointer;
-}
-
-/* Colour per month: the month label (row or column) and a 1 mm strip beside its row. */
-.year-grid__label--month {
-  position: relative;
-  color: var(--month-color);
-}
-
-.year-grid__label--month::after {
-  content: '';
-  position: absolute;
-  background: var(--month-color);
-}
-
-.year-grid__label--row.year-grid__label--month::after {
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 1mm;
-}
-
-.year-grid__label--column.year-grid__label--month::after {
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 1mm;
-}
-
-/* Colour surface: month names and day-of-week labels sit on --surface-month. */
-.year-grid__label,
-.year-grid__corner {
-  background: var(--surface-month);
 }

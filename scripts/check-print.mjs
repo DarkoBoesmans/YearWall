@@ -597,27 +597,28 @@ try {
   await shoot(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }), 'a4-weeks.png');
   await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'blocks-right.png');
   await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'l' } }), 'blocks-bottom-a4.png');
-  await shoot(v4({ theme: { preset: 'bold', overrides: {}, monthColors: false } }), 'theme-bold.png');
   const a1 = { poster: { paper: 'A1', orientation: 'landscape' } };
-  await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-soft.png');
-  await shoot(v4({ ...a1, theme: { preset: 'bold', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-bold.png');
-  await shoot(v4({ ...a1, theme: { preset: 'sea', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-sea.png');
-  await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: { paper: '#e6efdf' }, monthColors: false, surfaces: false } }), 'surfaces-off-sage.png');
+  const themeDoc = (id, extra = {}, monthColors = id === 'spectrum') => v4({ ...a1, ...extra, theme: { preset: id, overrides: {}, monthColors } });
+  await shoot(themeDoc('spectrum', { grid: 'weeks' }), 'theme-spectrum-weeks.png');
+  await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-spectrum-weeks-poster.png` });
+  await shoot(themeDoc('wine', { poster: { paper: 'A4', orientation: 'portrait' } }), 'theme-wine-a4.png');
+  await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-wine-a4-poster.png` });
+  await shoot(themeDoc('spectrum', { poster: { paper: 'A4', orientation: 'portrait' } }), 'theme-spectrum-a4.png');
   await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-panel-swatches.png` });
   await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'polish-a1.png');
   await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'm', lines: 'wide' } }), 'polish-a4.png');
-  // all 8 presets as small tiles in one image
+  // all 8 presets as small tiles in one image; each at its own default, plus a Colour per month variant
   const tiles = [];
-  for (const id of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
-    await shoot(v4({ ...a1, theme: { preset: id, overrides: {}, monthColors: id !== 'ink', surfaces: true } }), `theme-${id}.png`);
-    tiles.push(await shotPage.locator('.poster').screenshot());
-    if (id === 'night') {
+  for (const id of ['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand']) {
+    await shoot(themeDoc(id), `theme-${id}.png`);
+    tiles.push(await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-${id}-poster.png` }));
+    if (id === 'sand') {
       await shotPage.setViewportSize({ width: 1400, height: 3200 });
       await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-picker.png` });
       await shotPage.setViewportSize({ width: 1400, height: 900 });
     }
+    if (id !== 'spectrum') await shoot(themeDoc(id, {}, true), `theme-${id}-months.png`);
   }
-  await shoot(v4({ theme: { preset: 'ink', overrides: {}, monthColors: false } }), 'theme-ink.png');
   const gridPage = await browser.newPage({ viewport: { width: 1600, height: 640 }, deviceScaleFactor: 2 });
   await gridPage.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;background:#888">${tiles.map((t) => `<img style="width:100%" src="data:image/png;base64,${t.toString('base64')}">`).join('')}</body>`);
   await gridPage.screenshot({ path: `${OUT}/theme-grid.png` });
@@ -886,8 +887,8 @@ try {
   await page.emulateMedia({ media: null });
 
   // themes: each preset prints 1 page and its paper colour is applied to the trim
-  for (const preset of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
-    await seed(v4({ theme: { preset, overrides: {}, monthColors: false } }));
+  for (const preset of ['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand']) {
+    await seed(v4({ theme: { preset, overrides: {}, monthColors: preset === 'spectrum' } }));
     const paper = await page.evaluate(() => {
       const probe = document.createElement('div');
       probe.style.background = getComputedStyle(document.querySelector('.poster')).getPropertyValue('--color-paper').trim();
@@ -903,22 +904,77 @@ try {
     check(`theme ${preset}: PDF 1 page`, info.pages === 1, `${info.pages} page(s)`);
   }
 
-  // Night is screen-only: Print poster and Print set ask first; cancelling prints nothing
-  await seed(v4({ theme: { preset: 'night', overrides: {}, monthColors: false, surfaces: true } }));
-  for (const [answer, expected] of [[false, 0], [true, 2]]) {
-    const asked = await page.evaluate(([ok]) => {
+  // Dark paper prints without a question: Print poster and Print set go straight to the browser dialog
+  await seed(v4({ theme: { preset: 'wine', overrides: {}, monthColors: false } }));
+  {
+    await page.evaluate(() => {
       window.__prints = 0;
       window.__confirms = [];
       window.print = () => { window.__prints += 1; };
-      window.confirm = (m) => { window.__confirms.push(m); return ok; };
-      return true;
-    }, [answer]);
+      window.confirm = (m) => { window.__confirms.push(m); return false; };
+    });
     await page.click('button:has-text("Print poster")');
     await page.click('button:has-text("Print set")');
     const r = await page.evaluate(() => ({ prints: window.__prints, confirms: window.__confirms }));
-    check(`Night print (confirm ${answer}): ${expected === 0 ? 'nothing printed' : 'both printed'}, asked twice`,
-      asked && r.prints === expected && r.confirms.length === 2 && r.confirms[0].startsWith('Night is made for screens'), JSON.stringify(r));
+    check('Wine print: both go to the print dialog without a confirm', r.prints === 2 && r.confirms.length === 0, JSON.stringify(r));
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  }
+  check('Wine: dark paper note shown, Colour surfaces gone', (await page.locator('.theme-panel__note').isVisible()) && (await page.getByLabel('Colour surfaces').count()) === 0);
+
+  // one sheet: no header band, and Colour per month makes each month a solid block
+  await seed(v4({ theme: { preset: 'spectrum', overrides: {}, monthColors: true } }));
+  {
+    const look = await page.evaluate(() => {
+      const probe = (css) => {
+        const p = document.createElement('div');
+        p.style.background = css;
+        document.body.append(p);
+        const c = getComputedStyle(p).backgroundColor;
+        p.remove();
+        return c;
+      };
+      const poster = document.querySelector('.poster');
+      const v = (n) => getComputedStyle(poster).getPropertyValue(n).trim();
+      const bg = (sel) => getComputedStyle(document.querySelector(sel)).backgroundColor;
+      const jan = [...document.querySelectorAll('.year-grid__cell[data-date$="-01-05"], .year-grid__cell[data-date$="-01-06"]')].find((c) => !c.classList.contains('year-grid__cell--weekend'));
+      const mar = [...document.querySelectorAll('.year-grid__cell[data-date$="-03-03"]')][0];
+      const label = [...document.querySelectorAll('.year-grid__label--row')][0];
+      const header = document.querySelector('.poster__header');
+      const trim = document.querySelector('.poster__trim');
+      return {
+        jan: getComputedStyle(jan).backgroundColor, month1: probe(v('--month-1')),
+        mar: getComputedStyle(mar).backgroundColor, month3: probe(v('--month-3')),
+        label: getComputedStyle(label).backgroundColor, janInk: getComputedStyle(jan).color, monthInk: probe(v('--month-ink')),
+        header: getComputedStyle(header).backgroundColor, trimImage: getComputedStyle(trim).backgroundImage, bleedless: bg('.poster__trim'),
+      };
+    });
+    check('Colour per month: a weekday cell in January is month 1', look.jan === look.month1, `${look.jan} vs ${look.month1}`);
+    check('Colour per month: a cell in March is month 3', look.mar === look.month3, `${look.mar} vs ${look.month3}`);
+    check('Colour per month: the January label cell is month 1, text in the month ink', look.label === look.month1 && look.janInk === look.monthInk, JSON.stringify(look));
+    check('no header band: the header is transparent and the trim has no gradient', look.header === 'rgba(0, 0, 0, 0)' && look.trimImage === 'none', JSON.stringify(look));
+    await page.emulateMedia({ media: 'print' });
+    const printed = await page.evaluate(() => {
+      const jan = [...document.querySelectorAll('.year-grid__cell[data-date$="-01-05"], .year-grid__cell[data-date$="-01-06"]')].find((c) => !c.classList.contains('year-grid__cell--weekend'));
+      return getComputedStyle(jan).backgroundColor;
+    });
+    check('Colour per month survives print', printed === look.month1, printed);
+    await page.emulateMedia({ media: null });
+    // weeks grid: both a January day and the rail take the month colour
+    await seed(v4({ grid: 'weeks', theme: { preset: 'spectrum', overrides: {}, monthColors: true } }));
+    const weeks = await page.evaluate(() => {
+      const probe = (css) => {
+        const p = document.createElement('div');
+        p.style.background = css;
+        document.body.append(p);
+        const c = getComputedStyle(p).backgroundColor;
+        p.remove();
+        return c;
+      };
+      const v = (n) => getComputedStyle(document.querySelector('.poster')).getPropertyValue(n).trim();
+      const day = [...document.querySelectorAll('.week-grid__cell[data-date$="-02-10"]')][0];
+      return { day: getComputedStyle(day).backgroundColor, month2: probe(v('--month-2')) };
+    });
+    check('Colour per month (weeks): a February day is month 2', weeks.day === weeks.month2, `${weeks.day} vs ${weeks.month2}`);
   }
 
   // poster actions: tick a to-do on the poster, edit the title through the editor, reload (Review Focus 1)
@@ -947,18 +1003,17 @@ try {
   await page.check('[name=orientation][value=portrait]');
   check('paper readout updates on an orientation change', (await readoutText()) === 'A4 · 210 × 297 mm', await readoutText());
 
-  // migration: a real v4 doc (no blocks.lines, no theme.surfaces) opens as v5 with the defaults
-  const v4doc = v4({ theme: { preset: 'soft', overrides: {}, monthColors: false } });
+  // migration: a real v4 doc (no blocks.lines) with the old Soft theme opens as v6: Sand, no surfaces
+  const v4doc = v4({ theme: { preset: 'soft', overrides: {}, monthColors: false, surfaces: false } });
   v4doc.version = 4;
   delete v4doc.layout.blocks.lines;
-  delete v4doc.theme.surfaces;
   await seed(v4doc);
   check('v4 seed: Line spacing defaults to Normal', await page.locator('[name=lines][value=normal]').isChecked());
-  check('v4 seed: Colour surfaces defaults on', await page.getByLabel('Colour surfaces').isChecked());
+  check('v4 seed: Soft becomes Sand and Colour surfaces is gone', await page.locator('[name=theme-preset][value=sand]').isChecked() && (await page.getByLabel('Colour surfaces').count()) === 0);
   await page.fill(TITLE, 'Migrated');
   await page.waitForTimeout(400);
   const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
-  check('v4 seed: saved back as version 5 with lines and surfaces', migrated.version === 5 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.surfaces === true, `v${migrated.version} ${migrated.layout?.blocks?.lines} ${migrated.theme?.surfaces}`);
+  check('v4 seed: saved back as version 6 with lines, Sand and no surfaces', migrated.version === 6 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.preset === 'sand' && !('surfaces' in migrated.theme), `v${migrated.version} ${migrated.layout?.blocks?.lines} ${JSON.stringify(migrated.theme)}`);
 
   // equal white space (phase 4b): trim -> title cap top, grid left, content right, content bottom, all within 0.5 mm of the margin
   for (const paper of ['A4', 'A1']) {

@@ -2,7 +2,7 @@ import './styles/main.css';
 import { todayIso } from './core/dates';
 import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
 import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
-import { applyPageRule, confirmPrint, printPoster } from './export/print';
+import { applyPageRule, printPoster } from './export/print';
 import { printSet } from './export/print-set';
 import { createDefaultDocument, touch, type CalendarDocument } from './model/document';
 import { quarterOf, toggleHabitDay } from './model/habits';
@@ -207,12 +207,8 @@ function mount(): void {
     app,
     doc,
     onChange,
-    () => {
-      if (confirmPrint(doc)) printPoster(doc);
-    },
-    (split) => {
-      if (confirmPrint(doc)) printSet(doc, split, todayIso());
-    },
+    () => printPoster(doc),
+    (split) => printSet(doc, split, todayIso()),
   );
   editor.setStatus(status);
 }

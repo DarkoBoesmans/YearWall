@@ -6,6 +6,13 @@
   background: #fff;
   color: var(--color-ink);
   color-scheme: var(--color-scheme, light);
+  /* One colour per sheet: everything sits on the paper. Colour per month swaps --ground per element (.month-ground).
+     Lines and secondary text are the ink, thinned out. */
+  --ground: var(--color-paper);
+  --month-gap: max(0.5mm, calc(1.2mm * var(--paper-scale, 1)));
+  --color-line: color-mix(in srgb, var(--color-ink) 40%, transparent);
+  /* Hairlines: 0.25 mm at A1 scale, never thinner than 0.15 mm. */
+  --line-width: max(0.15mm, calc(0.25mm * var(--paper-scale, 1)));
   overflow: hidden;
   transform-origin: top left;
 }
@@ -17,8 +24,7 @@
   top: calc(var(--trim-offset) - var(--bleed));
   width: calc(var(--page-w) + 2 * var(--bleed));
   height: calc(var(--page-h) + 2 * var(--bleed));
-  /* The header band reaches into the bleed: top and sides. */
-  background: linear-gradient(var(--surface-header), var(--surface-header)) top / 100% calc(var(--bleed) + var(--margin) + var(--header-h)) no-repeat, var(--color-paper);
+  background: var(--color-paper);
 }
 
 .poster__trim {
@@ -28,9 +34,7 @@
   width: var(--page-w);
   height: var(--page-h);
   padding: var(--margin);
-  /* Colour surface: a band behind the header, full trim width, from the trim top to the header bottom.
-     The content does not move; the band only colours the area around the title. */
-  background: linear-gradient(var(--surface-header), var(--surface-header)) top / 100% calc(var(--margin) + var(--header-h)) no-repeat, var(--color-paper);
+  background: var(--color-paper);
   overflow: hidden;
 }
 
@@ -91,7 +95,7 @@
   line-height: 1;
   text-box: trim-both cap alphabetic;
   white-space: nowrap;
-  color: var(--month-color, var(--color-ink));
+  color: var(--color-ink);
 }
 
 /* Without text-box-trim: pull the title up by the font's leading above the cap height (approximate). */

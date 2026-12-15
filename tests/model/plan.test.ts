@@ -107,9 +107,9 @@ describe('parseHabitLog', () => {
 
 describe('parseTheme', () => {
   it('defaults', () => {
-    expect(parseTheme(undefined)).toEqual({ preset: 'soft', overrides: {}, monthColors: false, surfaces: true });
-    expect(parseTheme({ preset: 'neon' }).preset).toBe('soft');
-    expect(parseTheme({ preset: 'sea', monthColors: true, surfaces: true })).toEqual({ preset: 'sea', overrides: {}, monthColors: true, surfaces: true });
+    expect(parseTheme(undefined)).toEqual({ preset: 'paper', overrides: {}, monthColors: false });
+    expect(parseTheme({ preset: 'neon' }).preset).toBe('paper');
+    expect(parseTheme({ preset: 'navy', monthColors: true })).toEqual({ preset: 'navy', overrides: {}, monthColors: true });
   });
   it('drops invalid colours and clamps scales', () => {
     const r = parseTheme({ overrides: { paper: 'red', ink: '#12345', accent: '#AABBCC', weekend: 5, titleScale: 9, dayScale: 0.1 } });
