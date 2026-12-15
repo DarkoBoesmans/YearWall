@@ -1209,7 +1209,7 @@ try {
     const wasteDate = readFileSync('tests/fixtures/ical/waste.ics', 'utf8').match(/DTSTART;VALUE=DATE:(\d{4})(\d\d)(\d\d)/);
     const wasteDay = wasteDate ? `${wasteDate[1]}-${wasteDate[2]}-${wasteDate[3]}` : '';
     const wasteYear = wasteDate ? Number(wasteDate[1]) : year;
-    // the fixture is dated in one year, so the seeded document is that year
+    // waste.ics must stay single-year (no RRULE spanning years): the seeded document is that one year
     const wasteDoc = { ...v4(), year: wasteYear };
     const wasteKey = `yearwall:doc:${wasteYear}`;
     await cal.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [wasteKey, wasteDoc]);
@@ -1219,6 +1219,7 @@ try {
     await cal.waitForSelector(`.year-grid__cell[data-date="${wasteDay}"]`);
     const calCount = (sel) => cal.locator(sel).count();
 
+    check(`waste.ics upload: no mark on ${wasteDay} before the upload`, (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) === 0);
     // upload waste.ics
     await cal.check('[name=sourceOrigin][value=file]');
     await cal.fill('[name=sourceName]', 'Waste');
@@ -1242,27 +1243,37 @@ try {
     check('blocked URL: no source was added', (await calCount('.sources-panel__item')) === 1);
 
     // JSON export, remove the calendar, import it back
-    await cal.waitForTimeout(400);
+    await cal.waitForFunction(([k]) => (JSON.parse(localStorage.getItem(k) ?? '{}').sources?.ical ?? []).length === 1, [wasteKey]);
     const [download] = await Promise.all([cal.waitForEvent('download'), cal.click('button:has-text("Export JSON")')]);
     const jsonPath = `${OUT}/p5-backup.json`;
     await download.saveAs(jsonPath);
     const exported = JSON.parse(readFileSync(jsonPath, 'utf8'));
     check('JSON export: file name and one iCal source', download.suggestedFilename() === `yearwall-${wasteYear}.json` && exported.sources.ical.length === 1 && exported.sources.ical[0].events.length > 0, download.suggestedFilename());
     await cal.click('.sources-panel button:has-text("Remove")');
-    check('JSON round-trip: removing the calendar clears the mark', (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) === 0);
-    cal.once('dialog', (d) => d.accept());
-    await cal.setInputFiles('[name=importJson]', jsonPath);
+    const markGone = await cal.waitForFunction((sel) => document.querySelectorAll(sel).length === 0, `.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`).then(() => true, () => false);
+    check('JSON round-trip: removing the calendar clears the mark', markGone);
+    // the doc has this year in storage, so the import must ask before replacing it
+    const [confirm] = await Promise.all([cal.waitForEvent('dialog', { timeout: 5000 }), cal.setInputFiles('[name=importJson]', jsonPath)]);
+    check('JSON import: asks to replace the year', confirm.type() === 'confirm' && confirm.message() === `Replace your ${wasteYear} calendar with this file?`, confirm.message());
+    await confirm.accept();
     await cal.waitForSelector('.sources-panel__item');
-    await cal.waitForTimeout(400);
+    await cal.waitForFunction(([k]) => (JSON.parse(localStorage.getItem(k) ?? '{}').sources?.ical ?? []).length === 1, [wasteKey]);
     check('JSON round-trip: the mark is back after import', (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
     const restored = await cal.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), wasteKey);
     const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
     const strip = (doc) => JSON.stringify(canon({ ...doc, updatedAt: null }));
     check('JSON round-trip: the stored document equals the export (apart from updatedAt)', strip(restored) === strip(exported), strip(restored) === strip(exported) ? '' : `${strip(restored).slice(0, 200)} vs ${strip(exported).slice(0, 200)}`);
-    cal.once('dialog', (d) => d.dismiss());
+    // an invalid file must not ask anything, must say so, and must leave storage as it was
+    const storedBefore = await cal.evaluate((k) => localStorage.getItem(k), wasteKey);
+    let dialogs = 0;
+    const onDialog = (d) => { dialogs += 1; void d.dismiss(); };
+    cal.on('dialog', onDialog);
     await cal.setInputFiles('[name=importJson]', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
-    await cal.waitForTimeout(300);
-    check('JSON import: an invalid file leaves the calendar untouched', (await calCount('.sources-panel__item')) === 1);
+    await cal.waitForFunction(() => document.querySelector('.editor__status')?.textContent === "This file isn't a YearWall calendar.");
+    cal.off('dialog', onDialog);
+    const storedAfter = await cal.evaluate((k) => localStorage.getItem(k), wasteKey);
+    check('JSON import: an invalid file shows the error message', (await cal.textContent('.editor__status')) === "This file isn't a YearWall calendar.");
+    check('JSON import: an invalid file asks nothing, the calendar and storage stay untouched', dialogs === 0 && (await calCount('.sources-panel__item')) === 1 && storedBefore !== null && storedAfter === storedBefore);
 
     // display mode
     await cal.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [wasteKey, { ...v4({ theme: { preset: 'wine', overrides: {}, monthColors: false } }), year: wasteYear }]);
@@ -1270,10 +1281,13 @@ try {
     await cal.waitForSelector('.display__poster');
     const display = await cal.evaluate(() => {
       const r = document.querySelector('.display__poster').getBoundingClientRect();
-      return { editors: document.querySelectorAll('.editor').length, inside: r.left >= -1 && r.top >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1, box: [r.left, r.top, r.right, r.bottom].map(Math.round) };
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      return { editors: document.querySelectorAll('.editor').length, big: r.width >= 0.9 * vw || r.height >= 0.9 * vh, centred: Math.abs(r.left - (vw - r.right)) <= 2 || Math.abs(r.top - (vh - r.bottom)) <= 2, inside: r.left >= -1 && r.top >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1, box: [r.left, r.top, r.right, r.bottom].map(Math.round) };
     });
     check('display mode: no .editor in the page', display.editors === 0);
     check('display mode: the poster lies inside the viewport', display.inside, JSON.stringify(display.box));
+    check('display mode: the poster fills the viewport on one axis and is centred', display.big && display.centred, JSON.stringify(display));
     await cal.screenshot({ path: `${OUT}/p5-display-wine.png` });
     await cal.close();
   }
