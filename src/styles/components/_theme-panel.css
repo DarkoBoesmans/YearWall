@@ -22,7 +22,14 @@
   font-size: var(--text-s);
 }
 
-.theme-panel__warning[hidden] {
+.theme-panel__note {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-s);
+}
+
+.theme-panel__warning[hidden],
+.theme-panel__note[hidden] {
   display: none;
 }
 

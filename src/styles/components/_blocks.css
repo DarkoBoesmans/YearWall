@@ -67,8 +67,11 @@
 
 .block__title {
   flex: none;
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--font-label);
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  font-stretch: var(--label-stretch);
+  text-transform: var(--label-case);
   font-size: max(3.6mm, calc(8mm * var(--paper-scale)));
   line-height: 1.2;
   padding-bottom: calc(1mm * var(--paper-scale));
@@ -136,14 +139,13 @@
   width: calc(var(--block-pitch) * 0.34);
   height: calc(var(--block-pitch) * 0.34);
   box-sizing: border-box;
-  filter: var(--marks-filter);
   background: color-mix(in srgb, var(--swatch) var(--mark-tint), transparent);
   border: var(--line-width) solid color-mix(in srgb, var(--swatch) 70%, transparent);
 }
 
 /* Adventures: the same bordered fill as on the grid. */
 .legend__swatch--adventure {
-  border: max(0.3mm, calc(0.6mm * var(--paper-scale))) solid var(--color-accent);
+  border: max(0.3mm, calc(0.6mm * var(--paper-scale))) solid var(--adventure-line);
 }
 
 /* Year plan: rows sit on the same ruled lines as Notes. Every row is exactly one pitch high.
@@ -287,7 +289,7 @@
 }
 
 .plan__habit-tick:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--adventure-line);
   outline-offset: 1px;
 }
 
@@ -360,7 +362,7 @@
 
 .todo__check:focus-visible,
 .todo__delete:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--adventure-line);
   outline-offset: 1px;
 }
 

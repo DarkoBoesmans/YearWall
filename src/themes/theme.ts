@@ -1,4 +1,4 @@
-export const THEME_IDS = ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night'] as const;
+export const THEME_IDS = ['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export interface ThemeOverrides {
@@ -9,18 +9,55 @@ export interface ThemeOverrides {
   titleScale?: number;
   dayScale?: number;
 }
-export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors: boolean; surfaces: boolean }
+export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors: boolean }
 
 export const MIN_SCALE = 0.6;
 export const MAX_SCALE = 1.6;
 /** Below this ink-on-paper contrast an ink override is dropped on load. */
 const MIN_INK_CONTRAST = 1.5;
+/** Paper darker than this (relative luminance) counts as dark: a note in the panel, dark form controls on the poster. */
+const DARK_PAPER_LUMINANCE = 0.3;
+/** How much of the ink the secondary text keeps over the paper. */
+const SOFT_INK = 0.7;
+
+export type PaperTone = 'light' | 'dark';
+
+/**
+ * How the sheet shades itself, per paper tone. Light paper: weekend ink 7 %, marks are their own colour mixed into the
+ * ground, the school wash is the mark colour. Dark paper stays one calm colour: weekend ink 4 %, the wash is the ink at 6 %
+ * (no hue), and marks are the mark colour lifted towards the light ink (`keep` of the colour stays) at a modest opacity,
+ * so they read as light chips that glow instead of muddy blotches.
+ */
+const TONES: Record<PaperTone, { weekend: number; wash: number; washHue: number; keep: number; tint: number; tintMonth: number }> = {
+  light: { weekend: 0.07, wash: 0.18, washHue: 1, keep: 1, tint: 0.4, tintMonth: 0.25 },
+  dark: { weekend: 0.04, wash: 0.06, washHue: 0, keep: 0.55, tint: 0.3, tintMonth: 0.2 },
+};
+/** Lines are the ink at this share over the ground. */
+const LINE_INK = 0.4;
 
 export function defaultTheme(): Theme {
-  return { preset: 'soft', overrides: {}, monthColors: false, surfaces: true };
+  return { preset: 'paper', overrides: {}, monthColors: false };
 }
 
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+
+/** Presets from before the one-colour sheets, mapped to the nearest new one. */
+const OLD_PRESETS: Record<string, ThemeId> = {
+  soft: 'sand',
+  bold: 'paper',
+  ink: 'paper',
+  sea: 'navy',
+  sunset: 'blush',
+  retro: 'ochre',
+  night: 'navy',
+  forest: 'forest',
+};
+
+function presetOf(value: unknown): ThemeId {
+  const id = THEME_IDS.find((t) => t === value);
+  if (id) return id;
+  return (typeof value === 'string' ? OLD_PRESETS[value] : undefined) ?? 'paper';
+}
 
 export function parseTheme(value: unknown): Theme {
   const input = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -30,7 +67,7 @@ export function parseTheme(value: unknown): Theme {
     const v = raw[key];
     if (isHex(v)) overrides[key] = v;
   }
-  const preset = THEME_IDS.find((id) => id === input['preset']) ?? 'soft';
+  const preset = presetOf(input['preset']);
   // Ink (almost) the colour of the paper is unreadable: compare the effective values, fall back to the preset ink.
   const presetVars = PRESETS[preset].vars;
   const paper = overrides.paper ?? presetVars['--color-paper'];
@@ -39,214 +76,106 @@ export function parseTheme(value: unknown): Theme {
     const v = raw[key];
     if (typeof v === 'number' && Number.isFinite(v)) overrides[key] = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v));
   }
-  return { preset, overrides, monthColors: input['monthColors'] === true, surfaces: input['surfaces'] !== false };
+  return { preset, overrides, monthColors: input['monthColors'] === true };
 }
 
 export type ThemeVarName =
   | '--color-paper'
   | '--color-ink'
-  | '--color-ink-soft'
-  | '--color-line'
-  | '--color-weekend'
-  | '--color-today'
   | '--color-accent'
   | '--font-title'
   | '--title-weight'
-  | '--color-scheme'
-  | '--marks-filter'
-  | '--mark-tint';
+  | '--font-label'
+  | '--label-case'
+  | '--label-weight'
+  | '--label-tracking'
+  | '--label-stretch'
+  | '--month-label-scale';
 export type ThemeVars = Record<ThemeVarName, string>;
-
-/** How much of a preset's tint is mixed into the paper for the header band and the month labels. */
-const HEADER_TINT = 0.22;
-const MONTH_TINT = 0.1;
 
 export interface Preset {
   label: string;
-  /** The colour the header band and the month/weekday surfaces are mixed from (paper + tint). */
-  tint: string;
   vars: ThemeVars;
   /** The preset's own headline scale; the titleScale override multiplies it. */
   titleScale: number;
-  /** Twelve muted colours, January first; used when the theme has Colour per month on. */
+  /** Twelve colours, January first; each is a solid block when the theme has Colour per month on. */
   months: readonly string[];
-  /** Made for screens and wallpapers: printing asks for confirmation first. */
-  screenOnly?: boolean;
+  /** Ink and lines on a month colour. */
+  monthInk: string;
+  /** Size of the month names; 1 is the quiet default, the big styles use 1.6. */
+  monthLabelScale: number;
+  /** Colour per month is on when this preset is picked. */
+  monthColorsByDefault?: boolean;
 }
 
-/** Said in the theme panel and asked before printing a screen-only preset. */
-export const SCREEN_ONLY_NOTE = "Night is made for screens and wallpapers. Printing uses lots of ink and you can't write on it.";
-
 const SERIF = "Georgia, 'Iowan Old Style', 'Times New Roman', serif";
-const HEAVY_SANS = "'Arial Black', 'Helvetica Neue', Arial, sans-serif";
+const GROTESQUE = "'Helvetica Neue', Helvetica, 'Liberation Sans', Arial, sans-serif";
+const CONDENSED = "'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Helvetica Neue', Arial, sans-serif";
+const LIGHT = "'Helvetica Neue', 'Segoe UI', Arial, sans-serif";
 
-const ROUNDED_SANS = "'Trebuchet MS', 'Gill Sans', 'Segoe UI', Verdana, sans-serif";
-const OLD_STYLE = "Palatino, 'Palatino Linotype', 'Book Antiqua', 'URW Palladio L', serif";
-const SLAB = "Rockwell, 'Roboto Slab', 'Zilla Slab', Bitter, Georgia, serif";
+const SPECTRUM_MONTHS = ['#C0365E', '#B22A63', '#AF4918', '#885D0C', '#5E6B19', '#2B723F', '#1D7170', '#2A6B96', '#2D5FA0', '#4A48A8', '#7A3A8C', '#8A2A3F'];
+const EARTH_MONTHS = ['#B0243F', '#B64156', '#AD4B1D', '#8C5C07', '#5E6A18', '#2E6B3E', '#1D6F74', '#336994', '#2A5B8C', '#7A3A82', '#5F2D6B', '#9A2F48'];
+const BERRY_MONTHS = ['#B5304F', '#B14360', '#A83A5E', '#9C3E7A', '#8A3F8F', '#6E48A0', '#5A4FA8', '#A8454D', '#9E5136', '#8E3A55', '#7E3C78', '#A33A72'];
+const WINE_MONTHS = ['#7A2B3D', '#6B2A47', '#8A3A3A', '#7B3347', '#8D3F3F', '#6F2F33', '#5F2C52', '#823348', '#733A4A', '#68304F', '#8B3E4C', '#7A3050'];
+const FOREST_MONTHS = ['#2F5A40', '#345F44', '#415E2F', '#345E4D', '#2B5A5A', '#455D32', '#375E4F', '#4D5C29', '#2D5F4D', '#3D5E39', '#2D5B4A', '#465D32'];
+const NAVY_MONTHS = ['#2C4A72', '#35577F', '#2A5A78', '#395B89', '#2F4F86', '#485786', '#2B5E81', '#3E5280', '#335A94', '#2A4D6E', '#46568F', '#345E7D'];
+const SAND_MONTHS = ['#8E4A3A', '#955738', '#75632B', '#64682E', '#4B6D3D', '#3E6E56', '#386A6A', '#3F6788', '#4B5F8A', '#62588A', '#7A4F7A', '#8A4A5E'];
 
-/** Light presets have tinted but light paper, so the poster stays writable on glass; Night is the screen-only exception. */
+type Typography = Pick<ThemeVars, '--font-label' | '--label-case' | '--label-weight' | '--label-tracking' | '--label-stretch'>;
+
+/** Reel 1: small spaced caps. */
+const SPACED_CAPS: Typography = { '--font-label': GROTESQUE, '--label-case': 'uppercase', '--label-weight': '500', '--label-tracking': '0.18em', '--label-stretch': 'normal' };
+/** Reel 3: bold grotesque caps. */
+const BOLD_GROTESQUE: Typography = { '--font-label': GROTESQUE, '--label-case': 'uppercase', '--label-weight': '700', '--label-tracking': '0.04em', '--label-stretch': 'normal' };
+/** Reel 2a: bold condensed caps. */
+const BOLD_CONDENSED: Typography = { '--font-label': CONDENSED, '--label-case': 'uppercase', '--label-weight': '700', '--label-tracking': '0.02em', '--label-stretch': 'condensed' };
+/** Reel 2b: light lowercase. */
+const LIGHT_LOWERCASE: Typography = { '--font-label': LIGHT, '--label-case': 'lowercase', '--label-weight': '300', '--label-tracking': '0.01em', '--label-stretch': 'normal' };
+const SERIF_LABELS: Typography = { '--font-label': SERIF, '--label-case': 'none', '--label-weight': '400', '--label-tracking': '0.02em', '--label-stretch': 'normal' };
+
+const WHITE = '#FFFFFF';
+
+function preset(
+  label: string,
+  paper: string,
+  ink: string,
+  accent: string,
+  title: { font: string; weight: string; scale?: number },
+  type: Typography,
+  months: readonly string[],
+  monthInk: string,
+  monthLabelScale: number,
+  monthColorsByDefault = false,
+): Preset {
+  const base: Preset = {
+    label,
+    titleScale: title.scale ?? 1,
+    months,
+    monthInk,
+    monthLabelScale,
+    vars: {
+      '--color-paper': paper,
+      '--color-ink': ink,
+      '--color-accent': accent,
+      '--font-title': title.font,
+      '--title-weight': title.weight,
+      '--month-label-scale': String(monthLabelScale),
+      ...type,
+    },
+  };
+  return monthColorsByDefault ? { ...base, monthColorsByDefault } : base;
+}
+
+/** One colour per sheet: header, grid and blocks all sit on the paper. */
 export const PRESETS: Record<ThemeId, Preset> = {
-  soft: {
-    label: 'Soft',
-    tint: '#c8553d',
-    titleScale: 1,
-    months: ['#4a70a5', '#417690', '#377b59', '#4e7b37', '#717133', '#896a3e', '#9e5d47', '#b04f57', '#ac4d7d', '#a04fb0', '#7b5db6', '#6464b9'],
-    vars: {
-      '--color-paper': '#f6efe3',
-      '--color-ink': '#2b2a28',
-      '--color-ink-soft': '#5f5a53',
-      '--color-line': '#d9d5cd',
-      '--color-weekend': '#e9dec9',
-      '--color-today': '#f3d9a4',
-      '--color-accent': '#c8553d',
-      '--font-title': SERIF,
-      '--title-weight': '400',
-      '--marks-filter': 'none',
-      '--color-scheme': 'light',
-      '--mark-tint': '28%',
-    },
-  },
-  bold: {
-    label: 'Bold',
-    tint: '#e4572e',
-    titleScale: 1.15,
-    months: ['#2073c5', '#17798c', '#157f5c', '#158428', '#847115', '#a7611b', '#ce3922', '#d72350', '#ce2295', '#a83adf', '#7450e2', '#4b64e2'],
-    vars: {
-      '--color-paper': '#fff7ee',
-      '--color-ink': '#111111',
-      '--color-ink-soft': '#4a4a4a',
-      '--color-line': '#cfcac4',
-      '--color-weekend': '#f7e4cf',
-      '--color-today': '#ffd66b',
-      '--color-accent': '#e4572e',
-      '--font-title': HEAVY_SANS,
-      '--title-weight': '900',
-      '--marks-filter': 'none',
-      '--color-scheme': 'light',
-      '--mark-tint': '28%',
-    },
-  },
-  ink: {
-    label: 'Ink',
-    tint: '#808080',
-    titleScale: 1,
-    months: ['#1c1c1c', '#242424', '#2c2c2c', '#353535', '#3d3d3d', '#454545', '#4d4d4d', '#555555', '#5d5d5d', '#666666', '#6e6e6e', '#767676'],
-    vars: {
-      '--color-paper': '#ffffff',
-      '--color-ink': '#000000',
-      '--color-ink-soft': '#595959',
-      '--color-line': '#c4c4c4',
-      '--color-weekend': '#ececec',
-      '--color-today': '#d6d6d6',
-      '--color-accent': '#3a3a3a',
-      '--font-title': SERIF,
-      '--title-weight': '400',
-      '--marks-filter': 'grayscale(1)',
-      '--color-scheme': 'light',
-      '--mark-tint': '28%',
-    },
-  },
-  sea: {
-    label: 'Sea',
-    tint: '#0f8b8d',
-    titleScale: 1,
-    months: ['#466faa', '#3b7491', '#32757b', '#31776c', '#327b57', '#327b3e', '#487731', '#7c5cbc', '#944eb7', '#5c64bc', '#4e68b7', '#3e7398'],
-    vars: {
-      '--color-paper': '#eaf3f6',
-      '--color-ink': '#0b2540',
-      '--color-ink-soft': '#3f5a73',
-      '--color-line': '#c5d8e4',
-      '--color-weekend': '#d5e7ee',
-      '--color-today': '#bfe0e8',
-      '--color-accent': '#0f8b8d',
-      '--font-title': SERIF,
-      '--title-weight': '400',
-      '--marks-filter': 'none',
-      '--color-scheme': 'light',
-      '--mark-tint': '28%',
-    },
-  },
-  sunset: {
-    label: 'Sunset',
-    tint: '#e0533f',
-    titleScale: 1.05,
-    months: ['#ba3b94', '#ba3b83', '#ba3b72', '#ba3b61', '#ba3b50', '#ba3b3f', '#ba473b', '#ba583b', '#ad6236', '#a16a32', '#ba3b65', '#ba3b85'],
-    vars: {
-      '--color-paper': '#fdeee3',
-      '--color-ink': '#3a1f2b',
-      '--color-ink-soft': '#6b4656',
-      '--color-line': '#ecd0c0',
-      '--color-weekend': '#f8dccb',
-      '--color-today': '#ffc9a8',
-      '--color-accent': '#d4452f',
-      '--font-title': ROUNDED_SANS,
-      '--title-weight': '700',
-      '--marks-filter': 'none',
-      '--color-scheme': 'light',
-      '--mark-tint': '28%',
-    },
-  },
-  forest: {
-    label: 'Forest',
-    tint: '#2f6b45',
-    titleScale: 1,
-    months: ['#2f7b62', '#2f7b57', '#2f7b4d', '#2f7d45', '#2f7d3a', '#327d2f', '#417b2f', '#4e792e', '#5b762d', '#68742c', '#866932', '#2f7a6e'],
-    vars: {
-      '--color-paper': '#e4ecdc',
-      '--color-ink': '#12301f',
-      '--color-ink-soft': '#44604d',
-      '--color-line': '#c3d2b9',
-      '--color-weekend': '#d2e0c6',
-      '--color-today': '#f0e0a0',
-      '--color-accent': '#2f6b45',
-      '--font-title': OLD_STYLE,
-      '--title-weight': '600',
-      '--marks-filter': 'none',
-      '--color-scheme': 'light',
-      '--mark-tint': '28%',
-    },
-  },
-  retro: {
-    label: 'Retro',
-    tint: '#c0841a',
-    titleScale: 1.1,
-    months: ['#be5237', '#b25e34', '#a46630', '#966c2c', '#8d7229', '#7e7325', '#257e78', '#28808a', '#2d7d9b', '#be4937', '#a1682f', '#be3740'],
-    vars: {
-      '--color-paper': '#f4e8c8',
-      '--color-ink': '#3b2a1a',
-      '--color-ink-soft': '#6a5237',
-      '--color-line': '#d8c8a0',
-      '--color-weekend': '#ead7a8',
-      '--color-today': '#f0c060',
-      '--color-accent': '#b8790a',
-      '--font-title': SLAB,
-      '--title-weight': '700',
-      '--marks-filter': 'none',
-      '--color-scheme': 'light',
-      '--mark-tint': '28%',
-    },
-  },
-  night: {
-    label: 'Night',
-    tint: '#5b7fa6',
-    titleScale: 1,
-    screenOnly: true,
-    months: ['#97b8d8', '#97abd8', '#979ed8', '#9e97d8', '#ab97d8', '#b897d8', '#c497d8', '#d197d8', '#d897d1', '#d897c4', '#97cdd8', '#97d8cd'],
-    vars: {
-      '--color-paper': '#14161b',
-      '--color-ink': '#eceae4',
-      '--color-ink-soft': '#a3a8b3',
-      '--color-line': '#2f343e',
-      '--color-weekend': '#1e222a',
-      '--color-today': '#3a4a66',
-      '--color-accent': '#7fa3c7',
-      '--font-title': SERIF,
-      '--title-weight': '400',
-      '--marks-filter': 'none',
-      '--color-scheme': 'dark',
-      '--mark-tint': '35%',
-    },
-  },
+  paper: preset('Paper', '#FFFFFF', '#111111', '#D4452B', { font: GROTESQUE, weight: '700' }, BOLD_GROTESQUE, SPECTRUM_MONTHS, WHITE, 1),
+  wine: preset('Wine', '#5E1F2E', '#F3E4D7', '#C8553D', { font: SERIF, weight: '400' }, SPACED_CAPS, WINE_MONTHS, '#F3E4D7', 1),
+  forest: preset('Forest', '#24402F', '#EFE9DA', '#C8553D', { font: SERIF, weight: '400' }, SPACED_CAPS, FOREST_MONTHS, '#EFE9DA', 1),
+  navy: preset('Navy', '#1D2F4A', '#E8EEF5', '#C8553D', { font: SERIF, weight: '400' }, SPACED_CAPS, NAVY_MONTHS, '#E8EEF5', 1),
+  ochre: preset('Ochre', '#D4A444', '#140D02', '#8A2A1A', { font: LIGHT, weight: '300', scale: 1.1 }, LIGHT_LOWERCASE, EARTH_MONTHS, WHITE, 1.6),
+  blush: preset('Blush', '#E7A9AE', '#2A0D16', '#8E1F45', { font: LIGHT, weight: '300', scale: 1.1 }, LIGHT_LOWERCASE, BERRY_MONTHS, WHITE, 1.6),
+  spectrum: preset('Spectrum', '#F4F1EA', '#1E1E1E', '#D4452B', { font: CONDENSED, weight: '700', scale: 1.1 }, BOLD_CONDENSED, SPECTRUM_MONTHS, WHITE, 1.6, true),
+  sand: preset('Sand', '#EDE4D3', '#2A2520', '#B5532F', { font: SERIF, weight: '400' }, SERIF_LABELS, SAND_MONTHS, WHITE, 1),
 };
 
 const OVERRIDE_VARS = {
@@ -256,40 +185,89 @@ const OVERRIDE_VARS = {
   weekend: '--color-weekend',
 } as const;
 
-/** Paper swatches for the theme panel; each is light enough to write on with markers. */
+/** Paper swatches for the theme panel; picking one also picks a matching ink. */
 export const PAPER_SWATCHES: { label: string; color: string }[] = [
-  { label: 'White', color: '#ffffff' },
-  { label: 'Cream', color: '#f6efe3' },
-  { label: 'Sage', color: '#e6efdf' },
-  { label: 'Blush', color: '#fbe9e4' },
-  { label: 'Sky', color: '#e3eff8' },
-  { label: 'Sand', color: '#f3e9d2' },
+  { label: 'White', color: '#FFFFFF' },
+  { label: 'Sand', color: '#EDE4D3' },
+  { label: 'Blush', color: '#E7A9AE' },
+  { label: 'Ochre', color: '#D4A444' },
+  { label: 'Forest', color: '#24402F' },
+  { label: 'Navy', color: '#1D2F4A' },
+  { label: 'Wine', color: '#5E1F2E' },
+  { label: 'Black', color: '#161616' },
 ];
 
 /** `base` with `amount` (0 to 1) of `tint` mixed in, as #rrggbb. */
-function mixHex(base: string, tint: string, amount: number): string {
+export function mixHex(base: string, tint: string, amount: number): string {
   const a = parseInt(base.slice(1), 16);
   const b = parseInt(tint.slice(1), 16);
   const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount);
   return `#${((channel(16) << 16) | (channel(8) << 8) | channel(0)).toString(16).padStart(6, '0')}`;
 }
 
-/** The preset's custom properties (month colours and surfaces included) with the colour overrides on top. */
+/** `preferred` when it reads on `paper` (7:1), otherwise near-black or cream, whichever contrasts more. */
+export function inkFor(paper: string, preferred: string): string {
+  if (contrastRatio(preferred, paper) >= 7) return preferred;
+  const dark = '#111111';
+  const light = '#F5F1EA';
+  return contrastRatio(dark, paper) >= contrastRatio(light, paper) ? dark : light;
+}
+
+/** The tone of a paper colour: dark below luminance 0.3. */
+export function paperTone(hex: string): PaperTone {
+  return luminance(hex) < DARK_PAPER_LUMINANCE ? 'dark' : 'light';
+}
+
+/** A mark stripe over `ground` (hex): the same mix the poster CSS draws (`.day-fill__stripe`). `onMonth` is the month colour block. */
+export function markStripe(tone: PaperTone, ink: string, markColour: string, ground: string, onMonth = false): string {
+  const t = TONES[tone];
+  return mixHex(ground, mixHex(ink, markColour, t.keep), onMonth ? t.tintMonth : t.tint);
+}
+
+/** The school-holiday wash over `ground`: the mark colour on light paper, the plain ink on dark. */
+export function markWash(tone: PaperTone, ink: string, markColour: string, ground: string): string {
+  const t = TONES[tone];
+  return mixHex(ground, mixHex(ink, markColour, t.washHue), t.wash);
+}
+
+/** A grid line (ink at 40 %) over `ground`. */
+export function lineOver(ink: string, ground: string): string {
+  return mixHex(ground, ink, LINE_INK);
+}
+
+/** Dark paper: markers have to be white or chalk, and printing it uses a lot of ink. */
+export function isDarkPaper(hex: string): boolean {
+  return paperTone(hex) === 'dark';
+}
+
+/** The preset's custom properties (month colours included) with the colour overrides on top. */
 export function themeVars(theme: Theme): Record<string, string> {
-  const vars: Record<string, string> = { ...PRESETS[theme.preset].vars };
-  PRESETS[theme.preset].months.forEach((colour, i) => {
+  const preset = PRESETS[theme.preset];
+  const vars: Record<string, string> = { ...preset.vars };
+  preset.months.forEach((colour, i) => {
     vars[`--month-${i + 1}`] = colour;
   });
+  vars['--month-ink'] = preset.monthInk;
   for (const [key, name] of Object.entries(OVERRIDE_VARS) as [keyof typeof OVERRIDE_VARS, string][]) {
     const value = theme.overrides[key];
     if (value !== undefined) vars[name] = value;
   }
-  // Surfaces follow the effective paper; off, they are the paper itself. The weekend shade is a function, not decoration, so it stays.
   const paper = vars['--color-paper'] ?? '#ffffff';
-  const { tint } = PRESETS[theme.preset];
-  vars['--surface-header'] = theme.surfaces ? mixHex(paper, tint, HEADER_TINT) : paper;
-  vars['--surface-month'] = theme.surfaces ? mixHex(paper, tint, MONTH_TINT) : paper;
-  vars['--surface-weekend'] = vars['--color-weekend'] ?? paper;
+  const ink = vars['--color-ink'] ?? '#000000';
+  vars['--color-ink-soft'] = mixHex(paper, ink, SOFT_INK);
+  const tone = paperTone(paper);
+  const t = TONES[tone];
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  vars['--color-scheme'] = tone;
+  vars['--paper-tone'] = tone;
+  vars['--weekend-mix'] = pct(t.weekend);
+  vars['--wash-mix'] = pct(t.wash);
+  vars['--wash-hue'] = pct(t.washHue);
+  vars['--mark-keep'] = pct(t.keep);
+  vars['--mark-lift'] = 'var(--color-ink)';
+  vars['--mark-tint'] = pct(t.tint);
+  vars['--mark-tint-month'] = pct(t.tintMonth);
+  vars['--adventure-line'] = tone === 'dark' ? 'var(--color-ink)' : 'var(--color-accent)';
   return vars;
 }
 

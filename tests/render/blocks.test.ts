@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createDefaultDocument } from '../../src/model/document';
-import { contrastRatio, PRESETS, THEME_IDS } from '../../src/themes/theme';
+import { contrastRatio, THEME_IDS, themeVars } from '../../src/themes/theme';
 import { fittedCell, renderPoster } from '../../src/render/poster';
+import { linePitchMm } from '../../src/render/blocks';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 const text = (nodes: NodeListOf<Element>): (string | null)[] => [...nodes].map((n) => n.textContent);
@@ -59,6 +60,17 @@ describe('notes and legend blocks', () => {
     const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps', start: '2027-08-01' as const }] } };
     const d = withBlocks(doc, { events: [day, range], plan: adv });
     expect(legend(d)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Adventures']);
+  });
+
+  it('lists enabled iCal sources by name with their category colour', () => {
+    const src = (id: string, name: string, enabled: boolean) => ({
+      id, name, categoryId: cat.id, enabled, origin: { kind: 'file' as const, fileName: 'a.ics' }, events: [], fetchedAt: null, skippedRules: 0,
+    });
+    const sources = { ...doc.sources, publicHolidays: false, schoolHolidays: { ...doc.sources.schoolHolidays, enabled: false }, ical: [src('a', 'Bins', true), src('b', 'Hidden', false)] };
+    const d = withBlocks(doc, { sources });
+    expect(legend(d)).toEqual(['Bins']);
+    const swatch = renderPoster(d, '2027-03-04').querySelector<HTMLElement>('.legend__swatch');
+    expect(swatch?.style.getPropertyValue('--swatch')).toBe(cat.color);
   });
 
   it('uses a filled square swatch, and a bordered one for adventures', () => {
@@ -201,9 +213,9 @@ describe('year plan layout', () => {
 
   it('pressed Done today text (ink on paper) and the small dates (ink-soft on paper) pass 4.5:1 in every preset', () => {
     for (const id of THEME_IDS) {
-      const v = PRESETS[id].vars;
-      expect(contrastRatio(v['--color-ink'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(v['--color-ink-soft'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
+      const v = themeVars({ preset: id, overrides: {}, monthColors: false });
+      expect(contrastRatio(v['--color-ink'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(v['--color-ink-soft'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
@@ -275,5 +287,31 @@ describe('habit tracking tick', () => {
     const poster = renderPoster(tracked(false), '2027-03-04');
     expect(poster.querySelector('.plan__habit-tick')).toBeNull();
     expect(poster.querySelector('.plan__habit-count')).toBeNull();
+  });
+});
+
+describe('linePitchMm', () => {
+  it('spreads whole rows over the body height', () => {
+    expect(linePitchMm(100, 12)).toEqual({ rows: 8, pitchMm: 12.5 });
+  });
+
+  it('keeps one row when the body is shorter than the pitch', () => {
+    expect(linePitchMm(5, 12)).toEqual({ rows: 1, pitchMm: 5 });
+  });
+});
+
+describe('block pitch with a tall legend', () => {
+  it('never goes negative when the legend eats the whole stack', () => {
+    const many = structuredClone(doc);
+    many.sources.ical = Array.from({ length: 40 }, (_, i) => ({
+      id: `s${i}`, name: `Source ${i}`, categoryId: 'event', enabled: true,
+      origin: { kind: 'file' as const, fileName: `s${i}.ics` }, events: [], fetchedAt: null, skippedRules: 0,
+    }));
+    const poster = renderPoster(many, '2027-03-04');
+    const pitches = [...poster.querySelectorAll<HTMLElement>('.block')]
+      .map((b) => b.style.getPropertyValue('--block-pitch'))
+      .filter((v) => v !== '');
+    expect(pitches.length).toBeGreaterThan(0);
+    for (const v of pitches) expect(parseFloat(v)).toBeGreaterThanOrEqual(0);
   });
 });

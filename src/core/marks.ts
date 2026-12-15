@@ -1,9 +1,10 @@
 import { EVENT_COLOR, FALLBACK_CATEGORY, type CalendarDocument, type CalendarEvent } from '../model/document';
+import { occurrencesInYear } from '../sources/ical';
 import { schoolHolidays, type DateRange, type SchoolHolidayData } from '../sources/school-holidays';
 import { belgianPublicHolidays } from './be-holidays';
 import { daysInMonth, isLeapYear, toIsoDate, type IsoDate } from './dates';
 
-export type MarkSource = 'event' | 'public-holiday' | 'school-holiday' | 'adventure';
+export type MarkSource = 'event' | 'public-holiday' | 'school-holiday' | 'adventure' | 'ical';
 
 export interface DayMark {
   source: MarkSource;
@@ -77,6 +78,29 @@ function eventMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
   return result;
 }
 
+/** Most marks one source, and the whole document, may add; the rest of a runaway calendar is ignored. */
+const MAX_SOURCE_MARKS = 20_000;
+const MAX_ICAL_MARKS = 50_000;
+
+function icalMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
+  const colors = new Map(doc.categories.map((c) => [c.id, c.color]));
+  const result: Array<[IsoDate, DayMark]> = [];
+  for (const source of doc.sources.ical) {
+    if (!source.enabled) continue;
+    const color = colors.get(source.categoryId) ?? colors.get(FALLBACK_CATEGORY) ?? EVENT_COLOR;
+    const limit = Math.min(result.length + MAX_SOURCE_MARKS, MAX_ICAL_MARKS);
+    events: for (const event of source.events) {
+      for (const range of occurrencesInYear(event, doc.year)) {
+        for (const [day, position] of clippedDays(range, doc.year)) {
+          if (result.length >= limit) break events;
+          result.push([day, { source: 'ical', label: event.summary, color, position }]);
+        }
+      }
+    }
+  }
+  return result;
+}
+
 function schoolMarks(ranges: DateRange[], year: number): Array<[IsoDate, DayMark]> {
   return ranges.flatMap((range) =>
     clippedDays(range, year).map(([day, position]): [IsoDate, DayMark] => [
@@ -104,12 +128,12 @@ function adventureMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
 const bySingleThenTitle = (a: DayMark, b: DayMark): number =>
   Number(b.position === 'single') - Number(a.position === 'single') || a.label.localeCompare(b.label);
 
-/** Marks per day of `doc.year`. Order per day: public holiday, single-day events, ranges, adventures, school holiday. */
+/** Marks per day of `doc.year`. Order per day: public holiday, single-day events, ranges, iCal, adventures, school holiday. */
 export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData): Map<IsoDate, DayMark[]> {
-  const groups = new Map<IsoDate, { holiday: DayMark[]; events: DayMark[]; adventures: DayMark[]; school: DayMark[] }>();
+  const groups = new Map<IsoDate, { holiday: DayMark[]; events: DayMark[]; ical: DayMark[]; adventures: DayMark[]; school: DayMark[] }>();
   const group = (date: IsoDate) => {
     let g = groups.get(date);
-    if (!g) groups.set(date, (g = { holiday: [], events: [], adventures: [], school: [] }));
+    if (!g) groups.set(date, (g = { holiday: [], events: [], ical: [], adventures: [], school: [] }));
     return g;
   };
 
@@ -119,6 +143,7 @@ export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData
     }
   }
   for (const [date, mark] of eventMarks(doc)) group(date).events.push(mark);
+  for (const [date, mark] of icalMarks(doc)) group(date).ical.push(mark);
   for (const [date, mark] of adventureMarks(doc)) group(date).adventures.push(mark);
   if (doc.sources.schoolHolidays.enabled) {
     const ranges = schoolHolidays(doc.year, doc.sources.schoolHolidays.community, schoolData);
@@ -127,7 +152,7 @@ export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData
 
   const result = new Map<IsoDate, DayMark[]>();
   for (const [date, g] of groups) {
-    result.set(date, [...g.holiday, ...g.events.sort(bySingleThenTitle), ...g.adventures, ...g.school]);
+    result.set(date, [...g.holiday, ...g.events.sort(bySingleThenTitle), ...g.ical.sort(bySingleThenTitle), ...g.adventures, ...g.school]);
   }
   return result;
 }

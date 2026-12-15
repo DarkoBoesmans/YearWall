@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildMarks } from '../../src/core/marks';
 import { DEFAULT_BLOCKS } from '../../src/core/blocks';
 import { defaultPlan } from '../../src/model/plan';
 import {
@@ -28,17 +29,17 @@ describe('createDefaultDocument', () => {
         cropMarks: false,
       },
       layout: { cell: {}, gutterMm: 0, grid: 'months', blocks: DEFAULT_BLOCKS },
-      theme: { preset: 'soft', overrides: {}, monthColors: false, surfaces: true },
+      theme: { preset: 'paper', overrides: {}, monthColors: false },
       categories: DEFAULT_CATEGORIES,
       events: [],
-      sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' } },
+      sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' }, ical: [] },
       plan: defaultPlan(),
       habitLog: { q1: [], q2: [], q3: [], q4: [] },
       todos: [],
       notes: '',
       updatedAt: '2026-12-10T10:00:00.000Z',
     });
-    expect(DOCUMENT_VERSION).toBe(5);
+    expect(DOCUMENT_VERSION).toBe(6);
     expect(DEFAULT_CATEGORIES.map((c) => c.id)).toEqual(['birthday', 'vacation', 'event']);
   });
 });
@@ -133,11 +134,21 @@ const parseEvents = (events: unknown[]) => {
 };
 
 describe('migration', () => {
-  it('migrates a v4 document with lines normal and surfaces true, otherwise deep-equal', () => {
+  it('migrates a v5 document: old preset id mapped, surfaces dropped, everything else kept', () => {
+    const v5 = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')) as unknown as { theme: Record<string, unknown>; version: number };
+    v5.version = 5;
+    v5.theme = { preset: 'sea', overrides: { accent: '#112233' }, monthColors: true, surfaces: false };
+    const r = parseDocument(v5);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.doc.version).toBe(6);
+    expect(r.doc.theme).toEqual({ preset: 'navy', overrides: { accent: '#112233' }, monthColors: true });
+    expect('surfaces' in r.doc.theme).toBe(false);
+  });
+  it('migrates a v4 document with lines normal, otherwise deep-equal', () => {
     const v4 = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')) as unknown as { layout: { blocks: Record<string, unknown> }; theme: Record<string, unknown>; version: number };
     v4.version = 4;
     delete v4.layout.blocks.lines;
-    delete v4.theme.surfaces;
     v4.layout.blocks.size = 'l';
     const r = parseDocument(v4);
     expect(r.ok).toBe(true);
@@ -146,21 +157,16 @@ describe('migration', () => {
     expected.layout.blocks.size = 'l';
     expect(r.doc).toEqual(expected);
     expect(r.doc.layout.blocks.lines).toBe('normal');
-    expect(r.doc.theme.surfaces).toBe(true);
   });
-  it('keeps stored surfaces false and falls back on junk', () => {
-    const r = parseDocument({ year: 2027, theme: { surfaces: false }, layout: { blocks: { lines: 'wide' } } });
-    expect(r.ok && r.doc.theme.surfaces).toBe(false);
-    expect(r.ok && r.doc.layout.blocks.lines).toBe('wide');
-    const j = parseDocument({ year: 2027, theme: { surfaces: 'no' }, layout: { blocks: { lines: 7 } } });
-    expect(j.ok && j.doc.theme.surfaces).toBe(true);
+  it('falls back on junk block lines', () => {
+    const j = parseDocument({ year: 2027, layout: { blocks: { lines: 7 } } });
     expect(j.ok && j.doc.layout.blocks.lines).toBe('normal');
   });
   it('migrates a v1 document without data loss', () => {
     const r = parseDocument({ version: 1, year: 2027, title: 'Old', poster: { paper: 'A3' } });
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.doc.version).toBe(5);
+      expect(r.doc.version).toBe(6);
       expect(r.doc.title).toBe('Old');
       expect(r.doc.poster.paper).toBe('A3');
       expect(r.doc.categories).toEqual(DEFAULT_CATEGORIES);
@@ -170,7 +176,7 @@ describe('migration', () => {
   });
 
   it('rejects a newer version', () => {
-    expect(parseDocument({ version: 6, year: 2027 })).toEqual({
+    expect(parseDocument({ version: 7, year: 2027 })).toEqual({
       ok: false,
       error: 'Document is from a newer version of YearWall',
     });
@@ -248,6 +254,56 @@ describe('categories and sources', () => {
   });
 });
 
+describe('iCal sources', () => {
+  const source = (over: Record<string, unknown> = {}) => ({
+    id: 's1', name: 'Bins', categoryId: 'vacation', enabled: true,
+    origin: { kind: 'url', url: 'https://example.com/a.ics' },
+    events: [{ uid: 'u1', summary: 'Bin day', start: '2027-01-04', end: '2027-01-04', rule: { freq: 'WEEKLY', interval: 1, byDay: ['MO'] }, exdates: ['2027-01-11'] }],
+    fetchedAt: '2027-01-01T00:00:00.000Z', skippedRules: 0, ...over,
+  });
+  const ical = (sources: unknown) => {
+    const r = parseDocument({ year: 2027, sources });
+    if (!r.ok) throw new Error(r.error);
+    return r.doc.sources.ical;
+  };
+
+  it('defaults to an empty list when missing', () => {
+    expect(ical({})).toEqual([]);
+    const r = parseDocument({ year: 2027 });
+    expect(r.ok && r.doc.sources.ical).toEqual([]);
+  });
+
+  it('keeps a valid source with its events', () => {
+    expect(ical({ ical: [source()] })).toEqual([source()]);
+  });
+
+  it('falls back to event for an unknown category', () => {
+    expect(ical({ ical: [source({ categoryId: 'nope' })] })[0]?.categoryId).toBe('event');
+  });
+
+  it('drops malformed sources and events', () => {
+    const bad = [
+      null, 'x', source({ id: '' }), source({ name: '  ' }), source({ origin: { kind: 'ftp' } }),
+      source({ origin: { kind: 'url', url: 'javascript:alert(1)' } }), source({ events: 'no' }),
+      source({ id: 's2', events: [{ uid: 'u', summary: 's', start: '2027-02-30', end: '2027-02-30', exdates: [] }, ...source().events] }),
+    ];
+    const result = ical({ ical: [...bad, source({ id: 's3', origin: { kind: 'file', fileName: 'a.ics' }, fetchedAt: null })] });
+    expect(result.map((s) => s.id)).toEqual(['s2', 's3']);
+    expect(result[0]?.events).toHaveLength(1);
+  });
+
+  it('drops an event whose WEEKLY rule has an empty byDay, so nothing hangs or renders', () => {
+    const rule = { freq: 'WEEKLY', interval: 1, byDay: [] };
+    const events = [{ uid: 'u', summary: 's', start: '2027-01-04', end: '2027-01-04', rule, exdates: [] }];
+    const result = ical({ ical: [source({ events })] });
+    expect(result[0]?.events).toEqual([]);
+    const doc = createDefaultDocument(2027, NOW);
+    doc.sources.ical = result;
+    doc.sources.schoolHolidays.enabled = false;
+    expect([...buildMarks(doc).values()].flat().filter((m) => m.source === 'ical')).toEqual([]);
+  });
+});
+
 describe('removeCategory', () => {
   const base = () => {
     const doc = createDefaultDocument(2027, NOW);
@@ -265,6 +321,17 @@ describe('removeCategory', () => {
     expect(doc).toEqual(before);
     expect(out.categories.map((c) => c.id)).toEqual(['vacation', 'event']);
     expect(out.events.map((e) => e.categoryId)).toEqual(['event', 'vacation']);
+  });
+
+  it('remaps iCal sources of the removed category to event', () => {
+    const doc = base();
+    doc.sources.ical = [
+      { id: 's1', name: 'A', categoryId: 'birthday', enabled: true, origin: { kind: 'file', fileName: 'a.ics' }, events: [], fetchedAt: null, skippedRules: 0 },
+      { id: 's2', name: 'B', categoryId: 'vacation', enabled: true, origin: { kind: 'file', fileName: 'b.ics' }, events: [], fetchedAt: null, skippedRules: 0 },
+    ];
+    const out = removeCategory(doc, 'birthday');
+    expect(out.sources.ical.map((x) => x.categoryId)).toEqual(['event', 'vacation']);
+    expect(doc.sources.ical[0]?.categoryId).toBe('birthday');
   });
 
   it('cannot remove event', () => {
@@ -292,7 +359,7 @@ describe('migration v2 -> v3 and v3 fields', () => {
     const r = parseDocument(v2);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.doc.version).toBe(5);
+    expect(r.doc.version).toBe(6);
     expect(r.doc.poster).toEqual({
       paper: 'A3',
       orientation: 'portrait',
@@ -302,8 +369,8 @@ describe('migration v2 -> v3 and v3 fields', () => {
       cropMarks: false,
     });
     expect(r.doc.layout).toEqual({ cell: { widthMm: 12 }, gutterMm: 2, grid: 'months', blocks: DEFAULT_BLOCKS });
-    expect(r.doc).toMatchObject({ ...v2, version: 5, poster: r.doc.poster, layout: r.doc.layout, theme: r.doc.theme });
-    expect(r.doc.theme.preset).toBe('soft');
+    expect(r.doc).toMatchObject({ ...v2, version: 6, poster: r.doc.poster, layout: r.doc.layout, theme: r.doc.theme });
+    expect(r.doc.theme.preset).toBe('sand');
   });
 
   it('round-trips valid v3 fields', () => {
@@ -371,9 +438,10 @@ describe('migration v3 -> v4', () => {
     if (!r.ok) return;
     expect(r.doc).toEqual({
       ...v3,
-      version: 5,
+      version: 6,
       layout: { ...v3.layout, blocks: DEFAULT_BLOCKS },
-      theme: { preset: 'soft', overrides: {}, monthColors: false, surfaces: true },
+      theme: { preset: 'sand', overrides: {}, monthColors: false },
+      sources: { ...v3.sources, ical: [] },
       plan: defaultPlan(),
       habitLog: { q1: [], q2: [], q3: [], q4: [] },
       todos: [],
@@ -384,7 +452,7 @@ describe('migration v3 -> v4', () => {
   it('round-trips a full v4 document', () => {
     const doc = createDefaultDocument(2027, NOW);
     doc.layout.blocks = { items: ['todo', 'legend'], position: 'bottom', size: 'l', lines: 'wide' };
-    doc.theme = { preset: 'sea', overrides: { paper: '#ffffff', titleScale: 1.2 }, monthColors: true, surfaces: true };
+    doc.theme = { preset: 'navy', overrides: { paper: '#ffffff', titleScale: 1.2 }, monthColors: true };
     doc.plan.goal.text = 'Run';
     doc.plan.adventures.items = [{ id: 'a1', title: 'Trip', start: '2027-05-01', end: '2027-05-09' }];
     doc.plan.habits.items.q2 = 'Walk';
@@ -401,7 +469,7 @@ describe('migration v3 -> v4', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.doc.layout.blocks).toEqual(DEFAULT_BLOCKS);
-    expect(r.doc.theme).toEqual({ preset: 'soft', overrides: {}, monthColors: false, surfaces: true });
+    expect(r.doc.theme).toEqual({ preset: 'paper', overrides: {}, monthColors: false });
     expect(r.doc.plan).toEqual(defaultPlan());
     expect(r.doc.todos).toEqual([]);
     expect(r.doc.notes).toBe('');

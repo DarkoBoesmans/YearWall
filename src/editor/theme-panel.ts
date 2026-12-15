@@ -1,14 +1,15 @@
-import { choiceGroup } from './choice';
+import { choiceGroup, type ChoiceSample } from './choice';
 import type { DocUpdate } from './editor';
 import type { CalendarDocument } from '../model/document';
 import {
   contrastRatio,
-  luminance,
+  inkFor,
+  isDarkPaper,
+  mixHex,
   MAX_SCALE,
   MIN_SCALE,
   PAPER_SWATCHES,
   PRESETS,
-  SCREEN_ONLY_NOTE,
   THEME_IDS,
   themeVars,
   type Theme,
@@ -24,9 +25,7 @@ export interface ThemePanel {
 
 const WARNING = 'Low contrast: text may be hard to read.';
 const MIN_READABLE_CONTRAST = 4.5;
-const DARK_PAPER_WARNING = 'Dark paper is hard to write on with markers.';
-/** Relative luminance below which the paper counts as dark. */
-const DARK_PAPER_LUMINANCE = 0.6;
+const DARK_PAPER_NOTE = 'Dark paper: write on the glass with white or chalk markers. Printing it uses a lot of ink.';
 
 const COLOUR_FIELDS = [
   { key: 'paper', label: 'Paper', variable: '--color-paper' },
@@ -54,10 +53,21 @@ function field(label: string, control: HTMLElement, extra?: HTMLElement): HTMLEl
   return wrap;
 }
 
-/** A preset card's mini preview: header surface, paper and accent. */
-function presetPreview(id: ThemeId): string[] {
-  const vars = themeVars({ preset: id, overrides: {}, monthColors: false, surfaces: true });
-  return [vars['--surface-header'] ?? '', vars['--color-paper'] ?? '', vars['--color-accent'] ?? ''];
+/** A preset card's mini sheet: its paper, a month name in its label typography on a month colour, and ink hairlines. */
+function presetSample(id: ThemeId): ChoiceSample {
+  const { vars, months, monthInk } = PRESETS[id];
+  return {
+    paper: vars['--color-paper'],
+    ink: vars['--color-ink'],
+    month: months[2] ?? vars['--color-accent'],
+    monthInk,
+    text: 'Mar',
+    font: vars['--font-label'],
+    textCase: vars['--label-case'],
+    weight: vars['--label-weight'],
+    tracking: vars['--label-tracking'],
+    stretch: vars['--label-stretch'],
+  };
 }
 
 /** Theme section: preset cards, colour and size overrides, reset. Emits updates touching only `theme`. */
@@ -68,6 +78,15 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     theme = change(theme);
     onChange((d) => ({ ...d, theme: change(d.theme) }));
     sync();
+  };
+  /** A paper swatch also picks an ink that reads on it: the preset's own when it does, else near-black or cream. */
+  const withPaper = (paper: string) => (t: Theme): Theme => {
+    const presetInk = PRESETS[t.preset].vars['--color-ink'];
+    const ink = inkFor(paper, presetInk);
+    const overrides: ThemeOverrides = { ...t.overrides, paper };
+    if (ink === presetInk) delete overrides.ink;
+    else overrides.ink = ink;
+    return { ...t, overrides };
   };
   const withOverride = (patch: Partial<ThemeOverrides>) => (t: Theme): Theme => ({ ...t, overrides: { ...t.overrides, ...patch } });
 
@@ -80,10 +99,10 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     THEME_IDS.map((id) => ({
       value: id,
       label: PRESETS[id].label,
-      swatch: presetPreview(id),
+      sample: presetSample(id),
     })),
     theme.preset,
-    (preset) => emitTheme((t) => ({ ...t, preset, overrides: {} })),
+    (preset) => emitTheme((t) => ({ ...t, preset, overrides: {}, monthColors: t.monthColors || PRESETS[preset].monthColorsByDefault === true })),
   );
   presets.root.classList.add('choice--grid');
   root.append(presets.root);
@@ -93,7 +112,7 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     ...PAPER_SWATCHES.map(({ label, color }) => ({ value: label.toLowerCase(), label, swatch: [color] })),
     { value: 'custom', label: 'Custom' },
   ];
-  const swatchOf = (paper: string): string => PAPER_SWATCHES.find((s) => s.color === paper.toLowerCase())?.label.toLowerCase() ?? 'custom';
+  const swatchOf = (paper: string): string => PAPER_SWATCHES.find((s) => s.color.toLowerCase() === paper.toLowerCase())?.label.toLowerCase() ?? 'custom';
   const paperSwatches = choiceGroup<string>(
     'paperSwatch',
     'Paper colour',
@@ -101,15 +120,12 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     swatchOf(themeVars(theme)['--color-paper'] ?? ''),
     (value) => {
       const picked = PAPER_SWATCHES.find((s) => s.label.toLowerCase() === value);
-      if (picked) emitTheme(withOverride({ paper: picked.color }));
+      if (picked) emitTheme(withPaper(picked.color));
       else paperInput?.focus();
     },
   );
   paperSwatches.root.classList.add('choice--grid');
   root.append(paperSwatches.root);
-  const paperHint = el('p', 'editor__note theme-panel__paper-hint', 'Night keeps its own paper.');
-  root.append(paperHint);
-
   let paperInput: HTMLInputElement | undefined;
   const colours = el('div', 'theme-panel__colours');
   const colourInputs = COLOUR_FIELDS.map(({ key, label }) => {
@@ -153,27 +169,14 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
   monthWrap.append(monthColors, el('span', '', 'Colour per month'));
   root.append(monthWrap);
 
-  const surfacesWrap = el('label', 'layout-panel__check theme-panel__check');
-  const surfaces = document.createElement('input');
-  surfaces.type = 'checkbox';
-  surfaces.name = 'theme-surfaces';
-  surfaces.addEventListener('change', () => {
-    const on = surfaces.checked;
-    emitTheme((t) => ({ ...t, surfaces: on }));
-  });
-  surfacesWrap.append(surfaces, el('span', '', 'Colour surfaces'));
-  root.append(surfacesWrap);
-
   const warning = el('p', 'theme-panel__warning', WARNING);
   warning.setAttribute('role', 'status');
-  const paperWarning = el('p', 'theme-panel__warning theme-panel__warning--paper', DARK_PAPER_WARNING);
-  paperWarning.setAttribute('role', 'status');
-  const note = el('p', 'theme-panel__warning theme-panel__note', SCREEN_ONLY_NOTE);
+  const note = el('p', 'theme-panel__note', DARK_PAPER_NOTE);
   note.setAttribute('role', 'status');
   const reset = el('button', 'editor__button theme-panel__reset', 'Reset to preset');
   reset.type = 'button';
   reset.addEventListener('click', () => emitTheme((t) => ({ ...t, overrides: {} })));
-  root.append(warning, paperWarning, note, reset);
+  root.append(warning, note, reset);
 
   /** Shows `theme` in the controls; the focused one is left alone. */
   function sync(): void {
@@ -181,7 +184,7 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     presets.value = theme.preset;
     paperSwatches.value = swatchOf(vars['--color-paper'] ?? '');
     for (const { input, variable } of colourInputs) {
-      if (document.activeElement !== input) input.value = vars[variable] ?? '#000000';
+      if (document.activeElement !== input) input.value = vars[variable] ?? mixHex(vars['--color-paper'] ?? '#ffffff', vars['--color-ink'] ?? '#000000', parseFloat(vars['--weekend-mix'] ?? '7') / 100);
     }
     for (const { key, input, output } of scaleInputs) {
       const percent = Math.round((theme.overrides[key] ?? 1) * 100);
@@ -189,15 +192,8 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
       output.textContent = `${percent} %`;
     }
     warning.hidden = contrastRatio(vars['--color-ink'] ?? '#000000', vars['--color-paper'] ?? '#ffffff') >= MIN_READABLE_CONTRAST;
-    const screenOnly = PRESETS[theme.preset].screenOnly === true;
-    note.hidden = !screenOnly;
-    // Light paper under Night's light ink is unreadable, so its paper is fixed.
-    paperSwatches.disabled = screenOnly;
-    if (paperInput) paperInput.disabled = screenOnly;
-    paperHint.hidden = !screenOnly;
-    paperWarning.hidden = screenOnly || luminance(vars['--color-paper'] ?? '#ffffff') >= DARK_PAPER_LUMINANCE;
+    note.hidden = !isDarkPaper(vars['--color-paper'] ?? '#ffffff');
     monthColors.checked = theme.monthColors;
-    surfaces.checked = theme.surfaces;
     reset.disabled = Object.keys(theme.overrides).length === 0;
   }
   sync();

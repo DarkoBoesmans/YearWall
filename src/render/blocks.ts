@@ -1,7 +1,7 @@
 import type { BlockKind } from '../core/blocks';
 import { PUBLIC_HOLIDAY_COLOR, SCHOOL_HOLIDAY_COLOR } from '../core/marks';
 import type { IsoDate } from '../core/dates';
-import { FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
+import { EVENT_COLOR, FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
 import { planRows } from '../core/plan-rows';
 import type { Adventure } from '../model/plan';
 import { daysInQuarter, QUARTERS, quarterOf } from '../model/habits';
@@ -29,7 +29,7 @@ function titleOf(kind: BlockKind, doc: CalendarDocument): string {
 
 interface LegendRow { name: string; color: string; adventure?: true }
 
-/** Legend rows in fixed order: used categories, holiday sources, dated adventures. */
+/** Legend rows in fixed order: used categories, enabled iCal sources, holiday sources, dated adventures. */
 function legendRows(doc: CalendarDocument): LegendRow[] {
   const rows: LegendRow[] = [];
   const known = new Set(doc.categories.map((c) => c.id));
@@ -37,6 +37,10 @@ function legendRows(doc: CalendarDocument): LegendRow[] {
     const own = doc.events.filter((e) => (known.has(e.categoryId) ? e.categoryId : FALLBACK_CATEGORY) === category.id);
     if (own.length === 0) continue;
     rows.push({ name: category.name, color: category.color });
+  }
+  const colors = new Map(doc.categories.map((c) => [c.id, c.color]));
+  for (const source of doc.sources.ical) {
+    if (source.enabled) rows.push({ name: source.name, color: colors.get(source.categoryId) ?? colors.get(FALLBACK_CATEGORY) ?? EVENT_COLOR });
   }
   if (doc.sources.publicHolidays) rows.push({ name: 'Public holidays', color: PUBLIC_HOLIDAY_COLOR });
   if (doc.sources.schoolHolidays.enabled) rows.push({ name: 'School holidays', color: SCHOOL_HOLIDAY_COLOR });
@@ -80,15 +84,26 @@ export interface BlockGeometry { heightMm: number; pitchMm: number; gapMm: numbe
 /** Share of the stack the plan gets in the right position: flex-grow 2 against 1 for notes and to-do (the legend sizes to its rows). */
 const GROW = { plan: 2, notes: 1, todo: 1 } as const;
 
-/** Height (mm) of the plan or to-do block body: bottom blocks share the full height; right blocks split what the titles and legend leave. */
-function bodyMm(doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo'): number {
+/** Height (mm) of the plan, to-do or notes block body: bottom blocks share the full height; right blocks split what the titles and legend leave. */
+function bodyMm(doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo' | 'notes'): number {
   const { items, position } = doc.layout.blocks;
   if (position === 'bottom') return g.heightMm - g.titleMm;
   // The legend block is title + rows; the others split the rest by flex-grow, and each block's title is part of its share.
   const legendMm = items.includes('legend') ? g.titleMm + legendRows(doc).length * g.pitchMm : 0;
   const free = g.heightMm - (items.length - 1) * g.gapMm - legendMm;
   const grow = items.reduce((sum, k) => sum + (k === 'legend' ? 0 : GROW[k]), 0);
-  return (free * GROW[kind]) / grow - g.titleMm;
+  return Math.max(0, (free * GROW[kind]) / grow - g.titleMm);
+}
+
+/** Whole rows of at least `minPitchMm` that fit `bodyMm`, with the pitch stretched so the last row ends on the body's bottom edge. */
+export function linePitchMm(bodyMm: number, minPitchMm: number): { rows: number; pitchMm: number } {
+  const rows = Math.max(1, Math.floor(bodyMm / minPitchMm + 1e-6));
+  return { rows, pitchMm: bodyMm / rows };
+}
+
+function spreadLines(block: HTMLElement, doc: CalendarDocument, g: BlockGeometry, kind: 'plan' | 'todo' | 'notes'): void {
+  const { pitchMm } = linePitchMm(bodyMm(doc, g, kind), g.pitchMm);
+  block.style.setProperty('--block-pitch', `${Math.round(pitchMm * 1000) / 1000}mm`);
 }
 
 /** Pitches the plan block body can show (an estimate; the CSS clips whatever still does not fit). */
@@ -207,6 +222,7 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
       continue;
     }
     if (kind === 'todo') {
+      spreadLines(block, doc, geometry, kind);
       const body = el('div', 'block__body');
       body.append(todoBody(doc, today, todoBudget(doc, geometry)));
       const heading = el('h2', 'block__title', titleOf(kind, doc));
@@ -215,6 +231,8 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
       root.append(block);
       continue;
     }
+    // Spread the lines so the last one sits on the block's bottom edge (the legend keeps the plain pitch).
+    spreadLines(block, doc, geometry, kind);
     const body = el('div', 'block__body');
     // Real elements, not a gradient: borders keep at least one device pixel at any zoom.
     const lines = el('div', 'block__lines');

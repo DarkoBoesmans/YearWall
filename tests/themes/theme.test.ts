@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, luminance, PAPER_SWATCHES, PRESETS, themeVars } from '../../src/themes/theme';
-import { THEME_IDS } from '../../src/themes/theme';
+import { PUBLIC_HOLIDAY_COLOR } from '../../src/core/marks';
+import { createDefaultDocument } from '../../src/model/document';
+import {
+  contrastRatio,
+  defaultTheme,
+  inkFor,
+  isDarkPaper,
+  lineOver,
+  markStripe,
+  markWash,
+  mixHex,
+  paperTone,
+  PAPER_SWATCHES,
+  parseTheme,
+  PRESETS,
+  THEME_IDS,
+  themeVars,
+  type Theme,
+} from '../../src/themes/theme';
+
+const theme = (preset: Theme['preset'], extra: Partial<Theme> = {}): Theme => ({ preset, overrides: {}, monthColors: false, ...extra });
 
 describe('contrastRatio', () => {
   it('is 21 for black on white and symmetric', () => {
@@ -11,161 +30,183 @@ describe('contrastRatio', () => {
 });
 
 describe('PRESETS', () => {
+  it('lists the eight presets in the planned order', () => {
+    expect([...THEME_IDS]).toEqual(['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand']);
+    expect(THEME_IDS.map((id) => PRESETS[id].label)).toEqual(['Paper', 'Wine', 'Forest', 'Navy', 'Ochre', 'Blush', 'Spectrum', 'Sand']);
+  });
+
   for (const id of THEME_IDS) {
-    it(`${id}: ink >= 7:1, ink-soft >= 4.5:1, light presets have light paper`, () => {
-      const v = PRESETS[id].vars;
-      expect(contrastRatio(v['--color-ink'], v['--color-paper'])).toBeGreaterThanOrEqual(7);
-      expect(contrastRatio(v['--color-ink-soft'], v['--color-paper'])).toBeGreaterThanOrEqual(4.5);
-      if (PRESETS[id].screenOnly) {
-        expect(luminance(v['--color-paper'])).toBeLessThan(0.05);
-      } else {
-        expect(luminance(v['--color-paper']), 'paper luminance').toBeGreaterThanOrEqual(0.8);
-        expect(contrastRatio('#000000', v['--color-paper'])).toBeGreaterThan(15);
+    it(`${id}: ink >= 7:1, soft ink >= 4.5:1, month ink >= 4.5:1 on all twelve month colours`, () => {
+      const v = themeVars(theme(id));
+      expect(contrastRatio(v['--color-ink'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(v['--color-ink-soft'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
+      expect(PRESETS[id].months).toHaveLength(12);
+      for (const month of PRESETS[id].months) {
+        expect(contrastRatio(PRESETS[id].monthInk, month), `${month} under month ink`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it(`${id}: ink stays 4.5:1 on every mark fill on paper, and 3:1 on a month colour (stripes mix in at 30 % there)`, () => {
+      const preset = PRESETS[id];
+      const colours = [...createDefaultDocument(2027).categories.map((c) => c.color), PUBLIC_HOLIDAY_COLOR, preset.vars['--color-accent']];
+      for (const colour of colours) {
+        expect(contrastRatio(preset.vars['--color-ink'], mixHex(preset.vars['--color-paper'], colour, 0.45)), `${colour} on paper`).toBeGreaterThanOrEqual(4.5);
+        for (const month of preset.months) {
+          expect(contrastRatio(preset.monthInk, mixHex(month, colour, 0.3)), `${colour} on ${month}`).toBeGreaterThanOrEqual(3);
+        }
       }
     });
   }
 
-  it('lists eight presets, only Night is screen-only', () => {
-    expect([...THEME_IDS]).toEqual(['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']);
-    expect(THEME_IDS.filter((id) => PRESETS[id].screenOnly)).toEqual(['night']);
-    expect(PRESETS.night.vars['--color-paper']).toBe('#14161b');
-    expect(PRESETS.night.vars['--mark-tint']).toBe('35%');
-    expect(PRESETS.soft.vars['--mark-tint']).toBe('28%');
-  });
-
-  it('the new presets each have their own paper and title font', () => {
+  it('the presets have their own paper', () => {
     const papers = THEME_IDS.map((id) => PRESETS[id].vars['--color-paper']);
     expect(new Set(papers).size).toBe(papers.length);
-    expect(PRESETS.retro.vars['--font-title']).toMatch(/Rockwell/);
-    expect(PRESETS.retro.vars['--font-title']).not.toBe(PRESETS.soft.vars['--font-title']);
-    expect(PRESETS.retro.vars['--font-title']).not.toMatch(/Courier/);
-    expect(PRESETS.retro.vars['--font-title']).toMatch(/serif$/);
   });
 
-  it('only Night asks the browser for dark form controls', () => {
-    expect(PRESETS.night.vars['--color-scheme']).toBe('dark');
-    for (const id of THEME_IDS.filter((t) => t !== 'night')) expect(PRESETS[id].vars['--color-scheme']).toBe('light');
-  });
-
-  it('has the labels and the Ink greyscale marks', () => {
-    expect(THEME_IDS.map((id) => PRESETS[id].label)).toEqual(['Soft', 'Bold', 'Ink', 'Sea', 'Sunset', 'Forest', 'Retro', 'Night']);
-    expect(PRESETS.ink.vars['--marks-filter']).toBe('grayscale(1)');
-    expect(PRESETS.soft.vars['--marks-filter']).toBe('none');
-    expect(PRESETS.bold.vars['--title-weight']).toBe('900');
-    expect(PRESETS.bold.titleScale).toBe(1.15);
+  it('every preset sets the label typography tokens and a month label size', () => {
+    for (const id of THEME_IDS) {
+      const v = PRESETS[id].vars;
+      for (const name of ['--font-title', '--font-label', '--label-case', '--label-weight', '--label-tracking', '--label-stretch'] as const) {
+        expect(v[name], `${id} ${name}`).not.toBe('');
+      }
+      expect(['uppercase', 'lowercase', 'none']).toContain(v['--label-case']);
+      expect(PRESETS[id].monthLabelScale).toBeGreaterThanOrEqual(1);
+    }
   });
 });
 
 describe('themeVars', () => {
-  it('returns the preset values', () => {
-    expect(themeVars({ preset: 'sea', overrides: {}, monthColors: false, surfaces: true })).toMatchObject(PRESETS.sea.vars);
+  it('has no surface tokens and no header band colour', () => {
+    for (const id of THEME_IDS) expect(Object.keys(themeVars(theme(id))).filter((k) => k.startsWith('--surface'))).toEqual([]);
   });
 
-  it('an ink override changes only --color-ink', () => {
-    const base = themeVars({ preset: 'soft', overrides: {}, monthColors: false, surfaces: true });
-    const next = themeVars({ preset: 'soft', overrides: { ink: '#112233' }, monthColors: false, surfaces: true });
+  it('emits the preset values, the twelve month colours and the month ink', () => {
+    const v = themeVars(theme('spectrum'));
+    expect(v).toMatchObject(PRESETS.spectrum.vars);
+    PRESETS.spectrum.months.forEach((colour, i) => expect(v[`--month-${i + 1}`]).toBe(colour));
+    expect(v['--month-ink']).toBe('#FFFFFF');
+  });
+
+  it('an ink override changes the ink and what is derived from it, nothing else', () => {
+    const base = themeVars(theme('paper'));
+    const next = themeVars(theme('paper', { overrides: { ink: '#112233' } }));
     const changed = Object.keys(next).filter((k) => next[k] !== base[k]);
-    expect(changed).toEqual(['--color-ink']);
-    expect(next['--color-ink']).toBe('#112233');
+    expect(changed.sort()).toEqual(['--color-ink', '--color-ink-soft']);
   });
 
-  it('maps paper, accent and weekend overrides', () => {
-    const v = themeVars({ preset: 'soft', overrides: { paper: '#ffffff', accent: '#00aa00', weekend: '#eeeeee' }, monthColors: false, surfaces: true });
+  it('maps paper, accent and weekend overrides; a weekend variable only exists when overridden', () => {
+    expect(themeVars(theme('paper'))['--color-weekend']).toBeUndefined();
+    const v = themeVars(theme('paper', { overrides: { paper: '#ffffff', accent: '#00aa00', weekend: '#eeeeee' } }));
     expect([v['--color-paper'], v['--color-accent'], v['--color-weekend']]).toEqual(['#ffffff', '#00aa00', '#eeeeee']);
   });
-});
 
-describe('month colours', () => {
-  for (const id of THEME_IDS) {
-    it(`${id}: twelve colours, each at least 3:1 on paper`, () => {
-      const v = themeVars({ preset: id, overrides: {}, monthColors: true, surfaces: true });
-      for (let m = 1; m <= 12; m++) {
-        const colour = v[`--month-${m}`];
-        expect(colour, `--month-${m}`).toMatch(/^#[0-9a-f]{6}$/);
-        expect(contrastRatio(colour ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(3);
-      }
-    });
-  }
-
-  it('Ink months are greys', () => {
-    const v = themeVars({ preset: 'ink', overrides: {}, monthColors: true, surfaces: true });
-    for (let m = 1; m <= 12; m++) {
-      const c = (v[`--month-${m}`] ?? '').slice(1);
-      expect(c).toMatch(/^[0-9a-f]{6}$/);
-      expect(c.slice(0, 2) === c.slice(2, 4) && c.slice(2, 4) === c.slice(4, 6)).toBe(true);
-    }
+  it('colour-scheme follows the effective paper luminance', () => {
+    expect(themeVars(theme('paper'))['--color-scheme']).toBe('light');
+    expect(themeVars(theme('wine'))['--color-scheme']).toBe('dark');
+    expect(themeVars(theme('wine', { overrides: { paper: '#ffffff' } }))['--color-scheme']).toBe('light');
   });
 });
 
-describe('coloured paper', () => {
-  const paperOf = { soft: '#f6efe3', bold: '#fff7ee', sea: '#eaf3f6', ink: '#ffffff' } as const;
-  for (const [id, paper] of Object.entries(paperOf) as [keyof typeof paperOf, string][]) {
-    it(`${id}: paper ${paper}, luminance >= 0.80`, () => {
-      expect(PRESETS[id].vars['--color-paper']).toBe(paper);
-      expect(luminance(paper)).toBeGreaterThanOrEqual(0.8);
-    });
-  }
+describe('dark paper and ink', () => {
+  it('isDarkPaper is true below luminance 0.3', () => {
+    expect(['#5E1F2E', '#24402F', '#1D2F4A', '#161616'].map(isDarkPaper)).toEqual([true, true, true, true]);
+    expect(['#FFFFFF', '#EDE4D3', '#E7A9AE', '#D4A444'].map(isDarkPaper)).toEqual([false, false, false, false]);
+  });
 
-  it('offers six swatches, each light and readable under every preset ink', () => {
-    expect(PAPER_SWATCHES.map((s) => s.label)).toEqual(['White', 'Cream', 'Sage', 'Blush', 'Sky', 'Sand']);
+  it('inkFor keeps the preferred ink when it reads, else the better of near-black and cream', () => {
+    expect(inkFor('#FFFFFF', '#111111')).toBe('#111111');
+    expect(inkFor('#5E1F2E', '#111111')).toBe('#F5F1EA');
+    expect(inkFor('#FFFFFF', '#F5F1EA')).toBe('#111111');
+    expect(inkFor('#161616', '#1F1505')).toBe('#F5F1EA');
+  });
+
+  it('offers eight paper swatches and every one reads with an automatic ink', () => {
+    expect(PAPER_SWATCHES.map((s) => s.label)).toEqual(['White', 'Sand', 'Blush', 'Ochre', 'Forest', 'Navy', 'Wine', 'Black']);
     for (const { label, color } of PAPER_SWATCHES) {
-      expect(luminance(color), label).toBeGreaterThanOrEqual(0.8);
-      for (const id of THEME_IDS.filter((t) => !PRESETS[t].screenOnly)) {
-        const v = PRESETS[id].vars;
-        expect(contrastRatio(v['--color-ink'], color), `${label}/${id} ink`).toBeGreaterThanOrEqual(7);
-        expect(contrastRatio(v['--color-ink-soft'], color), `${label}/${id} soft`).toBeGreaterThanOrEqual(4.5);
-      }
+      expect(contrastRatio(inkFor(color, '#111111'), color), label).toBeGreaterThanOrEqual(7);
     }
   });
 });
 
-describe('colour surfaces', () => {
-  it('emits the three surface tokens, different from the paper for the colourful presets', () => {
-    for (const id of ['soft', 'bold', 'sea'] as const) {
-      const v = themeVars({ preset: id, overrides: {}, monthColors: false, surfaces: true });
-      expect(v['--surface-header'], id).not.toBe(v['--color-paper']);
-      expect(v['--surface-month'], id).not.toBe(v['--color-paper']);
-      expect(v['--surface-weekend'], id).toBe(v['--color-weekend']);
-    }
+describe('parseTheme', () => {
+  it('defaults to Paper without surfaces', () => {
+    expect(defaultTheme()).toEqual({ preset: 'paper', overrides: {}, monthColors: false });
+    expect(parseTheme(undefined)).toEqual({ preset: 'paper', overrides: {}, monthColors: false });
   });
 
-  it('surfaces off: header and month surfaces equal the paper, including a paper override', () => {
-    for (const id of THEME_IDS) {
-      const v = themeVars({ preset: id, overrides: { paper: '#e6efdf' }, monthColors: false, surfaces: false });
-      expect(v['--surface-header']).toBe('#e6efdf');
-      expect(v['--surface-month']).toBe('#e6efdf');
+  it('migrates the old preset ids and drops surfaces', () => {
+    const map = { soft: 'sand', bold: 'paper', ink: 'paper', sea: 'navy', sunset: 'blush', retro: 'ochre', night: 'navy', forest: 'forest' } as const;
+    for (const [old, next] of Object.entries(map)) {
+      expect(parseTheme({ preset: old, surfaces: true, monthColors: true })).toEqual({ preset: next, overrides: {}, monthColors: true });
     }
+    expect(parseTheme({ preset: 'unknown' }).preset).toBe('paper');
   });
 
-  for (const id of THEME_IDS) {
-    it(`${id}: month colours are at least 3:1 on the month surface and the header band`, () => {
-      const v = themeVars({ preset: id, overrides: {}, monthColors: true, surfaces: true });
-      for (let m = 1; m <= 12; m++) {
-        expect(contrastRatio(v[`--month-${m}`] ?? '', v['--surface-month'] ?? ''), `--month-${m}`).toBeGreaterThanOrEqual(3);
-        // The big period label sits on the header band.
-        expect(contrastRatio(v[`--month-${m}`] ?? '', v['--surface-header'] ?? ''), `--month-${m} on the header`).toBeGreaterThanOrEqual(3);
-      }
-      expect(contrastRatio(v['--color-ink'] ?? '', v['--surface-header'] ?? '')).toBeGreaterThanOrEqual(7);
-      expect(contrastRatio(v['--color-ink-soft'] ?? '', v['--surface-month'] ?? '')).toBeGreaterThanOrEqual(4.5);
-    });
-  }
+  it('keeps colour overrides and drops an unreadable ink', () => {
+    expect(parseTheme({ preset: 'wine', overrides: { paper: '#ffffff', ink: '#fefefe', accent: '#00aa00' } }).overrides).toEqual({ paper: '#ffffff', accent: '#00aa00' });
+  });
 });
 
-describe('fill labels', () => {
-  const mix = (base: string, tint: string, amount: number): string => {
-    const a = parseInt(base.slice(1), 16);
-    const b = parseInt(tint.slice(1), 16);
-    const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount);
-    return `#${((channel(16) << 16) | (channel(8) << 8) | channel(0)).toString(16).padStart(6, '0')}`;
+/** The contrast audit: every preset on its own paper and on a paper of the other tone, with and without Colour per month. */
+describe('contrast audit', () => {
+  const doc = createDefaultDocument(2027);
+  const markColours = [...doc.categories.map((c) => c.color), PUBLIC_HOLIDAY_COLOR];
+  const floors = { ink: Infinity, soft: Infinity, stripe: Infinity, wash: Infinity, monthInk: Infinity, line: Infinity, lineMonth: Infinity };
+  const lowest = (key: keyof typeof floors, value: number) => {
+    floors[key] = Math.min(floors[key], value);
+    return value;
   };
-  for (const id of THEME_IDS) {
-    it(`${id}: ink is at least 4.5:1 on every stripe the label can sit on`, () => {
-      const v = themeVars({ preset: id, overrides: {}, monthColors: false, surfaces: true });
-      const tint = Number.parseInt(v['--mark-tint'] ?? '28', 10) / 100;
-      for (const colour of [v['--color-accent'] ?? '', '#C8553D', '#3A7CA5', '#6A994E', '#8E6C8A']) {
-        const stripe = mix(v['--color-paper'] ?? '', colour, tint);
-        expect(contrastRatio(v['--color-ink'] ?? '', stripe), `${colour} stripe`).toBeGreaterThanOrEqual(4.5);
+
+  const cases = THEME_IDS.flatMap((id) => {
+    const own = PRESETS[id].vars['--color-paper'];
+    const other = isDarkPaper(own) ? '#FFFFFF' : '#161616';
+    return [own, other].flatMap((paper) => [false, true].map((monthColors) => ({ id, paper, monthColors })));
+  });
+
+  for (const { id, paper, monthColors } of cases) {
+    const name = `${id} on ${paper} (${paperTone(paper)}), Colour per month ${monthColors ? 'on' : 'off'}`;
+    it(name, () => {
+      const preset = PRESETS[id];
+      const ink = inkFor(paper, preset.vars['--color-ink']);
+      const v = themeVars(theme(id, { overrides: { paper, ink }, monthColors }));
+      const tone = paperTone(paper);
+      expect(v['--paper-tone']).toBe(tone);
+      expect(lowest('ink', contrastRatio(ink, paper)), 'ink on paper').toBeGreaterThanOrEqual(7);
+      expect(lowest('soft', contrastRatio(v['--color-ink-soft'] ?? '', paper)), 'soft ink on paper').toBeGreaterThanOrEqual(4.5);
+
+      const weekend = mixHex(paper, ink, tone === 'dark' ? 0.04 : 0.07);
+      const colours = [...markColours, preset.vars['--color-accent']];
+      const grounds = monthColors ? preset.months.map((m) => ({ ground: m, text: preset.monthInk })) : [{ ground: paper, text: ink }, { ground: weekend, text: ink }];
+      for (const { ground, text } of grounds) {
+        for (const colour of colours) {
+          const stripe = markStripe(tone, text, colour, ground, monthColors);
+          expect(lowest('stripe', contrastRatio(text, stripe)), `label ${text} on stripe ${colour} over ${ground}`).toBeGreaterThanOrEqual(4.5);
+          const wash = markWash(tone, text, colour, ground);
+          expect(lowest('wash', contrastRatio(text, wash)), `label ${text} on wash ${colour} over ${ground}`).toBeGreaterThanOrEqual(4.5);
+        }
+        if (monthColors) expect(lowest('monthInk', contrastRatio(text, ground)), `month ink on ${ground}`).toBeGreaterThanOrEqual(4.5);
+        const line = monthColors ? lineOver(text, ground) : lineOver(ink, ground);
+        expect(lowest(monthColors ? 'lineMonth' : 'line', contrastRatio(line, ground)), `line on ${ground}`).toBeGreaterThanOrEqual(1.5);
       }
     });
   }
+
+  it('reports the minimum measured value per rule', () => {
+    console.log('contrast minima', JSON.stringify(Object.fromEntries(Object.entries(floors).map(([k, x]) => [k, Math.round(x * 100) / 100]))));
+    expect(floors.ink).toBeGreaterThanOrEqual(7);
+  });
+
+  it('dark paper is one calm colour: weekend ink 4 %, wash ink 6 %, no hue in the wash', () => {
+    const v = themeVars(theme('wine'));
+    expect(v['--weekend-mix']).toBe('4%');
+    expect(v['--wash-mix']).toBe('6%');
+    expect(v['--wash-hue']).toBe('0%');
+    expect(v['--adventure-line']).toBe('var(--color-ink)');
+    expect(themeVars(theme('paper'))['--weekend-mix']).toBe('7%');
+  });
+
+  it('a custom dark paper gets the dark tone too', () => {
+    expect(themeVars(theme('paper', { overrides: { paper: '#161616', ink: '#F5F1EA' } }))['--paper-tone']).toBe('dark');
+    expect(themeVars(theme('wine', { overrides: { paper: '#FFFFFF', ink: '#111111' } }))['--paper-tone']).toBe('light');
+  });
 });

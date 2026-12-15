@@ -2,13 +2,14 @@ import { parseBlocks, type Blocks } from '../core/blocks';
 import { daysInMonth, isRealDate, type IsoDate } from '../core/dates';
 import type { Orientation, Paper, SizeMm } from '../core/paper';
 import { isValidPeriod, type Period } from '../core/period';
+import { FREQS, MAX_ICAL_EVENTS, WEEKDAYS, type IcalEvent, type IcalRule, type Weekday } from '../sources/ical';
 import { COMMUNITIES, type Community } from '../sources/school-holidays';
 import { defaultTheme, parseTheme, type Theme } from '../themes/theme';
 import { emptyHabitLog, parseHabitLog, type HabitLog } from './habits';
 import { defaultPlan, parsePlan, type YearPlan } from './plan';
 import { parseTodos, type Todo } from './todos';
 
-export const DOCUMENT_VERSION = 5;
+export const DOCUMENT_VERSION = 6;
 
 export type GridKind = 'months' | 'weeks';
 export interface Bleed { enabled: boolean; mm: number }
@@ -19,7 +20,17 @@ export type CalendarEvent =
   | { id: string; kind: 'day'; title: string; categoryId: string; date: IsoDate }
   | { id: string; kind: 'range'; title: string; categoryId: string; start: IsoDate; end: IsoDate }
   | { id: string; kind: 'yearly'; title: string; categoryId: string; month: number; day: number; sinceYear?: number };
-export interface Sources { publicHolidays: boolean; schoolHolidays: { enabled: boolean; community: Community } }
+export interface IcalSource {
+  id: string;
+  name: string;
+  categoryId: string;
+  enabled: boolean;
+  origin: { kind: 'url'; url: string } | { kind: 'file'; fileName: string };
+  events: IcalEvent[];
+  fetchedAt: string | null;
+  skippedRules: number;
+}
+export interface Sources { publicHolidays: boolean; schoolHolidays: { enabled: boolean; community: Community }; ical: IcalSource[] }
 
 export const FALLBACK_CATEGORY = 'event';
 export const EVENT_COLOR = '#6A994E';
@@ -76,7 +87,7 @@ export function createDefaultDocument(year: number, now: Date = new Date()): Cal
     theme: defaultTheme(),
     categories: structuredClone(DEFAULT_CATEGORIES),
     events: [],
-    sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' } },
+    sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' }, ical: [] },
     plan: defaultPlan(),
     habitLog: emptyHabitLog(),
     todos: [],
@@ -172,7 +183,75 @@ function parseEvents(value: unknown, categories: Category[]): CalendarEvent[] {
   return (value as unknown[]).flatMap((e) => parseEvent(e, ids) ?? []);
 }
 
-function parseSources(input: Obj, fallback: Sources): Sources {
+function parseIcalRule(value: unknown): IcalRule | undefined {
+  if (!isObject(value) || !FREQS.includes(value.freq as IcalRule['freq'])) return undefined;
+  if (!Number.isInteger(value.interval) || (value.interval as number) < 1) return undefined;
+  const rule: IcalRule = { freq: value.freq as IcalRule['freq'], interval: value.interval as number };
+  if (value.count !== undefined) {
+    if (!Number.isInteger(value.count) || (value.count as number) < 1) return undefined;
+    rule.count = value.count as number;
+  }
+  if (value.until !== undefined) {
+    if (!isRealDate(value.until)) return undefined;
+    rule.until = value.until;
+  }
+  if (value.byDay !== undefined) {
+    if (!Array.isArray(value.byDay) || value.byDay.length === 0 || !value.byDay.every((d) => WEEKDAYS.includes(d as Weekday))) return undefined;
+    rule.byDay = [...(value.byDay as Weekday[])];
+  }
+  if (value.byMonthDay !== undefined) {
+    if (!Number.isInteger(value.byMonthDay) || (value.byMonthDay as number) < 1 || (value.byMonthDay as number) > 31) return undefined;
+    rule.byMonthDay = value.byMonthDay as number;
+  }
+  return rule;
+}
+
+function parseIcalEvent(e: unknown): IcalEvent | undefined {
+  if (!isObject(e) || typeof e.uid !== 'string' || typeof e.summary !== 'string') return undefined;
+  if (!isRealDate(e.start) || !isRealDate(e.end) || e.end < e.start) return undefined;
+  if (!Array.isArray(e.exdates) || !e.exdates.every((d) => isRealDate(d))) return undefined;
+  const event: IcalEvent = { uid: e.uid, summary: e.summary, start: e.start, end: e.end, exdates: [...(e.exdates as IcalEvent['exdates'])] };
+  if (e.rule !== undefined) {
+    const rule = parseIcalRule(e.rule);
+    if (!rule) return undefined;
+    event.rule = rule;
+  }
+  return event;
+}
+
+function parseIcalOrigin(value: unknown): IcalSource['origin'] | undefined {
+  if (!isObject(value)) return undefined;
+  if (value.kind === 'file' && typeof value.fileName === 'string') return { kind: 'file', fileName: value.fileName };
+  if (value.kind === 'url' && typeof value.url === 'string' && /^https?:\/\//i.test(value.url)) return { kind: 'url', url: value.url };
+  return undefined;
+}
+
+function parseIcalSources(value: unknown, categories: Category[]): IcalSource[] {
+  if (!Array.isArray(value)) return [];
+  const ids = new Set(categories.map((c) => c.id));
+  const seen = new Set<string>();
+  const result: IcalSource[] = [];
+  for (const s of value as unknown[]) {
+    if (!isObject(s) || typeof s.id !== 'string' || s.id === '' || seen.has(s.id) || !Array.isArray(s.events)) continue;
+    const name = typeof s.name === 'string' ? s.name.trim() : '';
+    const origin = parseIcalOrigin(s.origin);
+    if (name === '' || !origin) continue;
+    seen.add(s.id);
+    result.push({
+      id: s.id,
+      name,
+      categoryId: typeof s.categoryId === 'string' && ids.has(s.categoryId) ? s.categoryId : FALLBACK_CATEGORY,
+      enabled: isBoolean(s.enabled) ? s.enabled : true,
+      origin,
+      events: (s.events as unknown[]).flatMap((e) => parseIcalEvent(e) ?? []).slice(0, MAX_ICAL_EVENTS),
+      fetchedAt: isIsoDate(s.fetchedAt) ? s.fetchedAt : null,
+      skippedRules: Number.isInteger(s.skippedRules) && (s.skippedRules as number) >= 0 ? (s.skippedRules as number) : 0,
+    });
+  }
+  return result;
+}
+
+function parseSources(input: Obj, fallback: Sources, categories: Category[]): Sources {
   const sources = section(input, 'sources');
   const school = section(sources, 'schoolHolidays');
   return {
@@ -181,6 +260,7 @@ function parseSources(input: Obj, fallback: Sources): Sources {
       enabled: isBoolean(school.enabled) ? school.enabled : fallback.schoolHolidays.enabled,
       community: isCommunity(school.community) ? school.community : fallback.schoolHolidays.community,
     },
+    ical: parseIcalSources(sources.ical, categories),
   };
 }
 
@@ -190,6 +270,7 @@ export function removeCategory(doc: CalendarDocument, categoryId: string): Calen
   const copy = structuredClone(doc);
   copy.categories = copy.categories.filter((c) => c.id !== categoryId);
   copy.events = copy.events.map((e) => (e.categoryId === categoryId ? { ...e, categoryId: FALLBACK_CATEGORY } : e));
+  copy.sources.ical = copy.sources.ical.map((s) => (s.categoryId === categoryId ? { ...s, categoryId: FALLBACK_CATEGORY } : s));
   return copy;
 }
 
@@ -240,7 +321,7 @@ export function parseDocument(input: unknown): ParseResult {
       theme: parseTheme(input.theme),
       categories,
       events: parseEvents(input.events, categories),
-      sources: parseSources(input, d.sources),
+      sources: parseSources(input, d.sources, categories),
       plan: parsePlan(input.plan),
       habitLog: parseHabitLog(input.habitLog),
       todos: parseTodos(input.todos),

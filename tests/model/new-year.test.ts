@@ -19,6 +19,17 @@ function previous(title = '2026'): CalendarDocument {
   return doc;
 }
 
+describe('createYearFrom iCal', () => {
+  it('keeps iCal sources including their events', () => {
+    const prev = previous();
+    prev.sources.ical = [{
+      id: 's1', name: 'Bins', categoryId: 'event', enabled: true, origin: { kind: 'file', fileName: 'a.ics' },
+      events: [{ uid: 'u', summary: 'Bin', start: '2026-01-05', end: '2026-01-05', exdates: [] }], fetchedAt: null, skippedRules: 0,
+    }];
+    expect(createYearFrom(prev, 2027, LATER).sources.ical).toEqual(prev.sources.ical);
+  });
+});
+
 describe('createYearFrom', () => {
   it('rolls a year-only title, keeps yearly events, drops day and past range events', () => {
     const prev = previous();
@@ -76,7 +87,7 @@ describe('createYearFrom v4 parts', () => {
   it('keeps blocks, theme and plan structure; clears texts, notes and habit log', () => {
     const prev = previous();
     prev.layout.blocks = { items: ['todo'], position: 'bottom', size: 's', lines: 'normal' };
-    prev.theme = { preset: 'ink', overrides: { accent: '#112233' }, monthColors: true, surfaces: true };
+    prev.theme = { preset: 'wine', overrides: { accent: '#112233' }, monthColors: true };
     prev.plan.title = 'My year';
     prev.plan.goal = { label: 'Dream', text: 'Run a marathon', show: false };
     prev.plan.adventures = { label: 'Trips', show: true, slots: 8, items: [{ id: 'a', title: 'Spain' }] };

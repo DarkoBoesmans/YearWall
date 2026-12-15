@@ -5,7 +5,7 @@ import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodOptionLabel } from '../core/period';
 import { blockArea, blockMetrics } from '../core/blocks';
-import { dayScaleOf, themeVars, titleScaleOf } from '../themes/theme';
+import { dayScaleOf, PRESETS, themeVars, titleScaleOf } from '../themes/theme';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
@@ -19,13 +19,32 @@ const COMPACT_CELL_MM = 8;
 
 const tenth = (value: number): number => Math.round(value * 10) / 10;
 
-/** Label rail and label row (mm) plus the given header height: A1 sizes scaled to the paper, with floors for A4. */
-export function chromeMm(scale: number, headerMm: number): { headerMm: number; labelColumnMm: number; labelRowMm: number } {
+/** The label track that carries the month names: they grow the column (rail) or the row, the other stays as small as its initials need. */
+export type MonthAxis = 'column' | 'row' | 'both';
+
+/**
+ * Label rail and label row (mm) plus the given header height: A1 sizes scaled to the paper, with floors for A4.
+ * `monthLabelScale` is the preset's month name size; the track that holds the names (`axis`) grows with it so big names fit without clipping.
+ */
+export function chromeMm(scale: number, headerMm: number, monthLabelScale = 1, axis: MonthAxis = 'both'): { headerMm: number; labelColumnMm: number; labelRowMm: number } {
+  const column = axis === 'row' ? 1 : monthLabelScale;
+  const row = axis === 'column' ? 1 : monthLabelScale;
   return {
     headerMm,
-    labelColumnMm: tenth(Math.max(7, LABEL_COLUMN_MM * scale)),
-    labelRowMm: tenth(Math.max(4, LABEL_ROW_MM * scale)),
+    labelColumnMm: tenth(Math.max(7, LABEL_COLUMN_MM * scale) * column),
+    labelRowMm: tenth(Math.max(4, LABEL_ROW_MM * scale) * row),
   };
+}
+
+/** Where the month names sit: the rail (column) in landscape month rows and portrait weeks, the label row otherwise. */
+function monthAxisOf(doc: CalendarDocument): MonthAxis {
+  const portrait = usesWeeks(doc) ? weekOrientation(doc) === 'portrait' : doc.poster.orientation === 'landscape';
+  return portrait ? 'column' : 'row';
+}
+
+function chromeOf(doc: CalendarDocument, headerMm: number) {
+  const { paper, orientation } = doc.poster;
+  return chromeMm(paperScale(paper, orientation), headerMm, PRESETS[doc.theme.preset].monthLabelScale, monthAxisOf(doc));
 }
 
 /** Title size (mm) and header height (mm) for a document, both from the title block. */
@@ -65,7 +84,7 @@ function reservedMm(doc: CalendarDocument): { reservedWidthMm: number; reservedH
 function fitWeekCell(doc: CalendarDocument, segments: WeekGrid[]): SizeMm {
   const { paper, orientation, marginMm } = doc.poster;
   const { columns, rows } = weekGridShape(segments, weekOrientation(doc));
-  const chrome = chromeMm(paperScale(paper, orientation), headerOf(doc).headerMm);
+  const chrome = chromeOf(doc, headerOf(doc).headerMm);
   const portrait = weekOrientation(doc) === 'portrait';
   return fitCells({
     page: pageSize(paper, orientation),
@@ -121,7 +140,7 @@ export function fittedCell(doc: CalendarDocument): SizeMm {
     columns,
     rows,
     gutterMm: doc.layout.gutterMm,
-    ...chromeMm(paperScale(paper, orientation), headerOf(doc).headerMm),
+    ...chromeOf(doc, headerOf(doc).headerMm),
     ...reservedMm(doc),
   });
 }
@@ -136,7 +155,7 @@ export function renderPoster(
   const { columns, rows } = shapeOf(doc);
   const scale = paperScale(paper, orientation);
   const { titleMm, headerMm } = headerOf(doc);
-  const chrome = chromeMm(scale, headerMm);
+  const chrome = chromeOf(doc, headerMm);
   const cell = clampCells(doc.layout.cell, fittedCell(doc));
 
   const { sheet, trimOffsetMm } = sheetSize(paper, orientation, doc.poster.bleed, doc.poster.cropMarks);
@@ -177,11 +196,7 @@ export function renderPoster(
     ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors)
     : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors);
 
-  if (periodLabel !== '') {
-    const period = el('p', 'poster__period', periodLabel);
-    if (doc.theme.monthColors && doc.poster.period.kind === 'month') period.style.setProperty('--month-color', `var(--month-${doc.poster.period.index})`);
-    header.append(period);
-  }
+  if (periodLabel !== '') header.append(el('p', 'poster__period', periodLabel));
 
   const trim = el('div', 'poster__trim');
   const body = el('div', `poster__body poster__body--${doc.layout.blocks.position}`);

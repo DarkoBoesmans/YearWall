@@ -60,6 +60,7 @@ export function mountEditor(
   onChange: (update: DocUpdate) => void,
   onPrint: () => void,
   onPrintSet: (split: SplitKind) => void = () => {},
+  onImport: (file: File) => void = () => {},
 ): EditorHandle {
   let current = structuredClone(doc);
   const widthHint = hintNode();
@@ -148,7 +149,7 @@ export function mountEditor(
   const blocksPanel = mountBlocksPanel(doc, emit);
   const planPanel = mountPlanPanel(doc, emit);
   const themePanel = mountThemePanel(doc, emit);
-  const exportPanel = mountExportPanel(doc, emit, onPrint, onPrintSet);
+  const exportPanel = mountExportPanel(doc, emit, onPrint, onPrintSet, onImport);
   form.append(heading, settings, layoutPanel.root, blocksPanel.root, planPanel.root, themePanel.root, exportPanel.root);
   const dataPanel = mountDataPanel(form, doc, emit);
 

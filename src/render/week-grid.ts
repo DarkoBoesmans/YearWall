@@ -4,6 +4,7 @@ import type { DayMark } from '../core/marks';
 import type { Orientation } from '../core/paper';
 import { buildWeekSegments, type WeekCell, type WeekGrid } from '../core/week-grid';
 import type { CalendarDocument } from '../model/document';
+import { applyMonthGround } from './ground';
 import { renderMarks } from './marks';
 
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -53,6 +54,7 @@ function renderCell(
     return node;
   }
   node.dataset['date'] = cell.date;
+  if (monthColors) applyMonthGround(node, cell.month);
   if (cell.date === today) node.classList.add('week-grid__cell--today');
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     if (cell.edges[side]) node.classList.add(`week-grid__cell--edge-${orientation === 'portrait' ? side : TRANSPOSED[side]}`);
@@ -64,9 +66,7 @@ function renderCell(
   }
   node.append(el('span', 'week-grid__day', String(cell.day)));
   if (cell.isMonthStart) {
-    const tag = el('span', 'week-grid__month', MONTH_SHORT[cell.month - 1] ?? '');
-    if (monthColors) tag.style.setProperty('--month-color', monthColor(cell.month));
-    node.append(tag);
+    node.append(el('span', 'week-grid__month', MONTH_SHORT[cell.month - 1] ?? ''));
   }
   const dayMarks = marks.get(cell.date);
   if (dayMarks && dayMarks.length > 0) {
@@ -89,21 +89,11 @@ function dominantMonth(line: WeekCell[]): number {
   return best;
 }
 
-const monthColor = (month: number): string => `var(--month-${month})`;
-
 function renderRail(grid: WeekGrid, line: number, monthColors: boolean): HTMLElement {
   const rail = el('div', 'week-grid__rail');
   const label = grid.monthLabels.find((l) => l.line === line);
-  if (label) {
-    const name = el('span', 'week-grid__rail-label', MONTH_SHORT[label.month - 1] ?? '');
-    if (monthColors) name.style.setProperty('--month-color', monthColor(label.month));
-    rail.append(name);
-  }
-  const month = dominantMonth(grid.lines[line] ?? []);
-  if (monthColors && month > 0) {
-    rail.classList.add('week-grid__rail--month');
-    rail.style.setProperty('--month-color', monthColor(month));
-  }
+  if (label) rail.append(el('span', 'week-grid__rail-label', MONTH_SHORT[label.month - 1] ?? ''));
+  if (monthColors) applyMonthGround(rail, dominantMonth(grid.lines[line] ?? []));
   return rail;
 }
 

@@ -1,0 +1,29 @@
+/* Colour per month: an element on its month's colour (--ground, set inline) reads in the month ink; lines are that ink at 40 %.
+   Day cells, month names and rails all use it, so a month is one solid block in both grids. */
+.month-ground {
+  --color-ink: var(--month-ink);
+  --color-ink-soft: color-mix(in srgb, var(--month-ink) 70%, transparent);
+  --color-line: color-mix(in srgb, var(--month-ink) 40%, transparent);
+  /* A stripe on a colour block is mixed in a little less, so the ink on it still reads. */
+  --mark-tint: var(--mark-tint-month);
+  --mark-lift: var(--month-ink);
+  color: var(--color-ink);
+}
+
+/* Months stay apart: a strip of paper between one month block and the next, drawn inside the first cell of each month
+   so the tracks keep their size. Weeks: at the month step lines. Month rows: along the row (landscape) or column (portrait). */
+.year-grid--landscape .year-grid__cell.month-ground,
+.year-grid--landscape .year-grid__label--row.month-ground {
+  box-shadow: inset 0 var(--month-gap) 0 0 var(--color-paper);
+}
+
+.year-grid--portrait .year-grid__cell.month-ground,
+.year-grid--portrait .year-grid__label--column.month-ground {
+  box-shadow: inset var(--month-gap) 0 0 0 var(--color-paper);
+}
+
+.week-grid__cell.month-ground {
+  box-shadow:
+    inset 0 var(--edge-top, 0) 0 0 var(--color-paper),
+    inset var(--edge-left, 0) 0 0 0 var(--color-paper);
+}

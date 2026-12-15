@@ -5,18 +5,28 @@
   --color-ink: #2b2a28;
   --color-ink-soft: #6b665f;
   --color-line: #d9d5cd;
-  --color-weekend: #f1eee8;
   --color-accent: #c8553d;
   --color-today: #e8dcc4;
-  --surface-header: var(--color-paper);
-  --surface-month: var(--color-paper);
-  --surface-weekend: var(--color-weekend);
   /* Theme hooks: the poster's inline custom properties (themeVars) override these per preset. */
   --font-title: var(--font-display);
   --title-weight: 400;
-  --marks-filter: none;
-  --mark-tint: 28%;
-  --mark-wash: 14%;
+  --font-label: var(--font-body);
+  --label-case: none;
+  --label-weight: 400;
+  --label-tracking: 0.02em;
+  --label-stretch: normal;
+  --month-label-scale: 1;
+  --month-ink: #fff;
+  /* Set per paper tone by themeVars; these are the light-paper values. */
+  --paper-tone: light;
+  --weekend-mix: 7%;
+  --mark-keep: 100%;
+  --mark-lift: var(--color-ink);
+  --mark-tint: 40%;
+  --mark-tint-month: 25%;
+  --wash-hue: 100%;
+  --wash-mix: 18%;
+  --adventure-line: var(--color-accent);
   --day-scale: 1;
   --color-desk: #e9e6e0;
 
@@ -38,6 +48,5 @@
   --color-error: #8a3b2e;
   --control-height: 2.5rem;
 
-  --line-width: 0.3mm;
   --line-month: 0.8mm;
 }

@@ -3,6 +3,7 @@ import { buildMonthGrid, type GridCell, type YearGrid } from '../core/grid';
 import type { DayMark } from '../core/marks';
 import { periodMonths } from '../core/period';
 import type { CalendarDocument } from '../model/document';
+import { applyMonthGround } from './ground';
 import { renderMarks, type LineEdges } from './marks';
 
 function el(tag: string, className: string, text?: string): HTMLElement {
@@ -18,8 +19,10 @@ function renderCell(
   marks: DayMark[] | undefined,
   edges: LineEdges,
   open: { top: boolean; left: boolean },
+  monthColors: boolean,
 ): HTMLElement {
   const node = el('div', 'year-grid__cell');
+  if (monthColors) applyMonthGround(node, cell.month);
   if (cell.date === null) {
     node.classList.add('year-grid__cell--empty');
     return node;
@@ -42,12 +45,10 @@ export function monthRowsGrid(doc: CalendarDocument): YearGrid {
   return buildMonthGrid(doc.year, periodMonths(doc.poster.period), doc.poster.orientation);
 }
 
-/** A month label (row in landscape, column in portrait) takes its month's colour; the strip beside it is drawn in CSS. */
-function colourLabel(label: HTMLElement, month: number | undefined): HTMLElement {
-  if (month !== undefined && month > 0) {
-    label.classList.add('year-grid__label--month');
-    label.style.setProperty('--month-color', `var(--month-${month})`);
-  }
+/** A month name (row in landscape, column in portrait): always marked, so the month label scale applies; coloured when on. */
+function monthLabel(label: HTMLElement, month: number | undefined, monthColors: boolean): HTMLElement {
+  label.classList.add('year-grid__label--month');
+  if (monthColors && month !== undefined) applyMonthGround(label, month);
   return label;
 }
 
@@ -57,25 +58,25 @@ export function renderMonthRows(
   marks: Map<IsoDate, DayMark[]>,
   monthColors = false,
 ): HTMLElement {
-  const yearGrid = el('div', 'year-grid');
+  const yearGrid = el('div', `year-grid year-grid--${grid.orientation}`);
   const corner = el('div', 'year-grid__corner');
   corner.setAttribute('aria-hidden', 'true');
   yearGrid.append(corner);
   const portrait = grid.orientation === 'portrait';
   grid.columnLabels.forEach((label, j) => {
     const node = el('div', 'year-grid__label year-grid__label--column', label);
-    yearGrid.append(monthColors && portrait ? colourLabel(node, grid.rows[0]?.[j]?.month) : node);
+    yearGrid.append(portrait ? monthLabel(node, grid.rows[0]?.[j]?.month, monthColors) : node);
   });
   grid.rows.forEach((row, i) => {
     const rowLabel = el('div', 'year-grid__label year-grid__label--row', grid.rowLabels[i] ?? '');
-    yearGrid.append(monthColors && !portrait ? colourLabel(rowLabel, row[0]?.month) : rowLabel);
+    yearGrid.append(portrait ? rowLabel : monthLabel(rowLabel, row[0]?.month, monthColors));
     row.forEach((c, j) => {
       // A neighbour that is not a real day (30 Feb) has no line, so this cell draws its own.
       const open = { top: grid.rows[i - 1]?.[j]?.date === null, left: row[j - 1]?.date === null };
       const edges = portrait
         ? { lineStart: i === 0, lineEnd: grid.rows[i + 1]?.[j]?.date == null, vertical: true }
         : { lineStart: j === 0, lineEnd: row[j + 1]?.date == null };
-      yearGrid.append(renderCell(c, today, c.date === null ? undefined : marks.get(c.date), edges, open));
+      yearGrid.append(renderCell(c, today, c.date === null ? undefined : marks.get(c.date), edges, open, monthColors));
     });
   });
   return yearGrid;

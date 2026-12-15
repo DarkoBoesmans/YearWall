@@ -1,4 +1,4 @@
-/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone, window, Event */
+/* global process, console, document, getComputedStyle, setTimeout, fetch, localStorage, structuredClone, window, Event, Image, Buffer */
 // Real-browser check: screenshots, persistence, long title, print emulation, 1-page PDFs.
 // Usage: npm run check:print   (starts its own Vite dev server; --bypass-lock lets it run next to another one)
 // One-time setup: npx playwright install chromium
@@ -597,27 +597,45 @@ try {
   await shoot(v3({ poster: { paper: 'A4', orientation: 'portrait' }, grid: 'weeks' }), 'a4-weeks.png');
   await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'blocks-right.png');
   await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'l' } }), 'blocks-bottom-a4.png');
-  await shoot(v4({ theme: { preset: 'bold', overrides: {}, monthColors: false } }), 'theme-bold.png');
   const a1 = { poster: { paper: 'A1', orientation: 'landscape' } };
-  await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-soft.png');
-  await shoot(v4({ ...a1, theme: { preset: 'bold', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-bold.png');
-  await shoot(v4({ ...a1, theme: { preset: 'sea', overrides: {}, monthColors: true, surfaces: true } }), 'surfaces-sea.png');
-  await shoot(v4({ ...a1, theme: { preset: 'soft', overrides: { paper: '#e6efdf' }, monthColors: false, surfaces: false } }), 'surfaces-off-sage.png');
+  const themeDoc = (id, extra = {}, monthColors = id === 'spectrum') => v4({ ...a1, ...extra, theme: { preset: id, overrides: {}, monthColors } });
+  await shoot(themeDoc('spectrum', { grid: 'weeks' }), 'theme-spectrum-weeks.png');
+  await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-spectrum-weeks-poster.png` });
+  await shoot(themeDoc('wine', { poster: { paper: 'A4', orientation: 'portrait' } }), 'theme-wine-a4.png');
+  await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-wine-a4-poster.png` });
+  await shoot(themeDoc('spectrum', { poster: { paper: 'A4', orientation: 'portrait' } }), 'theme-spectrum-a4.png');
   await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-panel-swatches.png` });
   await shoot(v4({ poster: { paper: 'A1', orientation: 'landscape' } }), 'polish-a1.png');
   await shoot(v4({ poster: { paper: 'A4', orientation: 'portrait' }, blocks: { position: 'bottom', size: 'm', lines: 'wide' } }), 'polish-a4.png');
-  // all 8 presets as small tiles in one image
+  // all 8 presets as small tiles in one image; each at its own default, plus a Colour per month variant
   const tiles = [];
-  for (const id of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
-    await shoot(v4({ ...a1, theme: { preset: id, overrides: {}, monthColors: id !== 'ink', surfaces: true } }), `theme-${id}.png`);
-    tiles.push(await shotPage.locator('.poster').screenshot());
-    if (id === 'night') {
+  for (const id of ['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand']) {
+    await shoot(themeDoc(id), `theme-${id}.png`);
+    tiles.push(await shotPage.locator('.poster').screenshot({ path: `${OUT}/theme-${id}-poster.png` }));
+    if (id === 'sand') {
       await shotPage.setViewportSize({ width: 1400, height: 3200 });
       await shotPage.locator('.theme-panel').screenshot({ path: `${OUT}/theme-picker.png` });
       await shotPage.setViewportSize({ width: 1400, height: 900 });
     }
+    if (id !== 'spectrum') await shoot(themeDoc(id, {}, true), `theme-${id}-months.png`);
   }
-  await shoot(v4({ theme: { preset: 'ink', overrides: {}, monthColors: false } }), 'theme-ink.png');
+  // month names follow the preset's size and are never clipped (label column / row grow with it)
+  const monthLabels = () =>
+    shotPage.evaluate(() => {
+      const labels = [...document.querySelectorAll('.year-grid__label--month, .week-grid__rail-label')];
+      const clipped = labels.filter((l) => {
+        const box = l.closest('.year-grid__label, .week-grid__rail');
+        return l.scrollWidth > box.clientWidth + 1 || l.getBoundingClientRect().height > box.clientHeight + 1;
+      }).length;
+      return { size: parseFloat(getComputedStyle(labels[0]).fontSize), clipped, count: labels.length };
+    });
+  const labelSizes = {};
+  for (const [id, extra] of [['paper', {}], ['ochre', {}], ['blush', {}], ['spectrum', {}], ['spectrum', { grid: 'weeks' }], ['ochre', { poster: { paper: 'A4', orientation: 'portrait' } }], ['blush', { poster: { paper: 'A4', orientation: 'portrait' } }]]) {
+    await shoot(themeDoc(id, extra), `theme-label-probe.png`);
+    labelSizes[`${id}${extra.grid ?? ''}${extra.poster ? '-a4' : ''}`] = await monthLabels();
+  }
+  check('month labels: Ochre/Blush/Spectrum render 1.6x the Paper size on A1', ['ochre', 'blush', 'spectrum'].every((id) => Math.abs(labelSizes[id].size / labelSizes.paper.size - 1.6) < 0.05), JSON.stringify(labelSizes));
+  check('month labels: none clipped in any big-label preset (months, weeks, A1 and A4)', Object.values(labelSizes).every((l) => l.count > 0 && l.clipped === 0), JSON.stringify(labelSizes));
   const gridPage = await browser.newPage({ viewport: { width: 1600, height: 640 }, deviceScaleFactor: 2 });
   await gridPage.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;background:#888">${tiles.map((t) => `<img style="width:100%" src="data:image/png;base64,${t.toString('base64')}">`).join('')}</body>`);
   await gridPage.screenshot({ path: `${OUT}/theme-grid.png` });
@@ -797,6 +815,24 @@ try {
     check(`notes ${paper} ${orientation} ${position}: text height is a whole number of lines`, Math.abs(lines.ratio - Math.round(lines.ratio)) < 0.02 && Math.round(lines.ratio) >= 1, JSON.stringify(lines));
   }
 
+  // ruled lines fill their block: the last whole line's bottom sits on the block body's bottom edge (within 0.5 mm)
+  for (const [paper, orientation, position, size, lines] of [['A4', 'portrait', 'bottom', 'm', 'wide'], ['A1', 'landscape', 'right', 'm', 'normal']]) {
+    await seed(v4({ poster: { paper, orientation }, blocks: { position, size, lines } }));
+    const gaps = await page.evaluate(() =>
+      [...document.querySelectorAll('.poster__blocks .block')].flatMap((block) => {
+        const rows = [...block.querySelectorAll('.block__line, .todo__row')];
+        const body = block.querySelector('.block__body');
+        if (rows.length === 0 || !body) return [];
+        const pitchMm = parseFloat(block.style.getPropertyValue('--block-pitch'));
+        const bodyBox = body.getBoundingClientRect();
+        const first = rows[0].getBoundingClientRect();
+        const mmPerPx = pitchMm / first.height;
+        const last = Math.max(...rows.map((r) => r.getBoundingClientRect().bottom).filter((b) => b <= bodyBox.bottom + 0.5));
+        return [{ block: block.className, gapMm: (bodyBox.bottom - last) * mmPerPx }];
+      }));
+    check(`lines fill the block ${paper} ${orientation} ${position}: last line within 0.5 mm of the bottom`, gaps.length >= 2 && gaps.every((g) => Math.abs(g.gapMm) <= 0.5), JSON.stringify(gaps));
+  }
+
   // short bottom blocks: habits and Done today stay inside the plan block
   for (const [paper, orientation] of [['A4', 'landscape'], ['A4', 'portrait']]) {
     await seed(v4({ poster: { paper, orientation }, blocks: { position: 'bottom', size: 's' }, plan: fullPlan }));
@@ -886,8 +922,8 @@ try {
   await page.emulateMedia({ media: null });
 
   // themes: each preset prints 1 page and its paper colour is applied to the trim
-  for (const preset of ['soft', 'bold', 'ink', 'sea', 'sunset', 'forest', 'retro', 'night']) {
-    await seed(v4({ theme: { preset, overrides: {}, monthColors: false } }));
+  for (const preset of ['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand']) {
+    await seed(v4({ theme: { preset, overrides: {}, monthColors: preset === 'spectrum' } }));
     const paper = await page.evaluate(() => {
       const probe = document.createElement('div');
       probe.style.background = getComputedStyle(document.querySelector('.poster')).getPropertyValue('--color-paper').trim();
@@ -903,22 +939,77 @@ try {
     check(`theme ${preset}: PDF 1 page`, info.pages === 1, `${info.pages} page(s)`);
   }
 
-  // Night is screen-only: Print poster and Print set ask first; cancelling prints nothing
-  await seed(v4({ theme: { preset: 'night', overrides: {}, monthColors: false, surfaces: true } }));
-  for (const [answer, expected] of [[false, 0], [true, 2]]) {
-    const asked = await page.evaluate(([ok]) => {
+  // Dark paper prints without a question: Print poster and Print set go straight to the browser dialog
+  await seed(v4({ theme: { preset: 'wine', overrides: {}, monthColors: false } }));
+  {
+    await page.evaluate(() => {
       window.__prints = 0;
       window.__confirms = [];
       window.print = () => { window.__prints += 1; };
-      window.confirm = (m) => { window.__confirms.push(m); return ok; };
-      return true;
-    }, [answer]);
+      window.confirm = (m) => { window.__confirms.push(m); return false; };
+    });
     await page.click('button:has-text("Print poster")');
     await page.click('button:has-text("Print set")');
     const r = await page.evaluate(() => ({ prints: window.__prints, confirms: window.__confirms }));
-    check(`Night print (confirm ${answer}): ${expected === 0 ? 'nothing printed' : 'both printed'}, asked twice`,
-      asked && r.prints === expected && r.confirms.length === 2 && r.confirms[0].startsWith('Night is made for screens'), JSON.stringify(r));
+    check('Wine print: both go to the print dialog without a confirm', r.prints === 2 && r.confirms.length === 0, JSON.stringify(r));
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  }
+  check('Wine: dark paper note shown, Colour surfaces gone', (await page.locator('.theme-panel__note').isVisible()) && (await page.getByLabel('Colour surfaces').count()) === 0);
+
+  // one sheet: no header band, and Colour per month makes each month a solid block
+  await seed(v4({ theme: { preset: 'spectrum', overrides: {}, monthColors: true } }));
+  {
+    const look = await page.evaluate(() => {
+      const probe = (css) => {
+        const p = document.createElement('div');
+        p.style.background = css;
+        document.body.append(p);
+        const c = getComputedStyle(p).backgroundColor;
+        p.remove();
+        return c;
+      };
+      const poster = document.querySelector('.poster');
+      const v = (n) => getComputedStyle(poster).getPropertyValue(n).trim();
+      const bg = (sel) => getComputedStyle(document.querySelector(sel)).backgroundColor;
+      const jan = [...document.querySelectorAll('.year-grid__cell[data-date$="-01-05"], .year-grid__cell[data-date$="-01-06"]')].find((c) => !c.classList.contains('year-grid__cell--weekend'));
+      const mar = [...document.querySelectorAll('.year-grid__cell[data-date$="-03-03"]')][0];
+      const label = [...document.querySelectorAll('.year-grid__label--row')][0];
+      const header = document.querySelector('.poster__header');
+      const trim = document.querySelector('.poster__trim');
+      return {
+        jan: getComputedStyle(jan).backgroundColor, month1: probe(v('--month-1')),
+        mar: getComputedStyle(mar).backgroundColor, month3: probe(v('--month-3')),
+        label: getComputedStyle(label).backgroundColor, janInk: getComputedStyle(jan).color, monthInk: probe(v('--month-ink')),
+        header: getComputedStyle(header).backgroundColor, trimImage: getComputedStyle(trim).backgroundImage, bleedless: bg('.poster__trim'),
+      };
+    });
+    check('Colour per month: a weekday cell in January is month 1', look.jan === look.month1, `${look.jan} vs ${look.month1}`);
+    check('Colour per month: a cell in March is month 3', look.mar === look.month3, `${look.mar} vs ${look.month3}`);
+    check('Colour per month: the January label cell is month 1, text in the month ink', look.label === look.month1 && look.janInk === look.monthInk, JSON.stringify(look));
+    check('no header band: the header is transparent and the trim has no gradient', look.header === 'rgba(0, 0, 0, 0)' && look.trimImage === 'none', JSON.stringify(look));
+    await page.emulateMedia({ media: 'print' });
+    const printed = await page.evaluate(() => {
+      const jan = [...document.querySelectorAll('.year-grid__cell[data-date$="-01-05"], .year-grid__cell[data-date$="-01-06"]')].find((c) => !c.classList.contains('year-grid__cell--weekend'));
+      return getComputedStyle(jan).backgroundColor;
+    });
+    check('Colour per month survives print', printed === look.month1, printed);
+    await page.emulateMedia({ media: null });
+    // weeks grid: both a January day and the rail take the month colour
+    await seed(v4({ grid: 'weeks', theme: { preset: 'spectrum', overrides: {}, monthColors: true } }));
+    const weeks = await page.evaluate(() => {
+      const probe = (css) => {
+        const p = document.createElement('div');
+        p.style.background = css;
+        document.body.append(p);
+        const c = getComputedStyle(p).backgroundColor;
+        p.remove();
+        return c;
+      };
+      const v = (n) => getComputedStyle(document.querySelector('.poster')).getPropertyValue(n).trim();
+      const day = [...document.querySelectorAll('.week-grid__cell[data-date$="-02-10"]')][0];
+      return { day: getComputedStyle(day).backgroundColor, month2: probe(v('--month-2')) };
+    });
+    check('Colour per month (weeks): a February day is month 2', weeks.day === weeks.month2, `${weeks.day} vs ${weeks.month2}`);
   }
 
   // poster actions: tick a to-do on the poster, edit the title through the editor, reload (Review Focus 1)
@@ -947,18 +1038,17 @@ try {
   await page.check('[name=orientation][value=portrait]');
   check('paper readout updates on an orientation change', (await readoutText()) === 'A4 · 210 × 297 mm', await readoutText());
 
-  // migration: a real v4 doc (no blocks.lines, no theme.surfaces) opens as v5 with the defaults
-  const v4doc = v4({ theme: { preset: 'soft', overrides: {}, monthColors: false } });
+  // migration: a real v4 doc (no blocks.lines) with the old Soft theme opens as v6: Sand, no surfaces
+  const v4doc = v4({ theme: { preset: 'soft', overrides: {}, monthColors: false, surfaces: false } });
   v4doc.version = 4;
   delete v4doc.layout.blocks.lines;
-  delete v4doc.theme.surfaces;
   await seed(v4doc);
   check('v4 seed: Line spacing defaults to Normal', await page.locator('[name=lines][value=normal]').isChecked());
-  check('v4 seed: Colour surfaces defaults on', await page.getByLabel('Colour surfaces').isChecked());
+  check('v4 seed: Soft becomes Sand and Colour surfaces is gone', await page.locator('[name=theme-preset][value=sand]').isChecked() && (await page.getByLabel('Colour surfaces').count()) === 0);
   await page.fill(TITLE, 'Migrated');
   await page.waitForTimeout(400);
   const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
-  check('v4 seed: saved back as version 5 with lines and surfaces', migrated.version === 5 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.surfaces === true, `v${migrated.version} ${migrated.layout?.blocks?.lines} ${migrated.theme?.surfaces}`);
+  check('v4 seed: saved back as version 6 with lines, Sand and no surfaces', migrated.version === 6 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.preset === 'sand' && !('surfaces' in migrated.theme), `v${migrated.version} ${migrated.layout?.blocks?.lines} ${JSON.stringify(migrated.theme)}`);
 
   // equal white space (phase 4b): trim -> title cap top, grid left, content right, content bottom, all within 0.5 mm of the margin
   for (const paper of ['A4', 'A1']) {
@@ -1034,6 +1124,172 @@ try {
       await page.emulateMedia({ media: null });
       check(`to-do rows ${name} (${label}): every row and box lies inside the block`, todo.rows > 0 && todo.rowsIn && todo.boxesIn, JSON.stringify(todo));
     }
+  }
+
+  // Capture host: the wallpaper hides editor-only UI like print does, but keeps today's highlight
+  await seed(v4({ blocks: { position: 'right', size: 'm', items: ['plan', 'todo', 'notes', 'legend'] }, plan: { tracking: true } }));
+  {
+    const capture = await page.evaluate(() => {
+      const visible = (e) => getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-100000px;top:0;';
+      const clone = document.querySelector('.poster').cloneNode(true);
+      clone.classList.add('poster--capture');
+      host.append(clone);
+      document.body.append(host);
+      const out = {
+        buttons: [...clone.querySelectorAll('button')].filter(visible).length,
+        todoList: [...clone.querySelectorAll('.todo__list')].filter(visible).length,
+        today: clone.querySelectorAll('.year-grid__cell--today').length > 0 && getComputedStyle(clone.querySelector('.year-grid__cell--today')).outlineStyle !== 'none',
+      };
+      host.remove();
+      return out;
+    });
+    check('capture host: no visible button and no visible .todo__list', capture.buttons === 0 && capture.todoList === 0, JSON.stringify(capture));
+    check("capture host: today's highlight is kept", capture.today, JSON.stringify(capture));
+  }
+
+  // PNG wallpaper: exact size, opaque, corners take the paper colour, the poster sits in the middle
+  const wallpaper = async (label, file, pick) => {
+    if (pick) await pick();
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('button:has-text("Download PNG")')]);
+    const path = `${OUT}/${file}`;
+    await download.saveAs(path);
+    const bytes = readFileSync(path);
+    const signature = bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
+    const size = { w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) };
+    const paperColour = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.background = getComputedStyle(document.querySelector('.poster')).getPropertyValue('--color-paper').trim();
+      document.body.append(probe);
+      const rgb = getComputedStyle(probe).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
+      probe.remove();
+      return rgb;
+    });
+    const pixels = await page.evaluate(async (b64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${b64}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+      return { corner: at(0, 0), far: at(image.width - 1, image.height - 1), centre: at(Math.floor(image.width / 2), Math.floor(image.height / 2)) };
+    }, bytes.toString('base64'));
+    return { label, path, signature, size, paperColour, ...pixels };
+  };
+  const wallpaperChecks = (r, w, h) => {
+    const near = (px) => px[3] === 255 && px.slice(0, 3).every((v, i) => Math.abs(v - r.paperColour[i]) <= 2);
+    check(`wallpaper ${r.label}: a PNG of exactly ${w}x${h}`, r.signature && r.size.w === w && r.size.h === h, JSON.stringify(r.size));
+    check(`wallpaper ${r.label}: centre pixel is not transparent`, r.centre[3] === 255, JSON.stringify(r.centre));
+    check(`wallpaper ${r.label}: corner pixels equal the paper colour`, near(r.corner) && near(r.far), `${JSON.stringify(r.corner)} ${JSON.stringify(r.far)} vs ${JSON.stringify(r.paperColour)}`);
+  };
+  for (const [preset, file] of [['paper', 'p5-wallpaper-1920.png'], ['wine', 'p5-wallpaper-wine-1920.png']]) {
+    await seed(v4({ theme: { preset, overrides: {}, monthColors: false } }));
+    wallpaperChecks(await wallpaper(preset, file), 1920, 1080);
+  }
+  await seed(v4({ theme: { preset: 'paper', overrides: {}, monthColors: false } }));
+  await page.check('[name=wallpaperSize][value=custom]');
+  await page.fill('[name=width]', '1000');
+  await page.fill('[name=height]', '1000');
+  wallpaperChecks(await wallpaper('custom 1000x1000', 'p5-wallpaper-custom.png'), 1000, 1000);
+
+  for (const [w, h] of [[2560, 1440], [3840, 2160]]) {
+    await seed(v4({ theme: { preset: 'paper', overrides: {}, monthColors: false } }));
+    wallpaperChecks(await wallpaper(`preset ${w}x${h}`, `p5-wallpaper-${w}.png`, () => page.check(`[name=wallpaperSize][value="${w}x${h}"]`)), w, h);
+  }
+
+  // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)
+  {
+    const cal = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
+    cal.on('pageerror', (e) => errors.push(e.message));
+    await cal.goto(URL);
+    const wasteDate = readFileSync('tests/fixtures/ical/waste.ics', 'utf8').match(/DTSTART;VALUE=DATE:(\d{4})(\d\d)(\d\d)/);
+    const wasteDay = wasteDate ? `${wasteDate[1]}-${wasteDate[2]}-${wasteDate[3]}` : '';
+    const wasteYear = wasteDate ? Number(wasteDate[1]) : year;
+    // waste.ics must stay single-year (no RRULE spanning years): the seeded document is that one year
+    const wasteDoc = { ...v4(), year: wasteYear };
+    const wasteKey = `yearwall:doc:${wasteYear}`;
+    await cal.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [wasteKey, wasteDoc]);
+    await cal.goto(`${URL}`);
+    await cal.waitForSelector('.poster');
+    await cal.fill('[name=year]', String(wasteYear));
+    await cal.waitForSelector(`.year-grid__cell[data-date="${wasteDay}"]`);
+    const calCount = (sel) => cal.locator(sel).count();
+
+    check(`waste.ics upload: no mark on ${wasteDay} before the upload`, (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) === 0);
+    // upload waste.ics
+    await cal.check('[name=sourceOrigin][value=file]');
+    await cal.fill('[name=sourceName]', 'Waste');
+    await cal.setInputFiles('[name=sourceFile]', 'tests/fixtures/ical/waste.ics');
+    await cal.click('button:has-text("Add calendar")');
+    await cal.waitForSelector('.sources-panel__item');
+    check('waste.ics upload: the source is listed with its event count', /\d+ events/.test((await cal.textContent('.sources-panel__item')) ?? ''), (await cal.textContent('.sources-panel__item')) ?? '');
+    check(`waste.ics upload: a mark sits on ${wasteDay}`, (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
+    check('waste.ics upload: the legend lists the calendar', ((await cal.locator('.legend__item').allTextContents()).join('|')).includes('Waste'));
+    await cal.locator('.sources-panel').screenshot({ path: `${OUT}/p5-calendars-panel.png` });
+
+    // CORS / network failure: the request is aborted; the panel says why and adds nothing
+    await cal.route('https://blocked.example/**', (route) => route.abort());
+    await cal.check('[name=sourceOrigin][value=url]');
+    await cal.fill('[name=sourceUrl]', 'https://blocked.example/cal.ics');
+    await cal.click('button:has-text("Add calendar")');
+    const errorText = () => cal.evaluate(() => [...document.querySelectorAll('.sources-panel .data-panel__error')].map((e) => e.textContent).find(Boolean) ?? '');
+    await cal.waitForFunction(() => [...document.querySelectorAll('.sources-panel .data-panel__error')].some((e) => e.textContent));
+    const corsMessage = await errorText();
+    check('blocked URL: shows the CORS message', corsMessage === "This calendar can't be loaded from the browser — its site blocks it. Download the .ics file and upload it instead.", corsMessage ?? '');
+    check('blocked URL: no source was added', (await calCount('.sources-panel__item')) === 1);
+
+    // JSON export, remove the calendar, import it back
+    await cal.waitForFunction(([k]) => (JSON.parse(localStorage.getItem(k) ?? '{}').sources?.ical ?? []).length === 1, [wasteKey]);
+    const [download] = await Promise.all([cal.waitForEvent('download'), cal.click('button:has-text("Export JSON")')]);
+    const jsonPath = `${OUT}/p5-backup.json`;
+    await download.saveAs(jsonPath);
+    const exported = JSON.parse(readFileSync(jsonPath, 'utf8'));
+    check('JSON export: file name and one iCal source', download.suggestedFilename() === `yearwall-${wasteYear}.json` && exported.sources.ical.length === 1 && exported.sources.ical[0].events.length > 0, download.suggestedFilename());
+    await cal.click('.sources-panel button:has-text("Remove")');
+    const markGone = await cal.waitForFunction((sel) => document.querySelectorAll(sel).length === 0, `.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`).then(() => true, () => false);
+    check('JSON round-trip: removing the calendar clears the mark', markGone);
+    // the doc has this year in storage, so the import must ask before replacing it
+    const [confirm] = await Promise.all([cal.waitForEvent('dialog', { timeout: 5000 }), cal.setInputFiles('[name=importJson]', jsonPath)]);
+    check('JSON import: asks to replace the year', confirm.type() === 'confirm' && confirm.message() === `Replace your ${wasteYear} calendar with this file?`, confirm.message());
+    await confirm.accept();
+    await cal.waitForSelector('.sources-panel__item');
+    await cal.waitForFunction(([k]) => (JSON.parse(localStorage.getItem(k) ?? '{}').sources?.ical ?? []).length === 1, [wasteKey]);
+    check('JSON round-trip: the mark is back after import', (await calCount(`.year-grid__cell[data-date="${wasteDay}"] .day-fill__stripe`)) >= 1);
+    const restored = await cal.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), wasteKey);
+    const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+    const strip = (doc) => JSON.stringify(canon({ ...doc, updatedAt: null }));
+    check('JSON round-trip: the stored document equals the export (apart from updatedAt)', strip(restored) === strip(exported), strip(restored) === strip(exported) ? '' : `${strip(restored).slice(0, 200)} vs ${strip(exported).slice(0, 200)}`);
+    // an invalid file must not ask anything, must say so, and must leave storage as it was
+    const storedBefore = await cal.evaluate((k) => localStorage.getItem(k), wasteKey);
+    let dialogs = 0;
+    const onDialog = (d) => { dialogs += 1; void d.dismiss(); };
+    cal.on('dialog', onDialog);
+    await cal.setInputFiles('[name=importJson]', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
+    await cal.waitForFunction(() => document.querySelector('.editor__status')?.textContent === "This file isn't a YearWall calendar.");
+    cal.off('dialog', onDialog);
+    const storedAfter = await cal.evaluate((k) => localStorage.getItem(k), wasteKey);
+    check('JSON import: an invalid file shows the error message', (await cal.textContent('.editor__status')) === "This file isn't a YearWall calendar.");
+    check('JSON import: an invalid file asks nothing, the calendar and storage stay untouched', dialogs === 0 && (await calCount('.sources-panel__item')) === 1 && storedBefore !== null && storedAfter === storedBefore);
+
+    // display mode
+    await cal.evaluate(([k, d]) => localStorage.setItem(k, JSON.stringify(d)), [wasteKey, { ...v4({ theme: { preset: 'wine', overrides: {}, monthColors: false } }), year: wasteYear }]);
+    await cal.goto(`${URL}?mode=display&year=${wasteYear}`);
+    await cal.waitForSelector('.display__poster');
+    const display = await cal.evaluate(() => {
+      const r = document.querySelector('.display__poster').getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      return { editors: document.querySelectorAll('.editor').length, big: r.width >= 0.9 * vw || r.height >= 0.9 * vh, centred: Math.abs(r.left - (vw - r.right)) <= 2 || Math.abs(r.top - (vh - r.bottom)) <= 2, inside: r.left >= -1 && r.top >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1, box: [r.left, r.top, r.right, r.bottom].map(Math.round) };
+    });
+    check('display mode: no .editor in the page', display.editors === 0);
+    check('display mode: the poster lies inside the viewport', display.inside, JSON.stringify(display.box));
+    check('display mode: the poster fills the viewport on one axis and is centred', display.big && display.centred, JSON.stringify(display));
+    await cal.screenshot({ path: `${OUT}/p5-display-wine.png` });
+    await cal.close();
   }
 
   check('no page errors', errors.length === 0, errors.join('; '));

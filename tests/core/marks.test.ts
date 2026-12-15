@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMarks } from '../../src/core/marks';
 import { createDefaultDocument, type CalendarDocument, type CalendarEvent } from '../../src/model/document';
+import type { IcalSource } from '../../src/model/document';
 import type { SchoolHolidayData } from '../../src/sources/school-holidays';
 
 const fixture: SchoolHolidayData = {
@@ -18,6 +19,50 @@ function docWith(events: CalendarEvent[], year = 2027): CalendarDocument {
   doc.sources.schoolHolidays.enabled = false;
   return doc;
 }
+
+function icalSource(over: Partial<IcalSource> = {}): IcalSource {
+  return {
+    id: 's1', name: 'Bins', categoryId: 'vacation', enabled: true,
+    origin: { kind: 'url', url: 'https://example.com/a.ics' },
+    events: [{ uid: 'u1', summary: 'Bin day', start: '2027-01-04', end: '2027-01-04', rule: { freq: 'WEEKLY', interval: 1, byDay: ['MO'] }, exdates: [] }],
+    fetchedAt: null, skippedRules: 0, ...over,
+  };
+}
+
+describe('buildMarks iCal', () => {
+  it('marks a weekly source on the right days in the category colour', () => {
+    const doc = docWith([]);
+    doc.sources.ical = [icalSource()];
+    const marks = buildMarks(doc, fixture);
+    expect(marks.get('2027-01-04')).toEqual([{ source: 'ical', label: 'Bin day', color: '#3A7CA5', position: 'single' }]);
+    expect(marks.get('2027-01-11')?.[0]?.source).toBe('ical');
+    expect(marks.get('2027-01-05')).toBeUndefined();
+  });
+
+  it('makes no marks for a disabled source', () => {
+    const doc = docWith([]);
+    doc.sources.ical = [icalSource({ enabled: false })];
+    expect(buildMarks(doc, fixture).get('2027-01-04')).toBeUndefined();
+  });
+
+  it('clips a range running over New Year to the year', () => {
+    const doc = docWith([]);
+    const ev = { uid: 'u', summary: 'Trip', start: '2026-12-30', end: '2027-01-02', exdates: [] };
+    doc.sources.ical = [icalSource({ events: [ev] })];
+    const marks = buildMarks(doc, fixture);
+    expect(marks.get('2027-01-01')?.find((m) => m.source === 'ical')).toMatchObject({ position: 'middle' });
+    expect(marks.get('2027-01-02')?.find((m) => m.source === 'ical')).toMatchObject({ position: 'end' });
+    expect(marks.get('2026-12-31')).toBeUndefined();
+  });
+
+  it('orders event, ical, public holiday on one day', () => {
+    const doc = docWith([{ id: 'e', kind: 'day', title: 'Own', categoryId: 'event', date: '2027-07-21' }]);
+    const ev = { uid: 'u', summary: 'Feed', start: '2027-07-21', end: '2027-07-21', exdates: [] };
+    doc.sources.ical = [icalSource({ events: [ev] })];
+    const sources = buildMarks(doc, fixture).get('2027-07-21')?.map((m) => m.source);
+    expect(sources).toEqual(['public-holiday', 'event', 'ical']);
+  });
+});
 
 describe('buildMarks', () => {
   it('marks public holidays as dots', () => {
@@ -145,5 +190,40 @@ describe('adventure marks', () => {
     const clipped = buildMarks(withAdventures([{ id: 'a', title: 'Far', start: '2027-12-30', end: '2028-01-05' }]));
     expect(clipped.get('2027-12-31')?.[0]).toMatchObject({ position: 'middle' });
     expect(clipped.get('2028-01-01')).toBeUndefined();
+  });
+});
+
+describe('buildMarks iCal budget', () => {
+  const heavy = (n: number, start: string, end: string): IcalSource['events'] =>
+    Array.from({ length: n }, (_, i) => ({
+      uid: `u${i}`, summary: `e${i}`, start, end, rule: { freq: 'DAILY' as const, interval: 1 }, exdates: [],
+    }));
+
+  it('stays bounded for 200 long daily events', () => {
+    const doc = docWith([]);
+    doc.sources.ical = [icalSource({ events: heavy(200, '2025-01-01', '2027-12-31') })];
+    const t0 = performance.now();
+    const marks = buildMarks(doc);
+    expect(performance.now() - t0).toBeLessThan(1000);
+    let total = 0;
+    for (const list of marks.values()) total += list.filter((m) => m.source === 'ical').length;
+    expect(total).toBeLessThanOrEqual(20_000);
+  });
+
+  it('is fast for 200 daily events starting in 1900', () => {
+    const doc = docWith([]);
+    doc.sources.ical = [icalSource({ events: heavy(200, '1900-01-01', '1900-01-01') })];
+    const t0 = performance.now();
+    buildMarks(doc);
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
+  it('caps the whole document at 50000 marks', () => {
+    const doc = docWith([]);
+    doc.sources.ical = ['a', 'b', 'c', 'd'].map((id) => icalSource({ id, events: heavy(200, '2025-01-01', '2027-12-31') }));
+    const marks = buildMarks(doc);
+    let total = 0;
+    for (const list of marks.values()) total += list.filter((m) => m.source === 'ical').length;
+    expect(total).toBeLessThanOrEqual(50_000);
   });
 });

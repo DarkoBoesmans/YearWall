@@ -29,6 +29,8 @@
 .week-grid__rail {
   display: flex;
   align-items: center;
+  overflow: hidden;
+  background: var(--ground);
   border-right: var(--line-width) solid var(--color-line);
   border-bottom: var(--line-width) solid var(--color-line);
 }
@@ -36,8 +38,12 @@
 /* Weekday initials: header row (portrait) or left column (landscape). */
 .week-grid__label {
   justify-content: center;
+  font-family: var(--font-label);
+  font-weight: var(--label-weight);
+  font-stretch: var(--label-stretch);
+  text-transform: var(--label-case);
   font-size: max(2.2mm, calc(4.2mm * var(--paper-scale)));
-  letter-spacing: 0.04em;
+  letter-spacing: var(--label-tracking);
   color: var(--color-ink-soft);
 }
 
@@ -48,13 +54,24 @@
 
 /* Month name sits on the week its 1st falls in. */
 .week-grid__rail-label {
-  font-family: var(--font-display);
-  font-size: max(2.4mm, calc(5.6mm * var(--paper-scale)));
+  font-family: var(--font-label);
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  font-stretch: var(--label-stretch);
+  text-transform: var(--label-case);
+  font-size: calc(max(2.4mm, calc(5.6mm * var(--paper-scale))) * var(--month-label-scale));
   line-height: 1;
-  color: var(--month-color, var(--color-ink));
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+/* Landscape: the rail is a row of columns, as tall as the label row, so the name can not outgrow it. */
+.week-grid--landscape .week-grid__rail-label {
+  font-size: min(calc(max(2.4mm, calc(5.6mm * var(--paper-scale))) * var(--month-label-scale)), calc(var(--label-row-h) * 0.62));
 }
 
 .week-grid__cell {
+  --cell-ground: var(--ground);
   position: relative;
   container-type: inline-size;
   display: flex;
@@ -63,6 +80,7 @@
   /* Padding always clears the month step line (top/left), so numbers never touch it. */
   padding: calc(var(--line-month) + 0.4mm) calc(1.2mm * var(--paper-scale)) 0 calc(var(--line-month) + 0.4mm);
   overflow: hidden;
+  background: var(--cell-ground);
   border-right: var(--line-width) solid var(--color-line);
   border-bottom: var(--line-width) solid var(--color-line);
   /* Month step line: only top/left edges are drawn, so a boundary is never doubled. */
@@ -91,9 +109,12 @@
   z-index: 1;
   font-size: clamp(1.8mm, calc(min(var(--cell-w), var(--cell-h)) * 0.09), 5mm);
   line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--month-color, var(--color-ink-soft));
+  font-family: var(--font-label);
+  font-weight: var(--label-weight);
+  font-stretch: var(--label-stretch);
+  letter-spacing: var(--label-tracking);
+  text-transform: var(--label-case);
+  color: var(--color-ink-soft);
 }
 
 /* Narrow cells (landscape weeks): the rail already names the month, so drop the small tag. */
@@ -104,19 +125,19 @@
 }
 
 .week-grid__cell--weekend {
-  --cell-ground: var(--surface-weekend);
-  background: var(--cell-ground);
+  --cell-ground: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
 }
 
 /* Single rule so print CSS can neutralize it. */
 .week-grid__cell--today {
-  background: var(--color-today);
+  background: color-mix(in srgb, var(--color-ink) 16%, var(--cell-ground));
   outline: max(0.4mm, calc(0.6mm * var(--paper-scale))) solid var(--color-ink);
   outline-offset: calc(-0.6mm * var(--paper-scale));
 }
 
 /* Days outside the period: blank, no lines, no hover, no click. The days beside them draw their own lines. */
 .week-grid__cell--outside {
+  background: transparent;
   pointer-events: none;
   border-color: transparent;
 }
@@ -158,38 +179,7 @@
   cursor: pointer;
 }
 
-/* Colour per month: a 1 mm strip on the rail edge beside the month's lines. Drawn inside the rail, so cell sizes do not change. */
-.week-grid__rail--month {
-  position: relative;
-}
-
-.week-grid__rail--month::after {
-  content: '';
-  position: absolute;
-  background: var(--month-color);
-}
-
-.week-grid--portrait .week-grid__rail--month::after {
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 1mm;
-}
-
-.week-grid--landscape .week-grid__rail--month::after {
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 1mm;
-}
-
-/* Colour surface: month names and weekday initials sit on --surface-month; weekend labels keep the weekend shade. */
-.week-grid__label,
-.week-grid__rail,
-.week-grid__corner {
-  background: var(--surface-month);
-}
-
+/* Weekend labels keep the weekend shade, like the weekend cells. */
 .week-grid__label--weekend {
-  background: var(--surface-weekend);
+  background: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
 }

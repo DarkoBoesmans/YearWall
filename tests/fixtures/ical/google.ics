@@ -1,0 +1,33 @@
+BEGIN:VCALENDAR
+PRODID:-//Google Inc//Google Calendar 70.9054//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+X-WR-TIMEZONE:Europe/Brussels
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Brussels:20261228T090000
+DTEND;TZID=Europe/Brussels:20261228T100000
+RRULE:FREQ=WEEKLY;BYDAY=MO,WE
+EXDATE;TZID=Europe/Brussels:20261230T090000
+UID:weekly-standup@google.com
+SUMMARY:Team standup
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Brussels:20260310T230000
+DTEND;TZID=Europe/Brussels:20260311T010000
+UID:late-night@google.com
+SUMMARY:Planning the quarterly review\, including budget\; roadmap and a very long
+  title that Google folds over several lines so the parser must unfold it
+BEGIN:VALARM
+ACTION:DISPLAY
+SUMMARY:alarm text
+TRIGGER:-PT10M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20260601T080000Z
+DTEND:20260601T090000Z
+RRULE:FREQ=DAILY;COUNT=3;BYSETPOS=1
+UID:odd-rule@google.com
+SUMMARY:Unsupported rule
+END:VEVENT
+END:VCALENDAR

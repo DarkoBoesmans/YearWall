@@ -36,6 +36,11 @@ describe('renderMarks', () => {
     expect(stripes(renderMarks([holiday('h'), dot('a')])).map((s) => s.dataset['source'])).toEqual(['event', 'public-holiday']);
   });
 
+  it('stripes event, ical, public holiday in that order', () => {
+    const ical = { source: 'ical' as const, label: 'i', color: '#123456', position: 'single' as const };
+    expect(stripes(renderMarks([holiday('h'), ical, dot('a')])).map((s) => s.dataset['source'])).toEqual(['event', 'ical', 'public-holiday']);
+  });
+
   it('shows 2 stripes and +N from the 4th mark on', () => {
     const root = renderMarks([dot('a'), dot('b'), dot('c'), dot('d'), dot('e')]);
     expect(stripes(root)).toHaveLength(2);
@@ -134,13 +139,14 @@ describe('range labels', () => {
 
 describe('fill stylesheet', () => {
   const css = readFileSync('src/styles/components/_marks.css', 'utf8');
-  it('tints stripes at 28 % and never higher', () => {
-    expect(css).toMatch(/\.day-fill__stripe\s*\{[^}]*color-mix\(in srgb, var\(--mark-color\) var\(--mark-tint\), var\(--cell-ground, var\(--color-paper\)\)\)/);
+  it('mixes stripes opaquely over the cell ground: the mark colour lifted towards the ink, at a modest share', () => {
+    expect(css).toMatch(
+      /\.day-fill__stripe\s*\{[^}]*color-mix\(\s*in srgb,\s*color-mix\(in srgb, var\(--mark-color\) var\(--mark-keep\), var\(--mark-lift\)\) var\(--mark-tint\),\s*var\(--cell-ground, var\(--color-paper\)\)\s*\)/,
+    );
     for (const file of ['_year-grid', '_week-grid']) {
-      expect(readFileSync(`src/styles/components/${file}.css`, 'utf8')).toMatch(/cell--weekend\s*\{[^}]*--cell-ground:\s*var\(--surface-weekend\)/);
+      expect(readFileSync(`src/styles/components/${file}.css`, 'utf8')).toMatch(/cell--weekend\s*\{[^}]*--cell-ground:\s*var\(--color-weekend, color-mix\(in srgb, var\(--color-ink\) var\(--weekend-mix\), var\(--ground\)\)\)/);
     }
-    expect(readFileSync('src/styles/settings/_tokens.css', 'utf8')).toMatch(/--mark-tint:\s*28%/);
-    for (const m of css.matchAll(/(\d+)%\s*,\s*(?:transparent|var\(--color-paper\))/g)) expect(Number(m[1])).toBeLessThanOrEqual(28);
+    expect(readFileSync('src/styles/settings/_tokens.css', 'utf8')).toMatch(/--mark-tint:\s*40%/);
     expect(css).not.toMatch(/\.day-fill__stripe\s*\{[^}]*transparent/);
   });
   it('prints the label in ink at a reduced size, so it reads on every stripe', () => {
