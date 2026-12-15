@@ -17,8 +17,16 @@
   --label-stretch: normal;
   --month-label-scale: 1;
   --month-ink: #fff;
-  --mark-tint: 45%;
-  --mark-wash: 18%;
+  /* Set per paper tone by themeVars; these are the light-paper values. */
+  --paper-tone: light;
+  --weekend-mix: 7%;
+  --mark-keep: 100%;
+  --mark-lift: var(--color-ink);
+  --mark-tint: 40%;
+  --mark-tint-month: 25%;
+  --wash-hue: 100%;
+  --wash-mix: 18%;
+  --adventure-line: var(--color-accent);
   --day-scale: 1;
   --color-desk: #e9e6e0;
 

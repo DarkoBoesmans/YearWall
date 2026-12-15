@@ -20,6 +20,21 @@ const DARK_PAPER_LUMINANCE = 0.3;
 /** How much of the ink the secondary text keeps over the paper. */
 const SOFT_INK = 0.7;
 
+export type PaperTone = 'light' | 'dark';
+
+/**
+ * How the sheet shades itself, per paper tone. Light paper: weekend ink 7 %, marks are their own colour mixed into the
+ * ground, the school wash is the mark colour. Dark paper stays one calm colour: weekend ink 4 %, the wash is the ink at 6 %
+ * (no hue), and marks are the mark colour lifted towards the light ink (`keep` of the colour stays) at a modest opacity,
+ * so they read as light chips that glow instead of muddy blotches.
+ */
+const TONES: Record<PaperTone, { weekend: number; wash: number; washHue: number; keep: number; tint: number; tintMonth: number }> = {
+  light: { weekend: 0.07, wash: 0.18, washHue: 1, keep: 1, tint: 0.4, tintMonth: 0.25 },
+  dark: { weekend: 0.04, wash: 0.06, washHue: 0, keep: 0.55, tint: 0.3, tintMonth: 0.2 },
+};
+/** Lines are the ink at this share over the ground. */
+const LINE_INK = 0.4;
+
 export function defaultTheme(): Theme {
   return { preset: 'paper', overrides: {}, monthColors: false };
 }
@@ -98,13 +113,13 @@ const GROTESQUE = "'Helvetica Neue', Helvetica, 'Liberation Sans', Arial, sans-s
 const CONDENSED = "'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Helvetica Neue', Arial, sans-serif";
 const LIGHT = "'Helvetica Neue', 'Segoe UI', Arial, sans-serif";
 
-const SPECTRUM_MONTHS = ['#C2375F', '#B22A63', '#C0501A', '#9A6A0E', '#6B7A1C', '#2F7D45', '#1F7A78', '#2F78A8', '#2D5FA0', '#4A48A8', '#7A3A8C', '#8A2A3F'];
-const EARTH_MONTHS = ['#B0243F', '#C8475F', '#B8501F', '#9C6608', '#6F7D1C', '#2E6B3E', '#1D6F74', '#3A77A8', '#2A5B8C', '#7A3A82', '#5F2D6B', '#9A2F48'];
-const BERRY_MONTHS = ['#B5304F', '#C24A6A', '#A83A5E', '#9C3E7A', '#8A3F8F', '#6E48A0', '#5A4FA8', '#A8454D', '#B05A3C', '#8E3A55', '#7E3C78', '#A33A72'];
-const WINE_MONTHS = ['#7A2B3D', '#6B2A47', '#8A3A3A', '#7B3347', '#8E4040', '#6F2F33', '#5F2C52', '#823348', '#733A4A', '#68304F', '#8C3F4D', '#7A3050'];
-const FOREST_MONTHS = ['#2F5A40', '#3A6B4C', '#4A6B35', '#35604F', '#2B5A5A', '#4F6B3A', '#3E6B5A', '#5A6B30', '#2F6350', '#44683F', '#2D5B4A', '#536F3B'];
-const NAVY_MONTHS = ['#2C4A72', '#35577F', '#2A5A78', '#3B5F8F', '#2F4F86', '#4A5A8A', '#2D6286', '#3E5280', '#355E9A', '#2A4D6E', '#46568F', '#3A6A8C'];
-const SAND_MONTHS = ['#8E4A3A', '#9A5A3A', '#7E6A2E', '#6E7233', '#4F7340', '#3F7058', '#386A6A', '#3F6788', '#4B5F8A', '#62588A', '#7A4F7A', '#8A4A5E'];
+const SPECTRUM_MONTHS = ['#C0365E', '#B22A63', '#AF4918', '#885D0C', '#5E6B19', '#2B723F', '#1D7170', '#2A6B96', '#2D5FA0', '#4A48A8', '#7A3A8C', '#8A2A3F'];
+const EARTH_MONTHS = ['#B0243F', '#B64156', '#AD4B1D', '#8C5C07', '#5E6A18', '#2E6B3E', '#1D6F74', '#336994', '#2A5B8C', '#7A3A82', '#5F2D6B', '#9A2F48'];
+const BERRY_MONTHS = ['#B5304F', '#B14360', '#A83A5E', '#9C3E7A', '#8A3F8F', '#6E48A0', '#5A4FA8', '#A8454D', '#9E5136', '#8E3A55', '#7E3C78', '#A33A72'];
+const WINE_MONTHS = ['#7A2B3D', '#6B2A47', '#8A3A3A', '#7B3347', '#8D3F3F', '#6F2F33', '#5F2C52', '#823348', '#733A4A', '#68304F', '#8B3E4C', '#7A3050'];
+const FOREST_MONTHS = ['#2F5A40', '#345F44', '#415E2F', '#345E4D', '#2B5A5A', '#455D32', '#375E4F', '#4D5C29', '#2D5F4D', '#3D5E39', '#2D5B4A', '#465D32'];
+const NAVY_MONTHS = ['#2C4A72', '#35577F', '#2A5A78', '#395B89', '#2F4F86', '#485786', '#2B5E81', '#3E5280', '#335A94', '#2A4D6E', '#46568F', '#345E7D'];
+const SAND_MONTHS = ['#8E4A3A', '#955738', '#75632B', '#64682E', '#4B6D3D', '#3E6E56', '#386A6A', '#3F6788', '#4B5F8A', '#62588A', '#7A4F7A', '#8A4A5E'];
 
 type Typography = Pick<ThemeVars, '--font-label' | '--label-case' | '--label-weight' | '--label-tracking' | '--label-stretch'>;
 
@@ -198,9 +213,31 @@ export function inkFor(paper: string, preferred: string): string {
   return contrastRatio(dark, paper) >= contrastRatio(light, paper) ? dark : light;
 }
 
+/** The tone of a paper colour: dark below luminance 0.3. */
+export function paperTone(hex: string): PaperTone {
+  return luminance(hex) < DARK_PAPER_LUMINANCE ? 'dark' : 'light';
+}
+
+/** A mark stripe over `ground` (hex): the same mix the poster CSS draws (`.day-fill__stripe`). `onMonth` is the month colour block. */
+export function markStripe(tone: PaperTone, ink: string, markColour: string, ground: string, onMonth = false): string {
+  const t = TONES[tone];
+  return mixHex(ground, mixHex(ink, markColour, t.keep), onMonth ? t.tintMonth : t.tint);
+}
+
+/** The school-holiday wash over `ground`: the mark colour on light paper, the plain ink on dark. */
+export function markWash(tone: PaperTone, ink: string, markColour: string, ground: string): string {
+  const t = TONES[tone];
+  return mixHex(ground, mixHex(ink, markColour, t.washHue), t.wash);
+}
+
+/** A grid line (ink at 40 %) over `ground`. */
+export function lineOver(ink: string, ground: string): string {
+  return mixHex(ground, ink, LINE_INK);
+}
+
 /** Dark paper: markers have to be white or chalk, and printing it uses a lot of ink. */
 export function isDarkPaper(hex: string): boolean {
-  return luminance(hex) < DARK_PAPER_LUMINANCE;
+  return paperTone(hex) === 'dark';
 }
 
 /** The preset's custom properties (month colours included) with the colour overrides on top. */
@@ -218,7 +255,19 @@ export function themeVars(theme: Theme): Record<string, string> {
   const paper = vars['--color-paper'] ?? '#ffffff';
   const ink = vars['--color-ink'] ?? '#000000';
   vars['--color-ink-soft'] = mixHex(paper, ink, SOFT_INK);
-  vars['--color-scheme'] = isDarkPaper(paper) ? 'dark' : 'light';
+  const tone = paperTone(paper);
+  const t = TONES[tone];
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  vars['--color-scheme'] = tone;
+  vars['--paper-tone'] = tone;
+  vars['--weekend-mix'] = pct(t.weekend);
+  vars['--wash-mix'] = pct(t.wash);
+  vars['--wash-hue'] = pct(t.washHue);
+  vars['--mark-keep'] = pct(t.keep);
+  vars['--mark-lift'] = 'var(--color-ink)';
+  vars['--mark-tint'] = pct(t.tint);
+  vars['--mark-tint-month'] = pct(t.tintMonth);
+  vars['--adventure-line'] = tone === 'dark' ? 'var(--color-ink)' : 'var(--color-accent)';
   return vars;
 }
 

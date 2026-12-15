@@ -15,14 +15,18 @@
 .day-fill__stripe {
   flex: 1 1 0;
   min-height: 0;
-  background: color-mix(in srgb, var(--mark-color) var(--mark-tint), var(--cell-ground, var(--color-paper)));
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--mark-color) var(--mark-keep), var(--mark-lift)) var(--mark-tint),
+    var(--cell-ground, var(--color-paper))
+  );
 }
 
-/* School holidays: a quiet wash over the whole cell, under the stripes. */
+/* School holidays: a quiet wash over the whole cell, under the stripes (on dark paper the plain ink, no hue). */
 .day-fill__wash {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--mark-color) var(--mark-wash), transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--mark-color) var(--wash-hue), var(--color-ink)) var(--wash-mix), transparent);
 }
 
 /* Adventures stay the boldest: one accent outline around the whole range. Along the line direction both sides
@@ -31,7 +35,7 @@
   --adventure-edge: max(0.3mm, calc(0.6mm * var(--paper-scale)));
   position: relative;
   box-sizing: border-box;
-  border: 0 solid var(--color-accent);
+  border: 0 solid var(--adventure-line);
   border-top-width: var(--adventure-edge);
   border-bottom-width: var(--adventure-edge);
 }

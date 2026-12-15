@@ -25,8 +25,6 @@ export interface ThemePanel {
 
 const WARNING = 'Low contrast: text may be hard to read.';
 const MIN_READABLE_CONTRAST = 4.5;
-/** The weekend shade when it is not overridden: this much of the ink over the paper (as in the poster CSS). */
-const WEEKEND_INK = 0.07;
 const DARK_PAPER_NOTE = 'Dark paper: write on the glass with white or chalk markers. Printing it uses a lot of ink.';
 
 const COLOUR_FIELDS = [
@@ -186,7 +184,7 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     presets.value = theme.preset;
     paperSwatches.value = swatchOf(vars['--color-paper'] ?? '');
     for (const { input, variable } of colourInputs) {
-      if (document.activeElement !== input) input.value = vars[variable] ?? mixHex(vars['--color-paper'] ?? '#ffffff', vars['--color-ink'] ?? '#000000', WEEKEND_INK);
+      if (document.activeElement !== input) input.value = vars[variable] ?? mixHex(vars['--color-paper'] ?? '#ffffff', vars['--color-ink'] ?? '#000000', parseFloat(vars['--weekend-mix'] ?? '7') / 100);
     }
     for (const { key, input, output } of scaleInputs) {
       const percent = Math.round((theme.overrides[key] ?? 1) * 100);

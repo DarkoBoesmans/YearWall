@@ -145,7 +145,7 @@
 
 /* Adventures: the same bordered fill as on the grid. */
 .legend__swatch--adventure {
-  border: max(0.3mm, calc(0.6mm * var(--paper-scale))) solid var(--color-accent);
+  border: max(0.3mm, calc(0.6mm * var(--paper-scale))) solid var(--adventure-line);
 }
 
 /* Year plan: rows sit on the same ruled lines as Notes. Every row is exactly one pitch high.
@@ -289,7 +289,7 @@
 }
 
 .plan__habit-tick:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--adventure-line);
   outline-offset: 1px;
 }
 
@@ -362,7 +362,7 @@
 
 .todo__check:focus-visible,
 .todo__delete:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--adventure-line);
   outline-offset: 1px;
 }
 

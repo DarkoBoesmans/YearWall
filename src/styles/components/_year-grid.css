@@ -81,7 +81,7 @@
 }
 
 .year-grid__cell--weekend {
-  --cell-ground: var(--color-weekend, color-mix(in srgb, var(--color-ink) 7%, var(--ground)));
+  --cell-ground: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
 }
 
 /* A day that does not exist (30 Feb) keeps the month's ground, so the month stays one block. */

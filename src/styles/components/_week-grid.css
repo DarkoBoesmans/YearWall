@@ -125,7 +125,7 @@
 }
 
 .week-grid__cell--weekend {
-  --cell-ground: var(--color-weekend, color-mix(in srgb, var(--color-ink) 7%, var(--ground)));
+  --cell-ground: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
 }
 
 /* Single rule so print CSS can neutralize it. */
@@ -181,5 +181,5 @@
 
 /* Weekend labels keep the weekend shade, like the weekend cells. */
 .week-grid__label--weekend {
-  background: var(--color-weekend, color-mix(in srgb, var(--color-ink) 7%, var(--ground)));
+  background: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
 }

@@ -619,6 +619,23 @@ try {
     }
     if (id !== 'spectrum') await shoot(themeDoc(id, {}, true), `theme-${id}-months.png`);
   }
+  // month names follow the preset's size and are never clipped (label column / row grow with it)
+  const monthLabels = () =>
+    shotPage.evaluate(() => {
+      const labels = [...document.querySelectorAll('.year-grid__label--month, .week-grid__rail-label')];
+      const clipped = labels.filter((l) => {
+        const box = l.closest('.year-grid__label, .week-grid__rail');
+        return l.scrollWidth > box.clientWidth + 1 || l.getBoundingClientRect().height > box.clientHeight + 1;
+      }).length;
+      return { size: parseFloat(getComputedStyle(labels[0]).fontSize), clipped, count: labels.length };
+    });
+  const labelSizes = {};
+  for (const [id, extra] of [['paper', {}], ['ochre', {}], ['blush', {}], ['spectrum', {}], ['spectrum', { grid: 'weeks' }], ['ochre', { poster: { paper: 'A4', orientation: 'portrait' } }], ['blush', { poster: { paper: 'A4', orientation: 'portrait' } }]]) {
+    await shoot(themeDoc(id, extra), `theme-label-probe.png`);
+    labelSizes[`${id}${extra.grid ?? ''}${extra.poster ? '-a4' : ''}`] = await monthLabels();
+  }
+  check('month labels: Ochre/Blush/Spectrum render 1.6x the Paper size on A1', ['ochre', 'blush', 'spectrum'].every((id) => Math.abs(labelSizes[id].size / labelSizes.paper.size - 1.6) < 0.05), JSON.stringify(labelSizes));
+  check('month labels: none clipped in any big-label preset (months, weeks, A1 and A4)', Object.values(labelSizes).every((l) => l.count > 0 && l.clipped === 0), JSON.stringify(labelSizes));
   const gridPage = await browser.newPage({ viewport: { width: 1600, height: 640 }, deviceScaleFactor: 2 });
   await gridPage.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;background:#888">${tiles.map((t) => `<img style="width:100%" src="data:image/png;base64,${t.toString('base64')}">`).join('')}</body>`);
   await gridPage.screenshot({ path: `${OUT}/theme-grid.png` });

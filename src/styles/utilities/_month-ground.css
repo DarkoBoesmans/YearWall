@@ -5,7 +5,8 @@
   --color-ink-soft: color-mix(in srgb, var(--month-ink) 70%, transparent);
   --color-line: color-mix(in srgb, var(--month-ink) 40%, transparent);
   /* A stripe on a colour block is mixed in a little less, so the ink on it still reads. */
-  --mark-tint: 30%;
+  --mark-tint: var(--mark-tint-month);
+  --mark-lift: var(--month-ink);
   color: var(--color-ink);
 }
 

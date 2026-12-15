@@ -134,13 +134,14 @@ describe('range labels', () => {
 
 describe('fill stylesheet', () => {
   const css = readFileSync('src/styles/components/_marks.css', 'utf8');
-  it('mixes stripes opaquely over the cell ground at 45 % and never higher', () => {
-    expect(css).toMatch(/\.day-fill__stripe\s*\{[^}]*color-mix\(in srgb, var\(--mark-color\) var\(--mark-tint\), var\(--cell-ground, var\(--color-paper\)\)\)/);
+  it('mixes stripes opaquely over the cell ground: the mark colour lifted towards the ink, at a modest share', () => {
+    expect(css).toMatch(
+      /\.day-fill__stripe\s*\{[^}]*color-mix\(\s*in srgb,\s*color-mix\(in srgb, var\(--mark-color\) var\(--mark-keep\), var\(--mark-lift\)\) var\(--mark-tint\),\s*var\(--cell-ground, var\(--color-paper\)\)\s*\)/,
+    );
     for (const file of ['_year-grid', '_week-grid']) {
-      expect(readFileSync(`src/styles/components/${file}.css`, 'utf8')).toMatch(/cell--weekend\s*\{[^}]*--cell-ground:\s*var\(--color-weekend, color-mix\(in srgb, var\(--color-ink\) 7%, var\(--ground\)\)\)/);
+      expect(readFileSync(`src/styles/components/${file}.css`, 'utf8')).toMatch(/cell--weekend\s*\{[^}]*--cell-ground:\s*var\(--color-weekend, color-mix\(in srgb, var\(--color-ink\) var\(--weekend-mix\), var\(--ground\)\)\)/);
     }
-    expect(readFileSync('src/styles/settings/_tokens.css', 'utf8')).toMatch(/--mark-tint:\s*45%/);
-    for (const m of css.matchAll(/(\d+)%\s*,\s*(?:transparent|var\(--color-paper\))/g)) expect(Number(m[1])).toBeLessThanOrEqual(45);
+    expect(readFileSync('src/styles/settings/_tokens.css', 'utf8')).toMatch(/--mark-tint:\s*40%/);
     expect(css).not.toMatch(/\.day-fill__stripe\s*\{[^}]*transparent/);
   });
   it('prints the label in ink at a reduced size, so it reads on every stripe', () => {

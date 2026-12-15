@@ -9,6 +9,47 @@ import { weekGridShape } from '../../src/render/week-grid';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 
+describe('label column and row follow the month label scale', () => {
+  it('chromeMm grows the track that carries the month names, the other keeps its size', () => {
+    const base = chromeMm(1, 10);
+    expect(chromeMm(1, 10, 1, 'column')).toEqual(base);
+    const column = chromeMm(1, 10, 1.6, 'column');
+    expect(column.labelColumnMm).toBeCloseTo(base.labelColumnMm * 1.6, 0);
+    expect(column.labelRowMm).toBe(base.labelRowMm);
+    const row = chromeMm(1, 10, 1.6, 'row');
+    expect(row.labelRowMm).toBeCloseTo(base.labelRowMm * 1.6, 0);
+    expect(row.labelColumnMm).toBe(base.labelColumnMm);
+    expect(chromeMm(1, 10, 1.6).labelRowMm).toBe(row.labelRowMm);
+  });
+
+  const track = (preset: 'paper' | 'ochre' | 'spectrum', over: Partial<typeof doc.poster>, grid: 'months' | 'weeks' = 'months') => {
+    const d = { ...doc, poster: { ...doc.poster, ...over }, layout: { ...doc.layout, grid }, theme: { preset, overrides: {}, monthColors: false } };
+    const poster = renderPoster(d, '2027-03-04');
+    return { col: parseFloat(poster.style.getPropertyValue('--label-col-w')), row: parseFloat(poster.style.getPropertyValue('--label-row-h')) };
+  };
+
+  it('months landscape: the column grows 1.6x, the row does not', () => {
+    const [paper, ochre] = [track('paper', { orientation: 'landscape' }), track('ochre', { orientation: 'landscape' })];
+    expect(ochre.col / paper.col).toBeCloseTo(1.6, 1);
+    expect(ochre.row).toBe(paper.row);
+  });
+
+  it('months portrait: the row grows, the column does not', () => {
+    const [paper, ochre] = [track('paper', { orientation: 'portrait' }), track('ochre', { orientation: 'portrait' })];
+    expect(ochre.row / paper.row).toBeCloseTo(1.6, 1);
+    expect(ochre.col).toBe(paper.col);
+  });
+
+  it('weeks: landscape grows the label row (month names above the columns), portrait the rail', () => {
+    const [pl, ol] = [track('paper', { orientation: 'landscape' }, 'weeks'), track('spectrum', { orientation: 'landscape' }, 'weeks')];
+    expect(ol.row / pl.row).toBeCloseTo(1.6, 1);
+    expect(ol.col).toBe(pl.col);
+    const [pp, op] = [track('paper', { orientation: 'portrait' }, 'weeks'), track('spectrum', { orientation: 'portrait' }, 'weeks')];
+    expect(op.col / pp.col).toBeCloseTo(1.6, 1);
+    expect(op.row).toBe(pp.row);
+  });
+});
+
 describe('renderPoster', () => {
   it('renders 12 x 31 cells for landscape', () => {
     const poster = renderPoster(doc, '2027-03-04');

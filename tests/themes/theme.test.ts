@@ -6,7 +6,11 @@ import {
   defaultTheme,
   inkFor,
   isDarkPaper,
+  lineOver,
+  markStripe,
+  markWash,
   mixHex,
+  paperTone,
   PAPER_SWATCHES,
   parseTheme,
   PRESETS,
@@ -140,5 +144,69 @@ describe('parseTheme', () => {
 
   it('keeps colour overrides and drops an unreadable ink', () => {
     expect(parseTheme({ preset: 'wine', overrides: { paper: '#ffffff', ink: '#fefefe', accent: '#00aa00' } }).overrides).toEqual({ paper: '#ffffff', accent: '#00aa00' });
+  });
+});
+
+/** The contrast audit: every preset on its own paper and on a paper of the other tone, with and without Colour per month. */
+describe('contrast audit', () => {
+  const doc = createDefaultDocument(2027);
+  const markColours = [...doc.categories.map((c) => c.color), PUBLIC_HOLIDAY_COLOR];
+  const floors = { ink: Infinity, soft: Infinity, stripe: Infinity, wash: Infinity, monthInk: Infinity, line: Infinity, lineMonth: Infinity };
+  const lowest = (key: keyof typeof floors, value: number) => {
+    floors[key] = Math.min(floors[key], value);
+    return value;
+  };
+
+  const cases = THEME_IDS.flatMap((id) => {
+    const own = PRESETS[id].vars['--color-paper'];
+    const other = isDarkPaper(own) ? '#FFFFFF' : '#161616';
+    return [own, other].flatMap((paper) => [false, true].map((monthColors) => ({ id, paper, monthColors })));
+  });
+
+  for (const { id, paper, monthColors } of cases) {
+    const name = `${id} on ${paper} (${paperTone(paper)}), Colour per month ${monthColors ? 'on' : 'off'}`;
+    it(name, () => {
+      const preset = PRESETS[id];
+      const ink = inkFor(paper, preset.vars['--color-ink']);
+      const v = themeVars(theme(id, { overrides: { paper, ink }, monthColors }));
+      const tone = paperTone(paper);
+      expect(v['--paper-tone']).toBe(tone);
+      expect(lowest('ink', contrastRatio(ink, paper)), 'ink on paper').toBeGreaterThanOrEqual(7);
+      expect(lowest('soft', contrastRatio(v['--color-ink-soft'] ?? '', paper)), 'soft ink on paper').toBeGreaterThanOrEqual(4.5);
+
+      const weekend = mixHex(paper, ink, tone === 'dark' ? 0.04 : 0.07);
+      const colours = [...markColours, preset.vars['--color-accent']];
+      const grounds = monthColors ? preset.months.map((m) => ({ ground: m, text: preset.monthInk })) : [{ ground: paper, text: ink }, { ground: weekend, text: ink }];
+      for (const { ground, text } of grounds) {
+        for (const colour of colours) {
+          const stripe = markStripe(tone, text, colour, ground, monthColors);
+          expect(lowest('stripe', contrastRatio(text, stripe)), `label ${text} on stripe ${colour} over ${ground}`).toBeGreaterThanOrEqual(4.5);
+          const wash = markWash(tone, text, colour, ground);
+          expect(lowest('wash', contrastRatio(text, wash)), `label ${text} on wash ${colour} over ${ground}`).toBeGreaterThanOrEqual(4.5);
+        }
+        if (monthColors) expect(lowest('monthInk', contrastRatio(text, ground)), `month ink on ${ground}`).toBeGreaterThanOrEqual(4.5);
+        const line = monthColors ? lineOver(text, ground) : lineOver(ink, ground);
+        expect(lowest(monthColors ? 'lineMonth' : 'line', contrastRatio(line, ground)), `line on ${ground}`).toBeGreaterThanOrEqual(1.5);
+      }
+    });
+  }
+
+  it('reports the minimum measured value per rule', () => {
+    console.log('contrast minima', JSON.stringify(Object.fromEntries(Object.entries(floors).map(([k, x]) => [k, Math.round(x * 100) / 100]))));
+    expect(floors.ink).toBeGreaterThanOrEqual(7);
+  });
+
+  it('dark paper is one calm colour: weekend ink 4 %, wash ink 6 %, no hue in the wash', () => {
+    const v = themeVars(theme('wine'));
+    expect(v['--weekend-mix']).toBe('4%');
+    expect(v['--wash-mix']).toBe('6%');
+    expect(v['--wash-hue']).toBe('0%');
+    expect(v['--adventure-line']).toBe('var(--color-ink)');
+    expect(themeVars(theme('paper'))['--weekend-mix']).toBe('7%');
+  });
+
+  it('a custom dark paper gets the dark tone too', () => {
+    expect(themeVars(theme('paper', { overrides: { paper: '#161616', ink: '#F5F1EA' } }))['--paper-tone']).toBe('dark');
+    expect(themeVars(theme('wine', { overrides: { paper: '#FFFFFF', ink: '#111111' } }))['--paper-tone']).toBe('light');
   });
 });
