@@ -16,13 +16,15 @@
   font-size: var(--text-m);
 }
 
+/* Narrow screens: the page scrolls the editor under the sticky stage preview. */
 @media (max-width: 899.98px) {
   .editor {
     position: static;
     width: 100%;
+    min-width: 0;
     height: auto;
+    overflow: visible;
     border-right: 0;
-    border-bottom: 1px solid var(--color-line);
   }
 }
 
@@ -44,6 +46,17 @@
   font-family: var(--font-display);
   font-size: var(--text-l);
   font-weight: 400;
+}
+
+/* The second (and last) heading level in the sidebar: a small uppercase sans label over a group of controls. */
+.editor__group {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink);
 }
 
 .editor__field {
@@ -172,8 +185,6 @@
 /* Fine-tune: rarely needed controls, closed by default. */
 .editor__summary {
   width: fit-content;
-  color: var(--color-ink-muted);
-  font-size: var(--text-s);
   cursor: pointer;
 }
 

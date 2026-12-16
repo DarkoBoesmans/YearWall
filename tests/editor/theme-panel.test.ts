@@ -23,10 +23,11 @@ describe('theme panel', () => {
     document.body.innerHTML = '';
   });
 
-  it('sits after Year plan with the exact copy', () => {
+  it('opens the Style tab with the exact copy', () => {
     const { root, q } = setup();
     const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
-    expect(headings.slice(0, 5)).toEqual(['Poster settings', 'Layout', 'Blocks', 'Year plan', 'Theme']);
+    expect(headings.slice(0, 3)).toEqual(['Poster settings', 'Layout', 'Blocks']);
+    expect([...root.querySelectorAll('#tabpanel-style .editor__subheading')].map((h) => h.textContent)[0]).toBe('Theme');
     const labels = [...root.querySelectorAll('.theme-panel input[name=theme-preset] + .choice__label')].map((l) => l.textContent?.replace(/^.*?(Paper|Wine|Forest|Navy|Ochre|Blush|Spectrum|Sand)$/, '$1'));
     expect(labels).toEqual(['Paper', 'Wine', 'Forest', 'Navy', 'Ochre', 'Blush', 'Spectrum', 'Sand']);
     const fields = [...root.querySelectorAll('.theme-panel .editor__label')].map((l) => l.textContent);

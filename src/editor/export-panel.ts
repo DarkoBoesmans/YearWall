@@ -92,7 +92,6 @@ export function mountExportPanel(
   bleedMm.max = String(MAX_BLEED_MM);
   bleedMm.step = '0.5';
   bleedMm.value = String(poster.bleed.mm);
-  bleedMm.disabled = !poster.bleed.enabled;
   bleedMm.setAttribute('aria-label', 'Bleed size in millimetres');
   const suffix = document.createElement('span');
   suffix.className = 'editor__label';
@@ -100,9 +99,14 @@ export function mountExportPanel(
   const bleedRow = document.createElement('div');
   bleedRow.className = 'export-panel__bleed';
   bleedRow.append(bleedMm, suffix);
+  // The size and its hint only show while Bleed is on.
+  const bleedBox = document.createElement('div');
+  bleedBox.className = 'export-panel__bleed-box';
+  bleedBox.hidden = !poster.bleed.enabled;
+  bleedBox.append(bleedRow, note('Most print shops ask for 3 mm.'));
 
   bleed.input.addEventListener('change', () => {
-    bleedMm.disabled = !bleed.input.checked;
+    bleedBox.hidden = !bleed.input.checked;
     poster = { ...poster, bleed: { ...poster.bleed, enabled: bleed.input.checked } };
     emit();
   });
@@ -141,7 +145,7 @@ export function mountExportPanel(
   let split: SplitKind = 'month';
   const printSetButton = document.createElement('button');
   printSetButton.type = 'button';
-  printSetButton.className = 'editor__button';
+  printSetButton.className = 'editor__button editor__button--quiet';
   const syncPrintSet = () => {
     printSetButton.textContent = `Print set (${periodsFor(split).length} pages)`;
   };
@@ -160,7 +164,7 @@ export function mountExportPanel(
   const printSetBox = document.createElement('div');
   printSetBox.className = 'export-panel__print-set';
   const printSetHeading = document.createElement('h4');
-  printSetHeading.className = 'editor__label';
+  printSetHeading.className = 'editor__group';
   printSetHeading.textContent = 'Print set';
   printSetBox.append(
     printSetHeading,
@@ -172,7 +176,7 @@ export function mountExportPanel(
   const wallpaperBox = document.createElement('div');
   wallpaperBox.className = 'export-panel__wallpaper';
   const wallpaperHeading = document.createElement('h4');
-  wallpaperHeading.className = 'editor__label';
+  wallpaperHeading.className = 'editor__group';
   wallpaperHeading.textContent = 'Wallpaper (PNG)';
   type SizeChoice = string;
   const sizeLabel = (s: WallpaperSize) => `${s.w} \u00d7 ${s.h}`;
@@ -220,7 +224,7 @@ export function mountExportPanel(
   customRow.append(dimension('width', 'Width', 'w'), dimension('height', 'Height', 'h'));
   const wallpaperButton = document.createElement('button');
   wallpaperButton.type = 'button';
-  wallpaperButton.className = 'editor__button';
+  wallpaperButton.className = 'editor__button editor__button--quiet';
   wallpaperButton.textContent = 'Download PNG';
   const wallpaperStatus = note('');
   wallpaperStatus.hidden = true;
@@ -262,15 +266,15 @@ export function mountExportPanel(
   const backupBox = document.createElement('div');
   backupBox.className = 'export-panel__backup';
   const backupHeading = document.createElement('h4');
-  backupHeading.className = 'editor__label';
+  backupHeading.className = 'editor__group';
   backupHeading.textContent = 'Backup';
   const exportJsonButton = document.createElement('button');
   exportJsonButton.type = 'button';
-  exportJsonButton.className = 'editor__button';
+  exportJsonButton.className = 'editor__button editor__button--quiet';
   exportJsonButton.textContent = 'Export JSON';
   exportJsonButton.addEventListener('click', () => downloadJson(doc));
   const importLabel = document.createElement('label');
-  importLabel.className = 'editor__button export-panel__file';
+  importLabel.className = 'editor__button editor__button--quiet export-panel__file';
   const importText = document.createElement('span');
   importText.textContent = 'Import JSON';
   const importInput = document.createElement('input');
@@ -293,7 +297,7 @@ export function mountExportPanel(
   const displayBox = document.createElement('div');
   displayBox.className = 'export-panel__display';
   const displayLink = document.createElement('a');
-  displayLink.className = 'editor__button';
+  displayLink.className = 'editor__button editor__button--quiet';
   displayLink.target = '_blank';
   displayLink.rel = 'noopener';
   displayLink.textContent = 'Open display mode';
@@ -312,8 +316,7 @@ export function mountExportPanel(
   root.append(
     heading,
     bleed.wrap,
-    bleedRow,
-    note('Most print shops ask for 3 mm.'),
+    bleedBox,
     crop.wrap,
     print,
     note('Best in Chrome or Edge. Choose Save as PDF.'),
@@ -331,7 +334,7 @@ export function mountExportPanel(
       poster = structuredClone(next.poster);
       paper.value = poster.paper;
       bleed.input.checked = poster.bleed.enabled;
-      bleedMm.disabled = !poster.bleed.enabled;
+      bleedBox.hidden = !poster.bleed.enabled;
       if (document.activeElement !== bleedMm) bleedMm.value = String(poster.bleed.mm);
       crop.input.checked = poster.cropMarks;
     },

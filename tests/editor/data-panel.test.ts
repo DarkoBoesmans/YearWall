@@ -108,19 +108,26 @@ describe('mountDataPanel', () => {
     expect(titles).toEqual(['Xmas', 'Ana', 'Late']);
   });
 
-  it('removing the birthday category remaps its events', () => {
+  it('removing a custom category remaps its events', () => {
     const doc = createDefaultDocument(2027);
-    doc.events = [{ id: '4', kind: 'yearly', title: 'Ana', categoryId: 'birthday', month: 5, day: 1 }];
+    doc.categories = [...doc.categories, { id: 'work', name: 'Work', color: '#123456' }];
+    doc.events = [{ id: '4', kind: 'day', title: 'Ana', categoryId: 'work', date: '2027-05-01' }];
     const { clickButton, onChange } = setup(doc);
-    clickButton('Remove category Birthday');
+    clickButton('Remove category Work');
     const next = last(onChange);
-    expect(next.categories.map((c) => c.id)).toEqual(['vacation', 'event']);
+    expect(next.categories.map((c) => c.id)).toEqual(['birthday', 'vacation', 'event']);
     expect(next.events[0]?.categoryId).toBe('event');
   });
 
-  it('cannot remove the event category and can add one', () => {
+  it('gives the built-in categories a disabled Remove, so every row lines up, and can add one', () => {
     const { root, clickButton, onChange } = setup();
-    expect(root.querySelector('[aria-label="Remove category Event"]')).toBeNull();
+    const rows = [...root.querySelectorAll('.data-panel__item')].filter((r) => r.querySelector('[name=categoryName]'));
+    expect(rows).toHaveLength(3);
+    for (const name of ['Birthday', 'Vacation', 'Event']) {
+      const remove = root.querySelector<HTMLButtonElement>(`[aria-label="Remove category ${name}"]`);
+      expect(remove?.disabled).toBe(true);
+      expect(remove?.title).toBe('Built-in category');
+    }
     clickButton('Add category');
     const added = last(onChange).categories.at(-1);
     expect(added).toMatchObject({ name: 'New category', color: '#6A994E' });
@@ -152,20 +159,45 @@ describe('mountDataPanel', () => {
     expect(last(onChange).events[0]?.categoryId).toBe('event');
   });
 
-  it('adds an Event with a chosen category', () => {
-    const { q, set, clickButton, onChange } = setup();
-    set(q('[name=category]'), 'vacation', 'change');
-    set(q('[name=eventTitle]'), 'Trip');
-    set(q('[name=date]'), '2027-06-01');
-    clickButton('Add');
-    expect(last(onChange).events[0]).toMatchObject({ kind: 'day', categoryId: 'vacation' });
+  it('has no Category choice while only the built-in categories exist', () => {
+    const { root } = setup();
+    expect(root.querySelector('[name=category]')).toBeNull();
   });
 
-  it('falls back to event when the selected category is removed', () => {
-    const { q, set, clickButton } = setup();
-    set(q('[name=category]'), 'birthday', 'change');
-    clickButton('Remove category Birthday');
-    expect(q<HTMLSelectElement>('[name=category]').value).toBe('event');
+  it('offers custom categories for an Event only, as radios up to 5 options', () => {
+    const doc = createDefaultDocument(2027);
+    doc.categories = [...doc.categories, { id: 'work', name: 'Work', color: '#123456' }];
+    const { q, root, set, clickButton, onChange } = setup(doc);
+    const radios = [...root.querySelectorAll<HTMLInputElement>('input[name=category]')];
+    expect(radios.map((r) => r.value)).toEqual(['event', 'work']);
+    expect(radios.every((r) => r.type === 'radio')).toBe(true);
+    const field = () => radios[0]?.closest<HTMLElement>('.data-panel__category');
+    expect(field()?.hidden).toBe(false);
+    q<HTMLInputElement>('input[name=type][value=birthday]').click();
+    expect(field()?.hidden).toBe(true);
+    q<HTMLInputElement>('input[name=type][value=event]').click();
+    q<HTMLInputElement>('#choice-category-work').click();
+    set(q('[name=eventTitle]'), 'Standup');
+    set(q('[name=date]'), '2027-06-01');
+    clickButton('Add');
+    expect(last(onChange).events[0]).toMatchObject({ kind: 'day', categoryId: 'work' });
+  });
+
+  it('uses a select past 5 Event categories', () => {
+    const doc = createDefaultDocument(2027);
+    doc.categories = [...doc.categories, ...[1, 2, 3, 4, 5].map((n) => ({ id: `c${n}`, name: `C${n}`, color: '#123456' }))];
+    const { q } = setup(doc);
+    const node = q<HTMLSelectElement>('select[name=category]');
+    expect([...node.options].map((o) => o.value)).toEqual(['event', 'c1', 'c2', 'c3', 'c4', 'c5']);
+  });
+
+  it('falls back to event when the chosen category is removed', () => {
+    const doc = createDefaultDocument(2027);
+    doc.categories = [...doc.categories, { id: 'work', name: 'Work', color: '#123456' }, { id: 'home', name: 'Home', color: '#654321' }];
+    const { q, clickButton } = setup(doc);
+    q<HTMLInputElement>('#choice-category-work').click();
+    clickButton('Remove category Work');
+    expect(q<HTMLInputElement>('input[name=category]:checked').value).toBe('event');
   });
 
   it('emits school holiday settings', () => {
@@ -272,7 +304,7 @@ describe('mountDataPanel', () => {
     radio?.click();
     set(q('input[name=eventTitle]'), 'Call mum');
     set(q('input[name=date]'), '2027-03-04');
-    expect(root.querySelector<HTMLElement>('select[name=category]')?.closest('label')?.hidden).toBe(true);
+    expect(root.querySelector('[name=category]')).toBeNull();
     clickButton('Add');
     const update = onChange.mock.calls[0]?.[0];
     if (!update) throw new Error('no update');

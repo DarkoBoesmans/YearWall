@@ -2,6 +2,7 @@ import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountBlocksPanel } from './blocks-panel';
 import { mountPlanPanel } from './plan-panel';
+import { mountNotesPanel } from './notes-panel';
 import { mountThemePanel } from './theme-panel';
 import { mountDataPanel } from './data-panel';
 import type { SplitKind } from '../export/print-set';
@@ -159,7 +160,7 @@ export function mountEditor(
   const fineTune = document.createElement('details');
   fineTune.className = 'editor__details';
   const fineTuneSummary = document.createElement('summary');
-  fineTuneSummary.className = 'editor__summary';
+  fineTuneSummary.className = 'editor__summary editor__group';
   fineTuneSummary.textContent = 'Fine-tune';
   fineTune.append(fineTuneSummary, sizes);
 
@@ -172,16 +173,17 @@ export function mountEditor(
   const layoutPanel = mountLayoutPanel(doc, emit);
   const blocksPanel = mountBlocksPanel(doc, emit);
   const planPanel = mountPlanPanel(doc, emit);
+  const notesPanel = mountNotesPanel(doc, emit);
   const themePanel = mountThemePanel(doc, emit);
   const exportPanel = mountExportPanel(doc, emit, onPrint, onPrintSet, onImport);
   const contentPanel = tabPanel();
-  const dataPanel = mountDataPanel(contentPanel, doc, emit);
+  const dataPanel = mountDataPanel(contentPanel, doc, emit, [planPanel.root, notesPanel.root]);
   const tabs = mountTabs(
     [
       {
         id: 'poster',
         label: 'Poster',
-        panel: tabPanel(settings, layoutPanel.root, exportPanel.paperRoot, blocksPanel.root, planPanel.root, fineTune),
+        panel: tabPanel(settings, layoutPanel.root, exportPanel.paperRoot, blocksPanel.root, fineTune),
       },
       { id: 'content', label: 'Content', panel: contentPanel },
       { id: 'style', label: 'Style', panel: tabPanel(themePanel.root) },
@@ -208,6 +210,7 @@ export function mountEditor(
       layoutPanel.refresh(next);
       blocksPanel.refresh(next);
       planPanel.refresh(next);
+      notesPanel.refresh(next);
       themePanel.refresh(next);
       exportPanel.refresh(next);
       dataPanel.refresh(next);

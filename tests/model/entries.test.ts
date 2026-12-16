@@ -30,7 +30,7 @@ describe('addEntry', () => {
     ['birthday', { eventTitle: 'Ana', date: '1990-02-14' }, { kind: 'birthday', title: 'Ana', date: '1990-02-14' }],
     ['birthday', { eventTitle: 'Bo', date: '2027-03-01', bornIn: '2000' }, { kind: 'birthday', title: 'Bo', date: '2027-03-01', sinceYear: 2000 }],
     ['vacation', { eventTitle: 'Sea', from: '2027-07-01', to: '2027-07-10' }, { kind: 'vacation', title: 'Sea', date: '2027-07-01', until: '2027-07-10' }],
-    ['event', { eventTitle: 'Dentist', date: '2027-03-12', category: 'birthday' }, { kind: 'event', title: 'Dentist', date: '2027-03-12', categoryId: 'birthday' }],
+    ['event', { eventTitle: 'Dentist', date: '2027-03-12' }, { kind: 'event', title: 'Dentist', date: '2027-03-12', categoryId: 'event' }],
     ['todo', { eventTitle: 'Call', date: '2027-03-12' }, { kind: 'todo', title: 'Call', date: '2027-03-12' }],
   ];
   it.each(cases)('%s gives the same document as the sidebar Add', (kind, fields, input) => {

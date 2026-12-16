@@ -482,6 +482,39 @@ try {
   await page.setViewportSize({ width: 1400, height: 900 });
   await setZoomSetting('fit');
 
+  // phone 390 x 844: the stage is a sticky preview on top, the editor scrolls below it, nothing overflows sideways
+  {
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    phone.on('pageerror', (e) => errors.push(e.message));
+    await phone.goto(URL);
+    await phone.waitForSelector('.poster');
+    await phone.evaluate(() => localStorage.setItem('yearwall:ui:zoom', 'fit'));
+    await phone.reload();
+    await phone.waitForSelector('.poster');
+    await phone.screenshot({ path: `${OUT}/p5c-phone-390.png` });
+    const top = await phone.evaluate(() => ({
+      poster: document.querySelector('.poster').getBoundingClientRect().top,
+      stageTop: document.querySelector('.sheet-stage').getBoundingClientRect().top,
+      editorTop: document.querySelector('.editor').getBoundingClientRect().top,
+      sw: document.documentElement.scrollWidth,
+      iw: document.documentElement.clientWidth,
+    }));
+    check('phone 390: the poster top is above half the viewport height', top.poster < 844 / 2 && top.stageTop === 0, JSON.stringify(top));
+    check('phone 390: the stage comes before the editor', top.stageTop < top.editorTop, JSON.stringify(top));
+    check('phone 390: no horizontal page overflow', top.sw <= top.iw, `scrollWidth ${top.sw}, clientWidth ${top.iw}`);
+    await openTab(phone, 'Content');
+    await phone.evaluate(() => window.scrollTo(0, 1200));
+    const stuck = await phone.evaluate(() => ({
+      scrolled: window.scrollY,
+      stageTop: document.querySelector('.sheet-stage').getBoundingClientRect().top,
+      sw: document.documentElement.scrollWidth,
+      iw: document.documentElement.clientWidth,
+    }));
+    check('phone 390: the stage stays on top while the editor scrolls', stuck.scrolled > 0 && Math.abs(stuck.stageTop) <= 1 && stuck.sw <= stuck.iw, JSON.stringify(stuck));
+    await phone.screenshot({ path: `${OUT}/p5c-phone-390-scrolled.png` });
+    await phone.close();
+  }
+
   // h) phase 3 matrix: periods x papers x orientations x grids, bleed, crop marks
   const PAPER_MM = { A4: [210, 297], A3: [297, 420], A2: [420, 594], A1: [594, 841] };
   const v3 = (over) => {

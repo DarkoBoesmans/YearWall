@@ -1,5 +1,6 @@
 import { daysInMonth, toIsoDate, type IsoDate } from '../core/dates';
 import {
+  DEFAULT_CATEGORIES,
   EVENT_COLOR,
   FALLBACK_CATEGORY,
   MAX_YEAR,
@@ -22,6 +23,9 @@ import {
 } from '../sources/school-holidays';
 
 const NEW_CATEGORY_NAME = 'New category';
+const BUILT_IN = new Set(DEFAULT_CATEGORIES.map((c) => c.id));
+/** Up to this many options the Event category is a radio group; more need a select. */
+const MAX_CATEGORY_CHOICES = 5;
 const COMMUNITY_LABELS: Record<Community, string> = {
   'BE-NL': 'Flemish',
   'BE-FR': 'French',
@@ -64,7 +68,7 @@ function labelled(label: string, control: HTMLElement): HTMLLabelElement {
 
 function section(title: string): { root: HTMLElement; body: HTMLElement } {
   const root = el('section', 'data-panel__section');
-  const heading = el('h3', 'data-panel__heading', title);
+  const heading = el('h3', 'editor__subheading', title);
   root.append(heading);
   const body = el('div', 'data-panel__body');
   root.append(body);
@@ -119,11 +123,13 @@ function entriesFor(doc: CalendarDocument): Entry[] {
   return entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 }
 
-/** Adds `.data-panel` to `container` (the Content tab panel). Emits `DocUpdate`s touching only events, categories, sources and to-dos. */
+/** Adds `.data-panel` to `container` (the Content tab panel). Emits `DocUpdate`s touching only events, categories, sources and to-dos.
+ *  `blocks` (the Year plan and Notes sections) are placed after To-do; they emit through their own panels. */
 export function mountDataPanel(
   container: HTMLElement,
   doc: CalendarDocument,
   onChange: (update: DocUpdate) => void,
+  blocks: HTMLElement[] = [],
 ): DataPanelHandle {
   let current = structuredClone(doc);
   // `current` only feeds rendering and validation; emitted updates never read it.
@@ -159,12 +165,40 @@ export function mountDataPanel(
   born.step = '1';
   const from = input('from', 'date');
   const to = input('to', 'date');
-  const category = select('category', []);
   const dateField = labelled('Date', date);
   const bornField = labelled('Born in (year, optional)', born);
   const fromField = labelled('From', from);
   const toField = labelled('To', to);
-  const categoryField = labelled('Category', category);
+  // Event only, and only once the user has made a category of their own: Type already picks the built-in one.
+  const categoryField = el('div', 'data-panel__category');
+  let categoryKey = '';
+  let categoryValue: () => string = () => FALLBACK_CATEGORY;
+  const eventCategories = () => current.categories.filter((c) => c.id === FALLBACK_CATEGORY || !BUILT_IN.has(c.id));
+  const syncCategoryChoice = () => {
+    const options = eventCategories();
+    const key = JSON.stringify(options.map((c) => [c.id, c.name]));
+    if (key === categoryKey) return;
+    categoryKey = key;
+    const previous = categoryValue();
+    const selected = options.some((c) => c.id === previous) ? previous : FALLBACK_CATEGORY;
+    if (options.length <= 1) {
+      categoryField.replaceChildren();
+      categoryValue = () => FALLBACK_CATEGORY;
+    } else if (options.length <= MAX_CATEGORY_CHOICES) {
+      const group = choiceGroup<string>('category', 'Category', options.map((c) => ({ value: c.id, label: c.name })), selected, () => {});
+      categoryField.replaceChildren(group.root);
+      categoryValue = () => group.value;
+    } else {
+      const node = select('category', options.map((c) => [c.id, c.name]));
+      node.value = selected;
+      categoryField.replaceChildren(labelled('Category', node));
+      categoryValue = () => node.value || FALLBACK_CATEGORY;
+    }
+    syncCategoryHidden();
+  };
+  const syncCategoryHidden = () => {
+    categoryField.hidden = kind() !== 'event' || categoryField.childElementCount === 0;
+  };
   const errors = el('p', 'data-panel__error');
   errors.setAttribute('role', 'alert');
   const addButton = button('Add');
@@ -176,7 +210,7 @@ export function mountDataPanel(
     dateField.hidden = k === 'vacation';
     bornField.hidden = k !== 'birthday';
     fromField.hidden = toField.hidden = k !== 'vacation';
-    categoryField.hidden = k !== 'event';
+    syncCategoryHidden();
     errors.textContent = '';
   };
 
@@ -201,7 +235,7 @@ export function mountDataPanel(
     const entry: EntryInput =
       k === 'vacation'
         ? { kind: k, title: name, date: from.value, until: to.value }
-        : { kind: k, title: name, date: date.value, ...(k === 'event' ? { categoryId: category.value || FALLBACK_CATEGORY } : {}), ...(explicit ? { sinceYear: bornYear } : {}) };
+        : { kind: k, title: name, date: date.value, ...(k === 'event' ? { categoryId: categoryValue() } : {}), ...(explicit ? { sinceYear: bornYear } : {}) };
     title.value = '';
     date.value = '';
     born.value = '';
@@ -213,7 +247,7 @@ export function mountDataPanel(
   };
   addButton.addEventListener('click', submit);
   // Enter in an Add field adds the entry instead of submitting the editor form.
-  for (const field of [type.root, title, date, born, from, to, category]) {
+  for (const field of [type.root, title, date, born, from, to, categoryField]) {
     field.addEventListener('keydown', (e: Event) => {
       if ((e as KeyboardEvent).key !== 'Enter') return;
       e.preventDefault();
@@ -294,10 +328,8 @@ export function mountDataPanel(
   const addCategory = button('Add category');
   cats.body.append(catList, addCategory);
 
-  const syncCategorySelect = () => setOptions(category, current.categories.map((c) => [c.id, c.name]), FALLBACK_CATEGORY);
-
   const renderCategories = () => {
-    syncCategorySelect();
+    syncCategoryChoice();
     catList.replaceChildren(
       ...current.categories.map((c) => {
         const item = el('li', 'data-panel__item');
@@ -311,18 +343,22 @@ export function mountDataPanel(
         name.addEventListener('input', () => {
           if (name.value.trim() === '') return;
           update({ name: name.value.trim() });
-          syncCategorySelect();
+          syncCategoryChoice();
         });
         color.addEventListener('input', () => update({ color: color.value }));
         item.append(name, color);
-        if (c.id !== FALLBACK_CATEGORY) {
-          const remove = button('Remove', `Remove category ${c.name}`, true);
+        const remove = button('Remove', `Remove category ${c.name}`, true);
+        if (BUILT_IN.has(c.id)) {
+          // Kept (disabled) so every row lines up.
+          remove.disabled = true;
+          remove.title = 'Built-in category';
+        } else {
           remove.addEventListener('click', () => {
             emit((d) => removeCategory(d, c.id));
             renderCategories();
           });
-          item.append(remove);
         }
+        item.append(remove);
         return item;
       }),
     );
@@ -379,7 +415,8 @@ export function mountDataPanel(
   );
 
   const sourcesPanel = mountSourcesPanel(doc, emit);
-  panel.append(add.root, list.root, todos.root, cats.root, holidays.root, sourcesPanel.root);
+  for (const block of blocks) block.classList.add('data-panel__section');
+  panel.append(add.root, list.root, todos.root, ...blocks, cats.root, holidays.root, sourcesPanel.root);
   container.querySelector('.data-panel')?.remove();
   container.append(panel);
   syncType();
@@ -393,7 +430,7 @@ export function mountDataPanel(
   return {
     refresh(next) {
       current = next;
-      syncCategorySelect();
+      if (!holdsFocus(categoryField)) syncCategoryChoice();
       if (!holdsFocus(listEl)) renderList();
       if (!holdsFocus(todoEl)) renderTodos();
       if (!holdsFocus(catList)) renderCategories();

@@ -17,7 +17,7 @@
   gap: 2px var(--space-3, 12px);
 }
 
-.blocks-panel__notes {
+.notes-panel__text {
   resize: vertical;
   font: inherit;
   min-height: 5rem;

@@ -30,8 +30,29 @@ describe('Print & export section', () => {
     expect(root.querySelector<HTMLInputElement>('input[name=paper]:checked')?.value).toBe('A2');
     expect(root.querySelector<HTMLInputElement>('input[name=bleed]')?.checked).toBe(true);
     expect(root.querySelector<HTMLInputElement>('input[name=bleedMm]')?.value).toBe('5');
-    expect(root.querySelector<HTMLInputElement>('input[name=bleedMm]')?.disabled).toBe(false);
+    expect(root.querySelector<HTMLElement>('.export-panel__bleed-box')?.hidden).toBe(false);
     expect(root.querySelector<HTMLInputElement>('input[name=cropMarks]')?.checked).toBe(true);
+  });
+
+  it('shows the bleed size and its hint only while Bleed is on', () => {
+    const { section } = setup();
+    const box = section?.querySelector<HTMLElement>('.export-panel__bleed-box');
+    const bleed = section?.querySelector<HTMLInputElement>('input[name=bleed]');
+    expect(box?.hidden).toBe(true);
+    expect(box?.textContent).toContain('Most print shops ask for 3 mm.');
+    expect(box?.querySelector('input[name=bleedMm]')).not.toBeNull();
+    bleed?.click();
+    expect(box?.hidden).toBe(false);
+    bleed?.click();
+    expect(box?.hidden).toBe(true);
+  });
+
+  it('fills only Print poster; every other Export button is quiet', () => {
+    const { section } = setup();
+    const buttons = [...(section?.querySelectorAll<HTMLElement>('.editor__button') ?? [])];
+    const filled = buttons.filter((b) => !b.classList.contains('editor__button--quiet')).map((b) => b.textContent);
+    expect(filled).toEqual(['Print poster']);
+    expect(buttons.length).toBeGreaterThan(4);
   });
 
   it('follows Theme and holds the moved controls in order', () => {

@@ -25,10 +25,10 @@ describe('plan panel', () => {
     document.body.innerHTML = '';
   });
 
-  it('sits after Blocks', () => {
+  it('sits in the Content tab after To-do', () => {
     const { root } = setup();
-    const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
-    expect(headings.slice(0, 4)).toEqual(['Poster settings', 'Layout', 'Blocks', 'Year plan']);
+    const headings = [...root.querySelectorAll('#tabpanel-content .editor__subheading')].map((h) => h.textContent);
+    expect(headings.indexOf('Year plan')).toBe(headings.indexOf('To-do') + 1);
   });
 
   it('emits the goal text', () => {

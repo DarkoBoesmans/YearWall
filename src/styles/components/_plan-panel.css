@@ -10,12 +10,6 @@
   gap: var(--space-s);
 }
 
-.plan-panel__subheading {
-  margin: 0;
-  font-size: var(--text-m);
-  font-weight: 600;
-}
-
 .plan-panel__list {
   display: flex;
   flex-direction: column;
@@ -51,7 +45,6 @@
 }
 
 .plan-panel__rename > summary {
-  cursor: pointer;
   margin-bottom: var(--space-s);
 }
 
