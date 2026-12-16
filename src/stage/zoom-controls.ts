@@ -2,11 +2,13 @@ export interface ZoomHandlers {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
+  all: () => void;
   actual: () => void;
 }
 
 export interface ZoomControlsHandle {
-  setPercent(percent: number, isFit: boolean): void;
+  /** `active` is the pressed fit mode, if any; the All button shows only in the overview. */
+  setPercent(percent: number, active: 'fit' | 'all' | null, overview: boolean): void;
 }
 
 interface ButtonOptions {
@@ -40,20 +42,26 @@ export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers): Z
 
   const fit = button({ label: 'Fit', ariaLabel: 'Fit to screen', onClick: handlers.fit });
   fit.setAttribute('aria-pressed', 'false');
+  const all = button({ label: 'All', ariaLabel: 'Show all sheets', onClick: handlers.all });
+  all.setAttribute('aria-pressed', 'false');
+  all.hidden = true;
 
   bar.append(
     button({ label: '−', ariaLabel: 'Zoom out', onClick: handlers.zoomOut }),
     readout,
     button({ label: '+', ariaLabel: 'Zoom in', onClick: handlers.zoomIn }),
     fit,
+    all,
     button({ label: '100%', title: 'Actual size', onClick: handlers.actual }),
   );
   stage.append(bar);
 
   return {
-    setPercent(percent, isFit) {
+    setPercent(percent, active, overview) {
       readout.textContent = `${Math.round(percent)}%`;
-      fit.setAttribute('aria-pressed', String(isFit));
+      fit.setAttribute('aria-pressed', String(active === 'fit'));
+      all.hidden = !overview;
+      all.setAttribute('aria-pressed', String(active === 'all'));
     },
   };
 }

@@ -686,12 +686,29 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.sheet-stage .poster').length === 12);
   check('overview: Month shows 12 posters on the stage', (await count('.sheet-stage .poster')) === 12);
   check('overview: paper readout counts the sheets', (await page.textContent('.sheet-stage__paper')) === 'A1 · 841 × 594 mm · 12 sheets', await page.textContent('.sheet-stage__paper'));
+  const stageFrac = () => page.evaluate(() => {
+    const s = document.querySelector('.sheet-stage').getBoundingClientRect();
+    const r = document.querySelector('.sheet-set__item--current').getBoundingClientRect();
+    return { wf: r.width / s.width, hf: r.height / s.height, inside: r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1 };
+  });
+  const fitFrac = await stageFrac();
+  check('overview: Fit fills the stage with the current sheet', (fitFrac.wf >= 0.8 || fitFrac.hf >= 0.8) && fitFrac.inside, JSON.stringify(fitFrac));
+  await page.locator('button[aria-label="Show all sheets"]').click();
+  check('overview: All is pressed', (await page.getAttribute('button[aria-label="Show all sheets"]', 'aria-pressed')) === 'true');
   const overviewFits = await page.evaluate(() => {
     const s = document.querySelector('.sheet-stage').getBoundingClientRect();
     const r = document.querySelector('.sheet-set').getBoundingClientRect();
     return r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1;
   });
-  check('overview: the whole set fits the stage', overviewFits);
+  check('overview: All shows the whole set within the stage', overviewFits);
+  await page.locator('.sheet-set__item').nth(4).click();
+  await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '4');
+  const mayFrac = await stageFrac();
+  check('overview: clicking the 5th sheet in All gives May, fitted',
+    (await page.textContent('.sheet-set__item--current .poster__period'))?.includes('May') === true
+      && (mayFrac.wf >= 0.8 || mayFrac.hf >= 0.8) && mayFrac.inside
+      && (await page.getAttribute('button[aria-label="Fit to screen"]', 'aria-pressed')) === 'true', JSON.stringify(mayFrac));
+  await page.locator('button[aria-label="Show all sheets"]').click();
   const currentIndex = () => page.getAttribute('.sheet-set__item--current', 'data-period-index');
   await page.locator('.sheet-set__item').nth(2).click();
   await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '2');
@@ -699,6 +716,7 @@ try {
     (await currentIndex()) === '2' && (await page.textContent('.sheet-set__item--current .poster__period'))?.includes('March') === true
       && (await page.inputValue('[name=period]')) === '2');
   // A day on another sheet selects that sheet, never opens the popover (Review Focus 1); mouse.click, since that sheet is inert.
+  await page.locator('button[aria-label="Show all sheets"]').click(); // the other sheets are in view again
   const otherDay = await page.evaluate(() => {
     const r = document.querySelector('.sheet-set__item[data-period-index="3"] .week-grid__cell[data-date]').getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };

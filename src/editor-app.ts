@@ -86,7 +86,7 @@ function flushZoom(): void {
   window.clearTimeout(writeTimer);
   writeTimer = undefined;
   try {
-    localStorage.setItem(ZOOM_KEY, zoom === 'fit' ? 'fit' : String(Math.round(zoom)));
+    localStorage.setItem(ZOOM_KEY, typeof zoom === 'number' ? String(Math.round(zoom)) : zoom);
   } catch {
     // zoom just won't persist
   }
@@ -119,6 +119,7 @@ const zoomControls = mountZoomControls(stage, {
   zoomIn: () => setZoom(nextZoom(scale * 100, 1)),
   zoomOut: () => setZoom(nextZoom(scale * 100, -1)),
   fit: () => setZoom('fit'),
+  all: () => setZoom('all'),
   actual: () => setZoom(100),
 });
 
@@ -138,14 +139,20 @@ function applyZoom(): void {
   const availH = Math.max(stage.clientHeight - pad.y * 2 - 1, 100);
   // Fit keeps the poster clear of the zoom toolbar that floats over the bottom of the stage.
   const clearH = Math.max(availH - toolbarReserve(), 100);
-  const fitH = zoom === 'fit' ? clearH : availH;
   const isSet = unit.classList.contains('sheet-set');
+  const mode = zoom === 'all' && !isSet ? 'fit' : zoom; // a single sheet has no "all"
+  const fitH = typeof mode === 'number' ? availH : clearH;
   if (isSet) layoutSheetSet(unit, availW / clearH); // the columns follow the stage's shape
   const pxPerMm = CSS_PX_PER_INCH / MM_PER_INCH;
-  const w = parseFloat(unit.style.getPropertyValue(isSet ? '--set-w' : '--sheet-w')) * pxPerMm;
-  const h = parseFloat(unit.style.getPropertyValue(isSet ? '--set-h' : '--sheet-h')) * pxPerMm;
-  const fitScale = Math.min(availW / w, fitH / h, 1);
-  scale = zoom === 'fit' ? fitScale : zoom / 100;
+  const mmOf = (el: HTMLElement, name: string): number => parseFloat(el.style.getPropertyValue(name)) * pxPerMm;
+  const w = mmOf(unit, isSet ? '--set-w' : '--sheet-w');
+  const h = mmOf(unit, isSet ? '--set-h' : '--sheet-h');
+  const sheet = isSet ? unit.querySelector<HTMLElement>('.poster') : unit;
+  // Fit in the overview fills the stage with one sheet; All (and any single sheet) fits the whole unit.
+  const sheetW = isSet && mode === 'fit' && sheet ? mmOf(sheet, '--sheet-w') : w;
+  const sheetH = isSet && mode === 'fit' && sheet ? mmOf(sheet, '--sheet-h') : h;
+  const fitScale = Math.min(availW / sheetW, fitH / sheetH, 1);
+  scale = typeof mode === 'number' ? mode / 100 : fitScale;
   unit.style.transformOrigin = 'top left';
   unit.style.transform = `scale(${scale})`;
   unit.style.setProperty('--stage-scale', String(scale)); // keeps the click-a-day mark 2px on screen
@@ -157,7 +164,22 @@ function applyZoom(): void {
   unit.style.marginBottom = `${h * scale - h}px`;
   unit.style.marginRight = `${w * scale - w}px`;
   stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 2 || h * scale > availH + 2);
-  zoomControls.setPercent(scale * 100, zoom === 'fit');
+  if (isSet && mode === 'fit') centreCurrentSheet(unit, { sheetW, sheetH, spareX, spareY, clearH, pad });
+  zoomControls.setPercent(scale * 100, typeof mode === 'number' ? null : mode, isSet);
+}
+
+/** Scrolls the stage so the current sheet of the overview sits in the middle of the free area. */
+function centreCurrentSheet(
+  set: HTMLElement,
+  m: { sheetW: number; sheetH: number; spareX: number; spareY: number; clearH: number; pad: { x: number; y: number } },
+): void {
+  const index = Number(set.querySelector<HTMLElement>('.sheet-set__item--current')?.dataset['periodIndex'] ?? 0);
+  const cols = Number(set.style.getPropertyValue('--set-cols')) || 1;
+  const gap = parseFloat(set.style.getPropertyValue('--set-gap')) * (CSS_PX_PER_INCH / MM_PER_INCH);
+  const left = (index % cols) * (m.sheetW + gap);
+  const top = Math.floor(index / cols) * (m.sheetH + gap);
+  stage.scrollLeft = m.pad.x + m.spareX + (left + m.sheetW / 2) * scale - stage.clientWidth / 2;
+  stage.scrollTop = m.pad.y + m.spareY + (top + m.sheetH / 2) * scale - (m.pad.y + m.clearH / 2);
 }
 
 /** Changes the zoom, keeping the content point under (pointerX, pointerY) fixed; defaults to the stage centre. */
@@ -166,6 +188,7 @@ function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
   zoom = next;
   writeZoom();
   applyZoom();
+  if (typeof zoom !== 'number') return popover?.handle.reposition(); // Fit and All place the scroll themselves
   const box = stage.getBoundingClientRect();
   const pad = stagePadding();
   const focal = focalScroll({
@@ -196,8 +219,10 @@ function renderStage(): void {
   if (old) old.replaceWith(poster);
   else stage.prepend(poster);
   applyZoom();
-  stage.scrollLeft = scrollLeft;
-  stage.scrollTop = scrollTop;
+  if (typeof zoom === 'number') {
+    stage.scrollLeft = scrollLeft;
+    stage.scrollTop = scrollTop;
+  }
   popover?.handle.reposition(); // same day on the new poster, or closed when it is gone
 }
 
@@ -306,7 +331,7 @@ stage.addEventListener(
 /** Overview: shows the period of the sheet at index `index` and re-fits. */
 function selectSheet(index: number): void {
   closePopover();
-  setFit();
+  if (zoom === 'all' || zoom === 'fit') setFit(); // the chosen month fills the screen
   onChange((d) => {
     const period = periodOptions(d.poster.period.kind)[index];
     return period ? { ...d, poster: { ...d.poster, period } } : d;
@@ -431,6 +456,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '+' || e.key === '=') setZoom(nextZoom(scale * 100, 1));
   else if (e.key === '-') setZoom(nextZoom(scale * 100, -1));
   else if (e.key === '0') setZoom('fit');
+  else if (e.key === 'a') setZoom('all');
   else if (e.key === '1') setZoom(100);
 });
 
