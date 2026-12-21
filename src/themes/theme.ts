@@ -32,6 +32,8 @@ const TONES: Record<PaperTone, { weekend: number; wash: number; washHue: number;
   light: { weekend: 0.07, wash: 0.18, washHue: 1, keep: 1, tint: 0.4, tintMonth: 0.25 },
   dark: { weekend: 0.04, wash: 0.06, washHue: 0, keep: 0.55, tint: 0.3, tintMonth: 0.2 },
 };
+/** Secondary text on a month colour is the month ink at this share over it (4.5:1 on every preset month). */
+export const MONTH_SOFT_INK = 0.9;
 /** Lines are the ink at this share over the ground. */
 const LINE_INK = 0.4;
 
@@ -248,6 +250,7 @@ export function themeVars(theme: Theme): Record<string, string> {
     vars[`--month-${i + 1}`] = colour;
   });
   vars['--month-ink'] = preset.monthInk;
+  vars['--month-soft-mix'] = `${Math.round(MONTH_SOFT_INK * 100)}%`;
   for (const [key, name] of Object.entries(OVERRIDE_VARS) as [keyof typeof OVERRIDE_VARS, string][]) {
     const value = theme.overrides[key];
     if (value !== undefined) vars[name] = value;

@@ -1,8 +1,9 @@
-/* Colour per month: an element on its month's colour (--ground, set inline) reads in the month ink; lines are that ink at 40 %.
+/* Colour per month: an element on its month's colour (--ground, set inline) reads in the month ink; lines are that ink at 40 %,
+   secondary text at --month-soft-mix (MONTH_SOFT_INK, 4.5:1 on every preset month).
    Day cells, month names and rails all use it, so a month is one solid block in both grids. */
 .month-ground {
   --color-ink: var(--month-ink);
-  --color-ink-soft: color-mix(in srgb, var(--month-ink) 70%, transparent);
+  --color-ink-soft: color-mix(in srgb, var(--month-ink) var(--month-soft-mix), transparent);
   --color-line: color-mix(in srgb, var(--month-ink) 40%, transparent);
   /* A stripe on a colour block is mixed in a little less, so the ink on it still reads. */
   --mark-tint: var(--mark-tint-month);
@@ -26,4 +27,23 @@
   box-shadow:
     inset 0 var(--edge-top, 0) 0 0 var(--color-paper),
     inset var(--edge-left, 0) 0 0 0 var(--color-paper);
+}
+
+/* A month sheet with Colour per month: the whole sheet is the month colour (--ground on .poster, set inline), so the trim and
+   the bleed take it as their paper and everything on them (header, grid, blocks, marks) reads in the month ink.
+   Set on the children: the poster's own theme vars are inline and would win. The crop-mark area outside the bleed stays white. */
+.month-ground--sheet > .poster__trim,
+.month-ground--sheet > .poster__bleed {
+  --color-paper: var(--ground);
+  --color-ink: var(--month-ink);
+  --color-ink-soft: color-mix(in srgb, var(--month-ink) var(--month-soft-mix), transparent);
+  --color-line: color-mix(in srgb, var(--month-ink) 40%, transparent);
+  /* The accent (month numeral, today, adventures) would clash with the month colour: it takes the ink too. */
+  --color-accent: var(--month-ink);
+  --adventure-line: var(--month-ink);
+  /* A weekend override is chosen for the paper, not the month: weekends fall back to the ink mixed into the ground. */
+  --color-weekend: initial;
+  --mark-tint: var(--mark-tint-month);
+  --mark-lift: var(--month-ink);
+  color: var(--color-ink);
 }

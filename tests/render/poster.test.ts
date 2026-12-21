@@ -6,6 +6,8 @@ import { buildWeekSegments } from '../../src/core/week-grid';
 import { paperScale } from '../../src/core/paper';
 import { chooseSegments, chromeMm, fittedCell, headerOf, renderPoster } from '../../src/render/poster';
 import { weekGridShape } from '../../src/render/week-grid';
+import { sheetPaper } from '../../src/render/ground';
+import { PRESETS } from '../../src/themes/theme';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 
@@ -284,6 +286,48 @@ describe('renderPoster layouts', () => {
       const nameMm = 'March'.length * titleMm * 0.5 * 0.72;
       const textMm = pageSize('A4', 'portrait').widthMm - 2 * long.poster.marginMm - numeralMm - nameMm - 6 * scale;
       expect(30 * titleMm * 0.72).toBeLessThanOrEqual(2 * textMm);
+    });
+  });
+
+  describe('colour per month', () => {
+    const coloured = { ...doc, theme: { ...doc.theme, preset: 'paper' as const, monthColors: true } };
+    const march = { ...coloured, poster: { ...coloured.poster, period: { kind: 'month' as const, index: 3 } } };
+
+    it('a month sheet takes its month colour as the whole sheet ground', () => {
+      const poster = renderPoster(march, '2027-03-04');
+      expect(poster.classList.contains('month-ground--sheet')).toBe(true);
+      expect(poster.style.getPropertyValue('--ground')).toBe('var(--month-3)');
+    });
+
+    it('its cells and labels do not repeat the ground', () => {
+      const poster = renderPoster(march, '2027-03-04');
+      expect(poster.querySelectorAll('[data-date]')).toHaveLength(31);
+      expect(poster.querySelectorAll('.month-ground')).toHaveLength(0);
+    });
+
+    it('a year poster is unchanged: no sheet ground, every day cell on its month colour', () => {
+      const poster = renderPoster(coloured, '2027-03-04');
+      expect(poster.classList.contains('month-ground--sheet')).toBe(false);
+      expect(poster.style.getPropertyValue('--ground')).toBe('');
+      const cells = [...poster.querySelectorAll<HTMLElement>('[data-date]')];
+      expect(cells.length).toBe(365);
+      expect(cells.every((c) => c.classList.contains('month-ground'))).toBe(true);
+    });
+
+    it('a quarter bands each month label in its colour', () => {
+      for (const grid of ['months', 'weeks'] as const) {
+        const q1 = { ...coloured, layout: { ...coloured.layout, grid }, poster: { ...coloured.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
+        const poster = renderPoster(q1, '2027-03-04');
+        const labels = [...poster.querySelectorAll<HTMLElement>('.year-grid__label--row, .year-grid__label--column, .week-grid__rail')].filter((l) => l.textContent !== '' || l.classList.contains('week-grid__rail'));
+        const months = new Set(labels.filter((l) => l.classList.contains('month-ground')).map((l) => l.style.getPropertyValue('--ground')));
+        expect(months, grid).toEqual(new Set(['var(--month-1)', 'var(--month-2)', 'var(--month-3)']));
+      }
+    });
+
+    it('the sheet paper (PNG and display ground) is the month colour on a month sheet, the theme paper otherwise', () => {
+      expect(sheetPaper(march)).toBe(PRESETS.paper.months[2]);
+      expect(sheetPaper(coloured)).toBe(PRESETS.paper.vars['--color-paper']);
+      expect(sheetPaper({ ...march, theme: { ...march.theme, monthColors: false } })).toBe(PRESETS.paper.vars['--color-paper']);
     });
   });
 

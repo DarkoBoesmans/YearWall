@@ -8,6 +8,7 @@ import { blockArea, blockMetrics } from '../core/blocks';
 import { dayScaleOf, PRESETS, themeVars, titleScaleOf } from '../themes/theme';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
+import { applyMonthSheet, sheetMonth } from './ground';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
 import { segmentCandidates, type WeekGrid } from '../core/week-grid';
 import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from './week-grid';
@@ -192,6 +193,9 @@ export function renderPoster(
   Object.assign(vars, themeVars(doc.theme));
   for (const [name, value] of Object.entries(vars)) poster.style.setProperty(name, value);
   poster.dataset['theme'] = doc.theme.preset;
+  // Colour per month on a month sheet: the sheet itself is the month colour, so the cells don't repeat it.
+  const month = sheetMonth(doc);
+  if (month !== undefined) applyMonthSheet(poster, month);
 
   const header = el('header', 'poster__header');
   const headline = el('div', 'poster__headline');
@@ -199,7 +203,7 @@ export function renderPoster(
   header.append(headline);
 
   const grid = usesWeeks(doc)
-    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors, doc.poster.period.kind === 'month')
+    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors && month === undefined, doc.poster.period.kind === 'month')
     : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors);
 
   const { period } = doc.poster;

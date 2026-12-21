@@ -6,7 +6,8 @@
   background: #fff;
   color: var(--color-ink);
   color-scheme: var(--color-scheme, light);
-  /* One colour per sheet: everything sits on the paper. Colour per month swaps --ground per element (.month-ground).
+  /* One colour per sheet: everything sits on the paper. Colour per month swaps --ground per element (.month-ground),
+     or for the whole sheet on a month sheet (.month-ground--sheet: trim and bleed take the month colour).
      Lines and secondary text are the ink, thinned out. */
   --ground: var(--color-paper);
   --month-gap: max(0.5mm, calc(1.2mm * var(--paper-scale, 1)));
@@ -17,7 +18,7 @@
   transform-origin: top left;
 }
 
-/* Bleed on: the paper colour covers trim + bleed; the crop-mark area beyond it stays white. */
+/* Bleed on: the paper colour (the month colour on a coloured month sheet) covers trim + bleed; the crop-mark area beyond it stays white. */
 .poster__bleed {
   position: absolute;
   left: calc(var(--trim-offset) - var(--bleed));

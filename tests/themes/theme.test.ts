@@ -9,6 +9,7 @@ import {
   lineOver,
   markStripe,
   markWash,
+  MONTH_SOFT_INK,
   mixHex,
   paperTone,
   PAPER_SWATCHES,
@@ -145,6 +146,20 @@ describe('parseTheme', () => {
   it('keeps colour overrides and drops an unreadable ink', () => {
     expect(parseTheme({ preset: 'wine', overrides: { paper: '#ffffff', ink: '#fefefe', accent: '#00aa00' } }).overrides).toEqual({ paper: '#ffffff', accent: '#00aa00' });
   });
+});
+
+describe('colour per month as the sheet ground', () => {
+  for (const id of THEME_IDS) {
+    it(`${id}: month ink and soft month ink are >= 4.5:1 on every month colour`, () => {
+      const v = themeVars(theme(id, { monthColors: true }));
+      PRESETS[id].months.forEach((month, i) => {
+        const ink = v[`--month-ink-${i + 1}`] ?? PRESETS[id].monthInk;
+        expect(contrastRatio(ink, month), `month ${i + 1} ${month}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(mixHex(month, ink, MONTH_SOFT_INK), month), `soft on month ${i + 1} ${month}`).toBeGreaterThanOrEqual(4.5);
+      });
+      expect(v['--month-soft-mix']).toBe(`${Math.round(MONTH_SOFT_INK * 100)}%`);
+    });
+  }
 });
 
 /** The contrast audit: every preset on its own paper and on a paper of the other tone, with and without Colour per month. */

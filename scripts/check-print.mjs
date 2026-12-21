@@ -1431,6 +1431,59 @@ try {
     wallpaperChecks(await wallpaper(`preset ${w}x${h}`, `p5-wallpaper-${w}.png`, () => page.check(`[name=wallpaperSize][value="${w}x${h}"]`)), w, h);
   }
 
+  // Colour per month on month sheets (Paper preset): each sheet is its month colour, text in the month ink, bleed included;
+  // the cells don't repeat the ground; a PNG of March is March in the middle and at the corners.
+  await seed(v4({ poster: { period: { kind: 'month', index: 3 }, bleed: { enabled: true, mm: 3 } }, grid: 'weeks', theme: { preset: 'paper', overrides: {}, monthColors: false } }));
+  await openTab(page, 'Style');
+  await page.locator('[name=theme-month-colors]').check();
+  await page.waitForFunction(() => document.querySelectorAll('.sheet-stage .poster.month-ground--sheet').length === 12);
+  {
+    const sheets = await page.evaluate(() => {
+      const rgb = (css) => {
+        const p = document.createElement('div');
+        p.style.color = css;
+        document.body.append(p);
+        const c = getComputedStyle(p).color;
+        p.remove();
+        return c;
+      };
+      return [...document.querySelectorAll('.sheet-stage .poster')].map((poster, i) => {
+        const v = (n) => getComputedStyle(poster).getPropertyValue(n).trim();
+        const month = rgb(v(`--month-${i + 1}`));
+        const trim = poster.querySelector('.poster__trim');
+        const bleed = poster.querySelector('.poster__bleed');
+        const day = poster.querySelector('.week-grid__cell[data-date]:not(.week-grid__cell--weekend)');
+        return {
+          ok: getComputedStyle(trim).backgroundColor === month && getComputedStyle(bleed).backgroundColor === month
+            && getComputedStyle(day).backgroundColor === month
+            && getComputedStyle(poster.querySelector('.poster__title')).color === rgb(v('--month-ink'))
+            && getComputedStyle(poster.querySelector('.poster__period-number')).color === rgb(v('--month-ink'))
+            && getComputedStyle(poster.querySelector('.block__title')).color === rgb(v('--month-ink')),
+          banded: poster.querySelectorAll('.month-ground').length,
+          month, trim: getComputedStyle(trim).backgroundColor,
+        };
+      });
+    });
+    check('Colour per month: 12 month sheets, each trim, bleed, day and header in its month colour and the month ink', sheets.length === 12 && sheets.every((s) => s.ok), JSON.stringify(sheets.filter((s) => !s.ok)));
+    check('Colour per month: month sheet cells do not repeat the ground', sheets.every((s) => s.banded === 0), JSON.stringify(sheets.map((s) => s.banded)));
+    check('Colour per month: the 12 sheets have 12 different colours', new Set(sheets.map((s) => s.trim)).size === 12, JSON.stringify(sheets.map((s) => s.trim)));
+    await page.locator('button[aria-label="Show all sheets"]').click();
+    await page.mouse.move(0, 0);
+    await page.locator('.sheet-stage').screenshot({ path: `${OUT}/p5c-month-colours.png` });
+    await page.emulateMedia({ media: 'print' });
+    const printed = await page.evaluate(() => {
+      const poster = document.querySelector('.sheet-set__item--current .poster');
+      return { trim: getComputedStyle(poster.querySelector('.poster__trim')).backgroundColor, bleed: getComputedStyle(poster.querySelector('.poster__bleed')).backgroundColor };
+    });
+    await page.emulateMedia({ media: null });
+    check('Colour per month: the March sheet prints in March, bleed included', printed.trim === sheets[2].month && printed.bleed === sheets[2].month, JSON.stringify(printed));
+    const march = await wallpaper('March sheet', 'p5c-wallpaper-march.png');
+    const marchRgb = sheets[2].month.match(/\d+/g).map(Number);
+    const near = (px) => px[3] === 255 && px.slice(0, 3).every((v, i) => Math.abs(v - marchRgb[i]) <= 2);
+    check('wallpaper March sheet: the centre pixel is the March colour', near(march.centre), `${JSON.stringify(march.centre)} vs ${JSON.stringify(marchRgb)}`);
+    check('wallpaper March sheet: the corners are the March colour', near(march.corner) && near(march.far), `${JSON.stringify(march.corner)} ${JSON.stringify(march.far)}`);
+  }
+
   // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)
   {
     const cal = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
