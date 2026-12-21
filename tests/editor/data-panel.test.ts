@@ -60,6 +60,17 @@ describe('mountDataPanel', () => {
     expect(last(onChange).events[0]).not.toHaveProperty('sinceYear');
   });
 
+  it('starts with Year unknown off (no pre-filled date) and drops a birth year after the viewed year', () => {
+    const { q, set, clickButton, onChange } = setup();
+    q<HTMLInputElement>('[name=type][value=birthday]').click();
+    expect(q<HTMLInputElement>('[name=eventYearUnknown]').checked).toBe(false);
+    expect(q<HTMLInputElement>('[name=eventBirthDate]').value).toBe('');
+    set(q('[name=eventFirst]'), 'Kid');
+    set(q('[name=eventBirthDate]'), '2030-03-01');
+    clickButton('Add');
+    expect(last(onChange).events[0]).not.toHaveProperty('sinceYear');
+  });
+
   it('requires a first name and a birth date for a birthday', () => {
     const { q, clickButton, onChange, root } = setup();
     q<HTMLInputElement>('[name=type][value=birthday]').click();

@@ -149,6 +149,43 @@ describe('openDayPopover', () => {
     expect(dialog()?.querySelector('[aria-label="Remove Anna Peeters"]')).not.toBeNull();
   });
 
+  it('a pre-filled birth date starts as Year unknown: name + Enter stores no birth year', () => {
+    const { q, doc, dialog } = setup();
+    q<HTMLInputElement>('[name=dayType][value=birthday]').click();
+    expect(q<HTMLInputElement>('[name=dayYearUnknown]').checked).toBe(true);
+    expect(dialog()?.textContent).toContain('Birthday on Thu 12 Mar');
+    q<HTMLInputElement>('[name=dayFirst]').value = 'Anna';
+    q('[name=dayFirst]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(doc().events[0]).toMatchObject({ kind: 'yearly', month: 3, day: 12, person: { first: 'Anna' } });
+    expect(doc().events[0]).not.toHaveProperty('sinceYear');
+    // After the add the next birthday starts unknown again.
+    expect(q<HTMLInputElement>('[name=dayYearUnknown]').checked).toBe(true);
+  });
+
+  it('editing the birth date unticks Year unknown and stores the year', () => {
+    const { q, doc } = setup();
+    q<HTMLInputElement>('[name=dayType][value=birthday]').click();
+    const birth = q<HTMLInputElement>('[name=dayBirthDate]');
+    birth.value = '1992-03-12';
+    birth.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(q<HTMLInputElement>('[name=dayYearUnknown]').checked).toBe(false);
+    q<HTMLInputElement>('[name=dayFirst]').value = 'Anna';
+    q('[name=dayFirst]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(doc().events[0]).toMatchObject({ sinceYear: 1992 });
+  });
+
+  it('hides Time while "Ends on" is a later day, and shows it again without one', () => {
+    const { q } = setup();
+    const timeField = q<HTMLInputElement>('[name=dayTime]').closest<HTMLElement>('.editor__field');
+    const end = q<HTMLInputElement>('[name=dayEndDate]');
+    end.value = '2026-03-14';
+    end.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(timeField?.hidden).toBe(true);
+    end.value = '';
+    end.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(timeField?.hidden).toBe(false);
+  });
+
   it('Enter does nothing until the required fields are filled', () => {
     const { q, emit, dialog } = setup();
     q<HTMLInputElement>('[name=dayType][value=birthday]').click();

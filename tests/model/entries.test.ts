@@ -78,6 +78,14 @@ describe('richer entries', () => {
     expect(doc.events[0]).toEqual({ id: 'f', kind: 'range', title: 'Fest', categoryId: 'event', start: '2026-07-01', end: '2026-07-03', location: 'Werchter' });
   });
 
+  it('never stores a birth year after the viewed year', () => {
+    const future = addEntry(y2026, { kind: 'birthday', first: 'Kid', date: '2030-03-12', birthDate: '2030-03-12' }, 'k');
+    expect(future.events[0]).not.toHaveProperty('sinceYear');
+    expect(addEntry(y2026, { kind: 'birthday', title: 'Old', date: '2026-03-12', sinceYear: 2027 }, 'o').events[0]).not.toHaveProperty('sinceYear');
+    const same = addEntry(y2026, { kind: 'birthday', first: 'Baby', date: '2026-03-12', birthDate: '2026-03-12' }, 'b');
+    expect(same.events[0]).toMatchObject({ sinceYear: 2026 });
+  });
+
   it('a birthday without a first name or title changes nothing', () => {
     expect(addEntry(y2026, { kind: 'birthday', first: ' ', date: '2026-03-12', birthDate: '1992-03-12' }, 'x')).toBe(y2026);
   });

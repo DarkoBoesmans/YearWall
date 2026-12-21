@@ -96,7 +96,8 @@ export function addEntry(doc: CalendarDocument, input: EntryInput, id: string): 
     const [y = 0, m = 1, d = 1] = (input.birthDate ?? input.date).split('-').map(Number);
     const derived = input.birthDate !== undefined ? y : y < doc.year ? y : undefined;
     const candidate = input.sinceYear ?? derived;
-    const sinceYear = candidate !== undefined && isYear(candidate) ? candidate : undefined;
+    // A birth year after the viewed year is treated as unknown.
+    const sinceYear = candidate !== undefined && isYear(candidate) && candidate <= doc.year ? candidate : undefined;
     event = {
       id, kind: 'yearly', title, categoryId: categoryFor('birthday'), month: m, day: d,
       ...(sinceYear === undefined ? {} : { sinceYear }),

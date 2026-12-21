@@ -82,15 +82,20 @@ export function entryFields(options: EntryFieldsOptions): EntryFields {
   const date = sidebar ? make('Date', 'date', 'Date', ['event', 'todo']).control : null;
   const from = sidebar ? make('From', 'date', 'From', ['vacation']).control : null;
   const until = make('Until', 'date', 'Until', ['vacation']).control;
-  const time = make('Time', 'time', optional('Time'), ['event']).control;
+  const { control: time, wrap: timeField } = make('Time', 'time', optional('Time'), ['event']);
   const location = make('Location', 'text', optional('Location'), ['event']).control;
   const endDate = make('EndDate', 'date', optional('Ends on'), ['event']).control;
 
   let kind: EntryKind = 'event';
+  /** The start day: the popover's day, or the sidebar's Date / From. */
+  const start = (): string => day ?? (kind === 'vacation' ? from?.value : date?.value) ?? '';
+  /** True while "Year unknown" is ticked because the birth date is still the popover's pre-filled day. */
+  let autoUnknown = false;
 
   const defaults = () => {
     birth.value = day ?? '';
-    unknown.checked = false;
+    // A pre-filled day says nothing about the birth year: start as unknown until the user edits the date.
+    unknown.checked = autoUnknown = day !== undefined;
     until.value = day ?? '';
     if (day !== undefined) {
       until.min = day;
@@ -100,20 +105,31 @@ export function entryFields(options: EntryFieldsOptions): EntryFields {
   const syncHint = () => {
     hint.textContent = birthdayHint(birth.value, unknown.checked, options.year());
   };
+  /** An event with a later "Ends on" is a range; ranges have no time, so the Time field hides (its value is kept). */
+  const multiDay = () => kind === 'event' && endDate.value !== '' && start() !== '' && endDate.value > start();
   const show = () => {
     for (const f of fields) f.wrap.hidden = !f.kinds.includes(kind);
+    if (multiDay()) timeField.hidden = true;
     unknownRow.hidden = hint.hidden = kind !== 'birthday';
     if (kind !== 'birthday') {
       title.text.textContent = TITLE_LABELS[kind];
       title.control.placeholder = kind === 'vacation' ? 'Where to?' : '';
     }
   };
-  birth.addEventListener('input', syncHint);
-  birth.addEventListener('change', syncHint);
-  unknown.addEventListener('change', syncHint);
-
-  /** The start day: the popover's day, or the sidebar's Date / From. */
-  const start = (): string => day ?? (kind === 'vacation' ? from?.value : date?.value) ?? '';
+  const onBirthEdit = () => {
+    if (autoUnknown) unknown.checked = autoUnknown = false;
+    syncHint();
+  };
+  birth.addEventListener('input', onBirthEdit);
+  birth.addEventListener('change', onBirthEdit);
+  unknown.addEventListener('change', () => {
+    autoUnknown = false;
+    syncHint();
+  });
+  for (const node of [endDate, date]) {
+    node?.addEventListener('input', show);
+    node?.addEventListener('change', show);
+  }
 
   const ready = (): boolean => {
     if (kind === 'birthday') return first.value.trim() !== '' && birth.value !== '';
@@ -160,7 +176,7 @@ export function entryFields(options: EntryFieldsOptions): EntryFields {
     return {
       input: {
         kind, title: name, date: s,
-        ...(time.value === '' ? {} : { time: time.value }),
+        ...(time.value === '' || multiDay() ? {} : { time: time.value }),
         ...(location.value.trim() === '' ? {} : { location: location.value.trim() }),
         ...(endDate.value === '' ? {} : { endDate: endDate.value }),
       },
