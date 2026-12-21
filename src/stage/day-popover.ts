@@ -154,7 +154,8 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
   /** Escape closes only from inside the popover or the stage; the sidebar keeps its own Escape. */
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
-    if (!(e.target instanceof Node) || !stage.contains(e.target)) return; // the popover lives inside the stage
+    // The popover lives inside the stage. Clicking its non-focusable text blurs the field, so the target is then the body.
+    if (!(e.target instanceof Node) || !(stage.contains(e.target) || e.target === document.body)) return;
     e.preventDefault();
     close();
   };

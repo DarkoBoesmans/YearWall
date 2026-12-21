@@ -18,6 +18,10 @@ export interface TourOptions {
   /** Called after Skip, Escape or Done (not after `stop()`). */
   onDone(): void;
   showTab(id: TabId): void;
+  /** Gets focus back at Skip, Done and Escape. Defaults to the focused element at the start (Safari/Firefox don't focus a clicked button). */
+  opener?: HTMLElement | null;
+  /** Focus Next at the start only when nothing is focused (the first-visit start must not steal a clicked field). */
+  focusNextIfIdle?: boolean;
 }
 
 export interface TourHandle {
@@ -74,7 +78,7 @@ const wideEnough = (): boolean => window.innerWidth >= TOUR_MIN_WIDTH;
 /** The first-visit start: runs only when the tour is not done yet and the window is wide enough. */
 export function startFirstVisitTour(steps: readonly TourStep[], opts: TourOptions): TourHandle | null {
   if (isDone() || !wideEnough()) return null;
-  return startTour(steps, opts);
+  return startTour(steps, { ...opts, focusNextIfIdle: true });
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
@@ -95,7 +99,8 @@ function button(text: string, quiet: boolean): HTMLButtonElement {
  * Nothing is dimmed and focus is moved only at the start and at the end, so typing elsewhere keeps working.
  */
 export function startTour(steps: readonly TourStep[], opts: TourOptions): TourHandle {
-  const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  const opener =
+    opts.opener ?? (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
   let index = 0;
   let running = true;
 
@@ -249,6 +254,7 @@ export function startTour(steps: readonly TourStep[], opts: TourOptions): TourHa
   document.addEventListener('input', schedule, true);
   document.addEventListener('click', schedule, true);
   show();
-  next.focus({ preventScroll: true });
+  const active = document.activeElement;
+  if (!opts.focusNextIfIdle || !active || active === document.body) next.focus({ preventScroll: true });
   return { stop };
 }

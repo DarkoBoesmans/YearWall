@@ -74,10 +74,10 @@ const tourOptions: TourOptions = {
   showTab: (id) => editor?.showTab(id), // the current editor: a year switch re-mounts it
 };
 
-/** The Tour button: always from step 1. */
-function replayTour(): void {
+/** The Tour button: always from step 1; focus returns to the button at the end. */
+function replayTour(opener: HTMLElement): void {
   tour?.stop();
-  tour = startTour(TOUR_STEPS, tourOptions);
+  tour = startTour(TOUR_STEPS, { ...tourOptions, opener });
 }
 
 function setStatus(message: string): void {
@@ -147,7 +147,7 @@ function zoomTarget(): HTMLElement | null {
 }
 
 /** Scales the poster or sheet set (transform + margins keep the scroll area equal to the scaled size). */
-function applyZoom(): void {
+function applyZoom(keep: { left: number; top: number } = { left: stage.scrollLeft, top: stage.scrollTop }): void {
   const unit = zoomTarget();
   if (!unit) return;
   const pad = stagePadding();
@@ -180,15 +180,53 @@ function applyZoom(): void {
   unit.style.marginBottom = `${h * scale - h}px`;
   unit.style.marginRight = `${w * scale - w}px`;
   stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 2 || h * scale > availH + 2);
-  if (isSet && mode === 'fit') centreCurrentSheet(unit, { sheetW, sheetH, spareX, spareY, clearH, pad });
+  if (isSet && mode === 'fit') {
+    // Re-centre only after a deliberate change (mode, sheet, first render); an edit or resize keeps the user's pan.
+    const m = { sheetW, sheetH, spareX, spareY, clearH, pad };
+    if (centreNext) centreCurrentSheet(unit, m);
+    else {
+      stage.scrollLeft = keep.left;
+      stage.scrollTop = keep.top;
+      if (!currentSheetInView(unit, m)) centreCurrentSheet(unit, m);
+    }
+  } else {
+    stage.scrollLeft = keep.left;
+    stage.scrollTop = keep.top;
+  }
+  centreNext = false;
   zoomControls.setPercent(scale * 100, typeof mode === 'number' ? null : mode, isSet);
 }
 
+/** True for the first render and after a zoom-mode change or sheet select: the next Fit overview re-centres. */
+let centreNext = true;
+
+type CentreGeometry = { sheetW: number; sheetH: number; spareX: number; spareY: number; clearH: number; pad: { x: number; y: number } };
+
+/** Where the current overview sheet sits inside the scrolled stage content (scaled px). */
+function currentSheetBox(set: HTMLElement, m: CentreGeometry): { left: number; top: number; width: number; height: number } {
+  const index = Number(set.querySelector<HTMLElement>('.sheet-set__item--current')?.dataset['periodIndex'] ?? 0);
+  const cols = Number(set.style.getPropertyValue('--set-cols')) || 1;
+  const gap = parseFloat(set.style.getPropertyValue('--set-gap')) * (CSS_PX_PER_INCH / MM_PER_INCH);
+  return {
+    left: m.pad.x + m.spareX + (index % cols) * (m.sheetW + gap) * scale,
+    top: m.pad.y + m.spareY + Math.floor(index / cols) * (m.sheetH + gap) * scale,
+    width: m.sheetW * scale,
+    height: m.sheetH * scale,
+  };
+}
+
+function currentSheetInView(set: HTMLElement, m: CentreGeometry): boolean {
+  const b = currentSheetBox(set, m);
+  return (
+    b.left < stage.scrollLeft + stage.clientWidth &&
+    b.left + b.width > stage.scrollLeft &&
+    b.top < stage.scrollTop + stage.clientHeight &&
+    b.top + b.height > stage.scrollTop
+  );
+}
+
 /** Scrolls the stage so the current sheet of the overview sits in the middle of the free area. */
-function centreCurrentSheet(
-  set: HTMLElement,
-  m: { sheetW: number; sheetH: number; spareX: number; spareY: number; clearH: number; pad: { x: number; y: number } },
-): void {
+function centreCurrentSheet(set: HTMLElement, m: CentreGeometry): void {
   const index = Number(set.querySelector<HTMLElement>('.sheet-set__item--current')?.dataset['periodIndex'] ?? 0);
   const cols = Number(set.style.getPropertyValue('--set-cols')) || 1;
   const gap = parseFloat(set.style.getPropertyValue('--set-gap')) * (CSS_PX_PER_INCH / MM_PER_INCH);
@@ -203,6 +241,7 @@ function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
   const oldScale = scale;
   zoom = next;
   writeZoom();
+  centreNext = true;
   applyZoom();
   if (typeof zoom !== 'number') return popover?.handle.reposition(); // Fit and All place the scroll themselves
   const box = stage.getBoundingClientRect();
@@ -222,6 +261,7 @@ function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
 
 function setFit(): void {
   zoom = 'fit';
+  centreNext = true;
   writeZoom();
 }
 
@@ -234,11 +274,7 @@ function renderStage(): void {
   const old = zoomTarget();
   if (old) old.replaceWith(poster);
   else stage.prepend(poster);
-  applyZoom();
-  if (typeof zoom === 'number') {
-    stage.scrollLeft = scrollLeft;
-    stage.scrollTop = scrollTop;
-  }
+  applyZoom({ left: scrollLeft, top: scrollTop });
   popover?.handle.reposition(); // same day on the new poster, or closed when it is gone
 }
 

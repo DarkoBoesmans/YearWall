@@ -88,7 +88,7 @@ export function mountEditor(
   onPrint: () => void,
   onPrintSet: (split: SplitKind) => void = () => {},
   onImport: (file: File) => void = () => {},
-  onTour: () => void = () => {},
+  onTour: (opener: HTMLElement) => void = () => {},
 ): EditorHandle {
   let current = structuredClone(doc);
   const widthHint = hintNode();
@@ -117,7 +117,7 @@ export function mountEditor(
   tourButton.type = 'button';
   tourButton.className = 'editor__button editor__button--quiet editor__tour';
   tourButton.textContent = 'Tour';
-  tourButton.addEventListener('click', onTour);
+  tourButton.addEventListener('click', () => onTour(tourButton));
   const masthead = document.createElement('div');
   masthead.className = 'editor__masthead';
   masthead.append(heading, tourButton);

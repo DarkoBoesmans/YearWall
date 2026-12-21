@@ -87,6 +87,13 @@ describe('openDayPopover', () => {
     expect(dialog()).not.toBeNull();
   });
 
+  it('Escape with the body as target (focus lost by clicking popover text) closes it', () => {
+    const { dialog } = setup();
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(dialog()).toBeNull();
+  });
+
   it('a pan from the stage keeps it open; a click without drag closes it', () => {
     const { dialog, stage, poster } = setup();
     const press = (x: number, y: number) => poster.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }));

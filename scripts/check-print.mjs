@@ -742,6 +742,21 @@ try {
     (await page.textContent('.sheet-set__item--current .poster__period'))?.includes('May') === true
       && (mayFrac.wf >= 0.8 || mayFrac.hf >= 0.8) && mayFrac.inside
       && (await page.getAttribute('button[aria-label="Fit to screen"]', 'aria-pressed')) === 'true', JSON.stringify(mayFrac));
+  // An edit re-render in overview Fit keeps the user's pan (it re-centres only on mode or sheet changes).
+  const panned = await page.evaluate(() => {
+    const s = document.querySelector('.sheet-stage');
+    s.scrollTop = Math.max(0, s.scrollTop - 30);
+    s.scrollLeft = Math.max(0, s.scrollLeft - 30);
+    return { left: s.scrollLeft, top: s.scrollTop };
+  });
+  await openTab(page, 'Poster');
+  await page.fill('[name=subtitle]', 'Panned edit');
+  await page.waitForFunction(() => document.querySelector('.poster__subtitle')?.textContent === 'Panned edit');
+  const keptScroll = await page.evaluate(() => {
+    const s = document.querySelector('.sheet-stage');
+    return { left: s.scrollLeft, top: s.scrollTop };
+  });
+  check('overview Fit: an edit keeps the panned scroll position', Math.abs(keptScroll.left - panned.left) <= 1 && Math.abs(keptScroll.top - panned.top) <= 1, `${JSON.stringify(panned)} -> ${JSON.stringify(keptScroll)}`);
   await page.locator('button[aria-label="Show all sheets"]').click();
   const currentIndex = () => page.getAttribute('.sheet-set__item--current', 'data-period-index');
   await page.locator('.sheet-set__item').nth(2).click();

@@ -121,6 +121,17 @@ describe('startTour', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('an explicit opener gets focus back even when nothing was focused at the start', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    const handle = startTour(STEPS, { onDone: vi.fn(), showTab: vi.fn(), opener });
+    running.push(handle);
+    const skip = [...document.querySelectorAll<HTMLButtonElement>('.tour__card button')].find((b) => b.textContent === 'Skip tour');
+    skip?.focus();
+    skip?.click();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('stop removes the tour without storing done', () => {
     const { handle, onDone } = setup();
     handle.stop();
@@ -153,6 +164,21 @@ describe('startFirstVisitTour', () => {
     expect(handle).not.toBeNull();
     if (handle) running.push(handle);
     expect(document.querySelector('.tour__card')).not.toBeNull();
+  });
+
+  it('does not steal focus from a field the user already clicked', () => {
+    document.body.innerHTML = '<input id="one">';
+    const field = document.querySelector<HTMLInputElement>('#one');
+    field?.focus();
+    const handle = startFirstVisitTour(STEPS, opts());
+    if (handle) running.push(handle);
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('focuses Next on the first visit when nothing is focused', () => {
+    const handle = startFirstVisitTour(STEPS, opts());
+    if (handle) running.push(handle);
+    expect(document.activeElement?.textContent).toBe('Next');
   });
 
   it('does not run when done is stored', () => {
