@@ -1,0 +1,72 @@
+/* Onboarding tour: a non-modal card beside the step's target and a highlight ring around it.
+   No full-screen dim, so the page stays usable and typing keeps working. Screen only: print hides it. */
+.tour__ring {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  border-radius: 4px;
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.tour__card {
+  position: fixed;
+  z-index: 91;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  width: 20rem;
+  max-width: calc(100vw - 2rem);
+  padding: var(--space-m);
+  font-family: var(--font-body);
+  font-size: var(--text-m);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.18);
+}
+
+.tour__count {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-s);
+}
+
+.tour__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-l);
+  font-weight: 400;
+}
+
+.tour__body {
+  margin: 0;
+}
+
+.tour__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  margin-top: var(--space-xs);
+}
+
+.tour__nav {
+  display: flex;
+  gap: var(--space-s);
+  margin-left: auto;
+}
+
+/* The quiet Skip reads as a link-weight action next to Back and Next. */
+.tour__skip {
+  border-color: transparent;
+}
+
+/* Narrow windows never show the tour (tour.ts stops it too). */
+@media (max-width: 699.98px) {
+  .tour {
+    display: none;
+  }
+}

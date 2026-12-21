@@ -88,6 +88,7 @@ export function mountEditor(
   onPrint: () => void,
   onPrintSet: (split: SplitKind) => void = () => {},
   onImport: (file: File) => void = () => {},
+  onTour: () => void = () => {},
 ): EditorHandle {
   let current = structuredClone(doc);
   const widthHint = hintNode();
@@ -112,6 +113,14 @@ export function mountEditor(
   const heading = document.createElement('h2');
   heading.className = 'editor__heading';
   heading.textContent = 'YearWall';
+  const tourButton = document.createElement('button');
+  tourButton.type = 'button';
+  tourButton.className = 'editor__button editor__button--quiet editor__tour';
+  tourButton.textContent = 'Tour';
+  tourButton.addEventListener('click', onTour);
+  const masthead = document.createElement('div');
+  masthead.className = 'editor__masthead';
+  masthead.append(heading, tourButton);
 
   const year = input('year', 'number', String(doc.year));
   year.min = String(MIN_YEAR);
@@ -196,7 +205,7 @@ export function mountEditor(
   );
   // The status sits in the sticky header under the tablist, so an error shows whichever tab is open and however far it is scrolled.
   tabs.header.append(status);
-  form.append(heading, tabs.root);
+  form.append(masthead, tabs.root);
 
   updateHints();
   root.querySelector('.editor')?.remove();

@@ -26,6 +26,7 @@
   /* display: none (not visibility) removes everything but the poster from layout,
      so nothing can spill onto a second page. */
   .editor,
+  .tour,
   #app > :not(.sheet-stage),
   .sheet-stage > :not(.poster, .sheet-set),
   .sheet-set__item:not(.sheet-set__item--current),

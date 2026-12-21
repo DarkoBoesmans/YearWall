@@ -1,6 +1,7 @@
 import { todayIso } from './core/dates';
 import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
 import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
+import { startFirstVisitTour, startTour, TOUR_STEPS, type TourHandle, type TourOptions } from './editor/tour';
 import { applyPageRule, printPoster } from './export/print';
 import { planImport, readImportFile } from './export/json';
 import { printSet } from './export/print-set';
@@ -62,6 +63,21 @@ let popover: { date: string; handle: DayPopoverHandle } | null = null;
 
 function closePopover(): void {
   popover?.handle.close();
+}
+
+/** The running onboarding tour, if any. Display mode never loads this module, so it never shows there. */
+let tour: TourHandle | null = null;
+const tourOptions: TourOptions = {
+  onDone: () => {
+    tour = null;
+  },
+  showTab: (id) => editor?.showTab(id), // the current editor: a year switch re-mounts it
+};
+
+/** The Tour button: always from step 1. */
+function replayTour(): void {
+  tour?.stop();
+  tour = startTour(TOUR_STEPS, tourOptions);
 }
 
 function setStatus(message: string): void {
@@ -266,6 +282,7 @@ function mount(): void {
     () => void printPoster(doc),
     (split) => void printSet(doc, split, todayIso()),
     (file) => void importBackup(file),
+    replayTour,
   );
   app.prepend(skipLink); // the editor prepends its form, so the link goes in front of it
   editor.setStatus(status);
@@ -465,4 +482,6 @@ window.addEventListener('resize', () => {
   popover?.handle.reposition();
 });
 
-void switchYear(doc.year, false);
+void switchYear(doc.year, false).then(() => {
+  tour ??= startFirstVisitTour(TOUR_STEPS, tourOptions); // the first visit, once the poster is on screen
+});

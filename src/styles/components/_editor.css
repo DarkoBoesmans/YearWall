@@ -28,6 +28,24 @@
   }
 }
 
+.editor__masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+
+/* The Tour button replays the onboarding tour; the tour never shows below 700px, so neither does the button. */
+.editor__tour {
+  flex: none;
+}
+
+@media (max-width: 699.98px) {
+  .editor__tour {
+    display: none;
+  }
+}
+
 .editor__heading {
   margin: 0;
   font-family: var(--font-display);

@@ -141,6 +141,7 @@ export function mountDataPanel(
 
   // --- Add ---
   const add = section('Add');
+  add.root.dataset['tour'] = 'add'; // the onboarding tour points here
   const type = choiceGroup<EntryKind>(
     'type',
     'Type',

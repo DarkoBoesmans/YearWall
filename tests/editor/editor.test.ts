@@ -152,7 +152,7 @@ describe('mountEditor', () => {
     it('puts the wordmark above the tablist and the controls in their tabs', () => {
       const { root } = setup();
       const form = root.querySelector('form.editor');
-      expect(form?.firstElementChild?.matches('h2.editor__heading')).toBe(true);
+      expect(form?.firstElementChild?.firstElementChild?.matches('h2.editor__heading')).toBe(true);
       expect(form?.querySelector('h1')).toBeNull();
       expect([...root.querySelectorAll('[role=tab]')].map((t) => t.textContent)).toEqual(['Poster', 'Content', 'Style', 'Export']);
       expect(panelOf(root, '[name=year]')).toBe('tabpanel-poster');
@@ -165,6 +165,19 @@ describe('mountEditor', () => {
       expect(panelOf(root, '.sources-panel')).toBe('tabpanel-content');
       expect(panelOf(root, '.theme-panel')).toBe('tabpanel-style');
       expect(panelOf(root, '.export-panel')).toBe('tabpanel-export');
+    });
+
+    it('puts a Tour button next to the wordmark that replays the tour', () => {
+      const root = document.createElement('div');
+      document.body.append(root);
+      const onTour = vi.fn();
+      mountEditor(root, createDefaultDocument(2027), vi.fn(), vi.fn(), vi.fn(), vi.fn(), onTour);
+      const tour = root.querySelector<HTMLButtonElement>('.editor__heading + button');
+      expect(tour?.textContent).toBe('Tour');
+      expect(tour?.type).toBe('button');
+      tour?.click();
+      expect(onTour).toHaveBeenCalledOnce();
+      expect(root.querySelector('[data-tour=add]')?.closest('[role=tabpanel]')?.id).toBe('tabpanel-content');
     });
 
     it('orders the Content tab: Add, This year, To-do, Year plan, Notes, Categories, Holidays, Calendars', () => {

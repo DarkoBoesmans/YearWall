@@ -52,6 +52,20 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  // Every page from browser.newPage() starts with the onboarding tour done, so it never covers what a case checks.
+  // The tour cases use their own fresh context (browser.newContext()), which is not seeded.
+  const newPage = browser.newPage.bind(browser);
+  browser.newPage = async (options) => {
+    const p = await newPage(options);
+    await p.addInitScript(() => {
+      try {
+        if (localStorage.getItem('yearwall:ui:tour') === null) localStorage.setItem('yearwall:ui:tour', 'done');
+      } catch {
+        // about:blank has no storage
+      }
+    });
+    return p;
+  };
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -1757,6 +1771,84 @@ try {
     check('display mode: the poster fills the viewport on one axis and is centred', display.big && display.centred, JSON.stringify(display));
     await cal.screenshot({ path: `${OUT}/p5-display-wine.png` });
     await cal.close();
+  }
+
+  // onboarding tour (fresh profiles: their own contexts, not seeded)
+  {
+    const fresh = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const tp = await fresh.newPage();
+    tp.on('pageerror', (e) => errors.push(e.message));
+    await tp.goto(URL);
+    await tp.waitForSelector('.tour__card');
+    const tourState = () =>
+      tp.evaluate(() => {
+        const card = document.querySelector('.tour__card');
+        if (!card) return null;
+        const c = card.getBoundingClientRect();
+        const ring = document.querySelector('.tour__ring').getBoundingClientRect();
+        const covers = !(c.right <= ring.left || c.left >= ring.right || c.bottom <= ring.top || c.top >= ring.bottom);
+        const label = document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent;
+        const inside = c.left >= 0 && c.top >= 0 && c.right <= window.innerWidth && c.bottom <= window.innerHeight;
+        return { role: card.getAttribute('role'), label, step: card.querySelector('.tour__count')?.textContent, covers, inside, focus: document.activeElement?.textContent };
+      });
+    const first = await tourState();
+    check('tour: a fresh profile shows the tour at step 1, a labelled dialog with focus on Next', first?.role === 'dialog' && first.label === 'Welcome' && first.step === 'Step 1 of 6' && first.focus === 'Next', JSON.stringify(first));
+    const placed = [];
+    for (let i = 0; i < 6; i++) {
+      const st = await tourState();
+      placed.push(st && !st.covers && st.inside ? 'ok' : JSON.stringify(st));
+      if (i < 5) await tp.locator('.tour__card').getByRole('button', { name: 'Next' }).click();
+    }
+    check('tour: every step sits beside its target inside the window without covering it', placed.every((x) => x === 'ok'), placed.join(' '));
+    check('tour: the last step says Done', (await tp.locator('.tour__card').getByRole('button', { name: 'Done' }).count()) === 1);
+    await tp.emulateMedia({ media: 'print' });
+    check('tour: print hides the tour', !(await tp.locator('.tour__card').isVisible()) && !(await tp.locator('.tour__ring').isVisible()));
+    await tp.emulateMedia({ media: 'screen' });
+    // Typing stays possible while the tour is open.
+    await tp.locator('.tour__card').getByRole('button', { name: 'Back' }).click();
+    await openTab(tp, 'Poster');
+    await tp.fill(TITLE, 'Typed during the tour');
+    await tp.keyboard.type('!');
+    check('tour: typing in the sidebar works while the tour is open', (await tp.inputValue(TITLE)) === 'Typed during the tour!' && (await tp.locator('.tour__card').count()) === 1);
+    await tp.locator('.tour__card').getByRole('button', { name: 'Skip tour' }).click();
+    const skipped = await tp.evaluate(() => ({ tour: document.querySelectorAll('.tour').length, stored: localStorage.getItem('yearwall:ui:tour') }));
+    check('tour: Skip hides it and remembers it', skipped.tour === 0 && skipped.stored === 'done', JSON.stringify(skipped));
+    await tp.reload();
+    await tp.waitForSelector('.poster');
+    await tp.waitForTimeout(300);
+    check('tour: a reload shows no tour', (await tp.locator('.tour').count()) === 0);
+    await tp.getByRole('button', { name: 'Tour', exact: true }).click();
+    const replay = await tourState();
+    check('tour: the Tour button shows it again from step 1', replay?.step === 'Step 1 of 6' && replay.label === 'Welcome', JSON.stringify(replay));
+    await tp.locator('.tour__card').getByRole('button', { name: 'Next' }).click();
+    await tp.keyboard.press('Escape');
+    const escaped = await tp.evaluate(() => ({ tour: document.querySelectorAll('.tour').length, focus: document.activeElement?.textContent }));
+    check('tour: Escape skips it and focus returns to the Tour button', escaped.tour === 0 && escaped.focus === 'Tour', JSON.stringify(escaped));
+    // Escape with the day popover open closes the popover first; the tour stays.
+    await tp.getByRole('button', { name: 'Tour', exact: true }).click();
+    await tp.locator('.sheet-stage .year-grid__cell[data-date]').first().click();
+    await tp.waitForSelector('.day-popover');
+    await tp.keyboard.press('Escape');
+    const layered = await tp.evaluate(() => ({ popover: document.querySelectorAll('.day-popover').length, tour: document.querySelectorAll('.tour').length }));
+    check('tour: Escape in the day popover closes only the popover', layered.popover === 0 && layered.tour === 1, JSON.stringify(layered));
+    await tp.screenshot({ path: `${OUT}/p5c-tour-replay.png` });
+    await fresh.close();
+
+    const narrowCtx = await browser.newContext({ viewport: { width: 650, height: 900 } });
+    const narrow = await narrowCtx.newPage();
+    await narrow.goto(URL);
+    await narrow.waitForSelector('.poster');
+    await narrow.waitForTimeout(300);
+    check('tour: a window narrower than 700px shows no tour and hides the Tour button', (await narrow.locator('.tour').count()) === 0 && !(await narrow.locator('.editor__tour').isVisible()));
+    await narrowCtx.close();
+
+    const displayCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const display = await displayCtx.newPage();
+    await display.goto(`${URL}?mode=display`);
+    await display.waitForSelector('.display__poster');
+    await display.waitForTimeout(300);
+    check('tour: display mode never shows the tour', (await display.locator('.tour').count()) === 0);
+    await displayCtx.close();
   }
 
   check('no page errors', errors.length === 0, errors.join('; '));
