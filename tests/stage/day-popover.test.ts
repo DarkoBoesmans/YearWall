@@ -111,6 +111,75 @@ describe('openDayPopover', () => {
     expect(until.closest('label')?.hidden).toBe(true);
   });
 
+  it('swaps the fields per type and focuses the first field of the type', () => {
+    const { q, dialog } = setup();
+    const shown = (name: string) => q<HTMLInputElement>(`[name=${name}]`).closest<HTMLElement>('.editor__field')?.hidden === false;
+    expect(document.activeElement).toBe(q('[name=dayTitle]'));
+    expect(['dayTitle', 'dayTime', 'dayLocation', 'dayEndDate'].every(shown)).toBe(true);
+    expect(shown('dayFirst')).toBe(false);
+    q<HTMLInputElement>('[name=dayType][value=birthday]').click();
+    expect(document.activeElement).toBe(q('[name=dayFirst]'));
+    expect(['dayFirst', 'dayLast', 'dayBirthDate'].every(shown)).toBe(true);
+    expect(shown('dayTitle')).toBe(false);
+    q<HTMLInputElement>('[name=dayType][value=vacation]').click();
+    expect(q<HTMLInputElement>('[name=dayTitle]').placeholder).toBe('Where to?');
+    expect(dialog()?.textContent).toContain('Destination');
+    q<HTMLInputElement>('[name=dayType][value=todo]').click();
+    expect(dialog()?.textContent).toContain('What needs doing?');
+    expect(['dayTime', 'dayLocation', 'dayUntil', 'dayFirst'].some(shown)).toBe(false);
+  });
+
+  it('adds a birthday on Enter with a live hint, and lists the full name and age', () => {
+    const { q, doc, dialog } = setup();
+    q<HTMLInputElement>('[name=dayType][value=birthday]').click();
+    const birth = q<HTMLInputElement>('[name=dayBirthDate]');
+    expect(birth.value).toBe('2026-03-12');
+    birth.value = '1992-03-12';
+    birth.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(dialog()?.textContent).toContain('Turns 34 on Thu 12 Mar 2026');
+    const unknown = q<HTMLInputElement>('[name=dayYearUnknown]');
+    unknown.click();
+    expect(dialog()?.textContent).toContain('Birthday on Thu 12 Mar');
+    unknown.click();
+    q<HTMLInputElement>('[name=dayFirst]').value = 'Anna';
+    q<HTMLInputElement>('[name=dayLast]').value = 'Peeters';
+    q('[name=dayLast]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(doc().events[0]).toMatchObject({ kind: 'yearly', title: 'Anna Peeters', sinceYear: 1992, person: { first: 'Anna', last: 'Peeters' } });
+    expect(dialog()?.textContent).toContain('Anna Peeters · turns 34');
+    expect(dialog()?.querySelector('[aria-label="Remove Anna Peeters"]')).not.toBeNull();
+  });
+
+  it('Enter does nothing until the required fields are filled', () => {
+    const { q, emit, dialog } = setup();
+    q<HTMLInputElement>('[name=dayType][value=birthday]').click();
+    q('[name=dayLast]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(emit).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+  });
+
+  it('adds an event with time and location, listed as "19:30 Concert · AB"', () => {
+    const { q, doc, dialog } = setup();
+    q<HTMLInputElement>('[name=dayTitle]').value = 'Concert';
+    q<HTMLInputElement>('[name=dayTime]').value = '19:30';
+    q<HTMLInputElement>('[name=dayLocation]').value = 'AB';
+    q('[name=dayLocation]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(doc().events[0]).toMatchObject({ kind: 'day', time: '19:30', location: 'AB' });
+    expect(dialog()?.textContent).toContain('19:30 Concert · AB');
+  });
+
+  it('an event that ends on a later day becomes a range; an end before the day is refused', () => {
+    const { q, doc, dialog, emit } = setup();
+    q<HTMLInputElement>('[name=dayTitle]').value = 'Fest';
+    const end = q<HTMLInputElement>('[name=dayEndDate]');
+    end.value = '2026-03-10';
+    q<HTMLButtonElement>('.day-popover__add').click();
+    expect(emit).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain('"Ends on" must be on or after this day.');
+    end.value = '2026-03-14';
+    q<HTMLButtonElement>('.day-popover__add').click();
+    expect(doc().events[0]).toMatchObject({ kind: 'range', start: '2026-03-12', end: '2026-03-14' });
+  });
+
   it('reposition closes when the day is gone', () => {
     const { stage, handle, dialog, onClose } = setup();
     stage.querySelector('.poster')?.replaceChildren();

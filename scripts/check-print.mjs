@@ -436,6 +436,14 @@ try {
   await page.emulateMedia({ media: null });
   check('on screen the hovered day shows a "+"; a print snapshot has no popover and no "+"', hoverMark === '"+"' && !printed.popover && (printed.plus === 'none' || printed.plus === 'normal'), `${hoverMark} / ${JSON.stringify(printed)}`);
   await dialog.getByRole('button', { name: 'Remove Dentist' }).click();
+  // A birthday through the popover: first name and a birth date 34 years back show "Anna (34)" on the poster.
+  await page.locator('#choice-dayType-birthday').check({ force: true });
+  await dialog.locator('[name=dayFirst]').fill('Anna');
+  await dialog.locator('[name=dayBirthDate]').fill(`${Number(clicked.slice(0, 4)) - 34}${clicked.slice(4)}`);
+  await dialog.locator('[name=dayFirst]').press('Enter');
+  const bday = await page.evaluate((d) => document.querySelector(`.poster .year-grid__cell[data-date="${d}"]`)?.textContent ?? '', clicked);
+  check('a birthday added in the popover shows the age it turns, "(34)", on the poster cell', bday.includes('Anna (34)') && (await dialog.textContent()).includes('turns 34'), bday);
+  await dialog.getByRole('button', { name: 'Remove Anna' }).click();
   await page.keyboard.press('Escape');
   check('Escape closes the day popover', (await dialog.count()) === 0);
 
@@ -502,6 +510,18 @@ try {
     check('phone 390: the poster top is above half the viewport height', top.poster < 844 / 2 && top.stageTop === 0, JSON.stringify(top));
     check('phone 390: the stage comes before the editor', top.stageTop < top.editorTop, JSON.stringify(top));
     check('phone 390: no horizontal page overflow', top.sw <= top.iw, `scrollWidth ${top.sw}, clientWidth ${top.iw}`);
+    // The day popover is a bottom sheet on a phone: full width, at the bottom, at most 70vh, scrolling inside.
+    await phone.locator('.poster .year-grid__cell[data-date]').nth(40).click();
+    const sheet = phone.locator('.day-popover[role=dialog]');
+    await phone.locator('#choice-dayType-birthday').check({ force: true });
+    const sheetBox = await sheet.boundingBox();
+    const sheetCss = await sheet.evaluate((e) => ({ position: getComputedStyle(e).position, overflow: getComputedStyle(e).overflowY, focused: e.contains(document.activeElement) }));
+    check('phone 390: the day popover is a bottom sheet (fixed, full width, bottom, <= 70vh, scrolls inside, keeps focus)',
+      sheetBox !== null && sheetCss.position === 'fixed' && sheetCss.overflow === 'auto' && sheetCss.focused && Math.abs(sheetBox.x) <= 1 && Math.abs(sheetBox.width - 390) <= 1 &&
+      Math.abs(sheetBox.y + sheetBox.height - 844) <= 1 && sheetBox.height <= 844 * 0.7 + 1, `${JSON.stringify(sheetBox)} ${JSON.stringify(sheetCss)}`);
+    await phone.screenshot({ path: `${OUT}/p5c-phone-390-day-sheet.png` });
+    await phone.keyboard.press('Escape');
+    check('phone 390: Escape closes the bottom sheet', (await sheet.count()) === 0);
     await openTab(phone, 'Content');
     await phone.evaluate(() => window.scrollTo(0, 1200));
     const stuck = await phone.evaluate(() => ({
@@ -1256,7 +1276,7 @@ try {
   await page.fill(TITLE, 'Migrated');
   await page.waitForTimeout(400);
   const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
-  check('v4 seed: saved back as version 6 with lines, Sand and no surfaces', migrated.version === 6 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.preset === 'sand' && !('surfaces' in migrated.theme), `v${migrated.version} ${migrated.layout?.blocks?.lines} ${JSON.stringify(migrated.theme)}`);
+  check('v4 seed: saved back as version 7 with lines, Sand and no surfaces', migrated.version === 7 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.preset === 'sand' && !('surfaces' in migrated.theme), `v${migrated.version} ${migrated.layout?.blocks?.lines} ${JSON.stringify(migrated.theme)}`);
 
   // equal white space (phase 4b): trim -> title cap top, grid left, content right, content bottom, all within 0.5 mm of the margin
   for (const paper of ['A4', 'A1']) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMarks } from '../../src/core/marks';
+import { ageOn, buildMarks } from '../../src/core/marks';
 import { createDefaultDocument, type CalendarDocument, type CalendarEvent } from '../../src/model/document';
 import type { IcalSource } from '../../src/model/document';
 import type { SchoolHolidayData } from '../../src/sources/school-holidays';
@@ -91,6 +91,28 @@ describe('buildMarks', () => {
   it('omits the count when N < 1', () => {
     const ev: CalendarEvent = { id: 'a', kind: 'yearly', title: 'Ana', categoryId: 'birthday', month: 3, day: 1, sinceYear: 2027 };
     expect(buildMarks(docWith([ev]), fixture).get('2027-03-01')?.[0]?.label).toBe('Ana');
+  });
+
+  it('labels a birthday with a person by first name and the age they turn', () => {
+    const anna: CalendarEvent = { id: 'a', kind: 'yearly', title: 'Anna Peeters', categoryId: 'birthday', month: 3, day: 12, sinceYear: 1992, person: { first: 'Anna', last: 'Peeters' } };
+    expect(buildMarks(docWith([anna], 2026), fixture).get('2026-03-12')?.[0]?.label).toBe('Anna (34)');
+    const unknown: CalendarEvent = { ...anna, sinceYear: undefined };
+    delete unknown.sinceYear;
+    expect(buildMarks(docWith([unknown], 2026), fixture).get('2026-03-12')?.[0]?.label).toBe('Anna');
+    expect(buildMarks(docWith([{ ...anna, sinceYear: 2030 }], 2026), fixture).get('2026-03-12')?.[0]?.label).toBe('Anna');
+  });
+
+  it('puts the time before an event title', () => {
+    const ev: CalendarEvent = { id: 'c', kind: 'day', title: 'Concert', categoryId: 'event', date: '2027-05-01', time: '19:30', location: 'AB' };
+    expect(buildMarks(docWith([ev]), fixture).get('2027-05-01')?.find((m) => m.eventId === 'c')?.label).toBe('19:30 Concert');
+  });
+
+  it('ageOn gives the age turned that year, or null without a past birth year', () => {
+    const base: CalendarEvent = { id: 'a', kind: 'yearly', title: 'Anna', categoryId: 'birthday', month: 3, day: 12 };
+    expect(ageOn({ ...base, sinceYear: 1992 }, 2026)).toBe(34);
+    expect(ageOn({ ...base, sinceYear: 2026 }, 2026)).toBe(0);
+    expect(ageOn({ ...base, sinceYear: 2030 }, 2026)).toBeNull();
+    expect(ageOn(base, 2026)).toBeNull();
   });
 
   it('clips a cross-year range to the year with middle edges', () => {

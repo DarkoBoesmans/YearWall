@@ -3,14 +3,13 @@ import {
   DEFAULT_CATEGORIES,
   EVENT_COLOR,
   FALLBACK_CATEGORY,
-  MAX_YEAR,
-  MIN_YEAR,
   removeCategory,
   type CalendarDocument,
   type CalendarEvent,
 } from '../model/document';
 import { newId } from '../model/id';
-import { addEntry, type EntryInput, type EntryKind } from '../model/entries';
+import { addEntry, eventDetails, type EntryInput, type EntryKind } from '../model/entries';
+import { entryFields } from './entry-fields';
 import { removeTodo, toggleTodo } from '../model/todos';
 import { choiceGroup } from './choice';
 import { mountSourcesPanel } from './sources-panel';
@@ -154,21 +153,7 @@ export function mountDataPanel(
     'event',
     () => syncType(),
   );
-  const title = input('eventTitle', 'text');
-  const titleLabel = el('span', 'editor__label');
-  const titleField = el('label', 'editor__field');
-  titleField.append(titleLabel, title);
-  const date = input('date', 'date');
-  const born = input('bornIn', 'number');
-  born.min = String(MIN_YEAR);
-  born.max = String(MAX_YEAR);
-  born.step = '1';
-  const from = input('from', 'date');
-  const to = input('to', 'date');
-  const dateField = labelled('Date', date);
-  const bornField = labelled('Born in (year, optional)', born);
-  const fromField = labelled('From', from);
-  const toField = labelled('To', to);
+  const fields = entryFields({ prefix: 'event', year: () => current.year });
   // Event only, and only once the user has made a category of their own: Type already picks the built-in one.
   const categoryField = el('div', 'data-panel__category');
   let categoryKey = '';
@@ -205,57 +190,37 @@ export function mountDataPanel(
 
   const kind = (): EntryKind => type.value;
   const syncType = () => {
-    const k = kind();
-    titleLabel.textContent = k === 'birthday' ? 'Name' : 'Title';
-    dateField.hidden = k === 'vacation';
-    bornField.hidden = k !== 'birthday';
-    fromField.hidden = toField.hidden = k !== 'vacation';
+    fields.kind = kind();
     syncCategoryHidden();
     errors.textContent = '';
   };
 
   const submit = () => {
     const k = kind();
-    const name = title.value.trim();
-    const problems: string[] = [];
-    const inYear = `Pick a date in ${current.year}.`;
-    if (k === 'vacation') {
-      if (from.value === '' || to.value === '') problems.push('Pick a date.');
-      else if (to.value < from.value) problems.push('"To" must be on or after "From".');
-      else if (from.value > `${current.year}-12-31` || to.value < `${current.year}-01-01`) problems.push(inYear);
-    } else if (date.value === '') problems.push('Pick a date.');
-    else if ((k === 'event' || k === 'todo') && !date.value.startsWith(`${current.year}-`)) problems.push(inYear);
-    if (name === '') problems.push('Add a name.');
-    errors.textContent = problems.join(' ');
-    if (problems.length > 0) return;
-
+    const result = fields.read();
+    if ('problems' in result) {
+      errors.textContent = result.problems.join(' ');
+      return;
+    }
+    errors.textContent = '';
     const id = newId();
-    const bornYear = Number(born.value);
-    const explicit = k === 'birthday' && born.value.trim() !== '' && Number.isInteger(bornYear) && bornYear >= MIN_YEAR && bornYear <= MAX_YEAR;
-    const entry: EntryInput =
-      k === 'vacation'
-        ? { kind: k, title: name, date: from.value, until: to.value }
-        : { kind: k, title: name, date: date.value, ...(k === 'event' ? { categoryId: categoryValue() } : {}), ...(explicit ? { sinceYear: bornYear } : {}) };
-    title.value = '';
-    date.value = '';
-    born.value = '';
-    from.value = '';
-    to.value = '';
+    const entry: EntryInput = k === 'event' ? { ...result.input, categoryId: categoryValue() } : result.input;
+    fields.reset();
     emit((d) => addEntry(d, entry, id));
     if (k === 'todo') renderTodos();
     else renderList();
   };
   addButton.addEventListener('click', submit);
-  // Enter in an Add field adds the entry instead of submitting the editor form.
-  for (const field of [type.root, title, date, born, from, to, categoryField]) {
+  // Enter in an Add field adds the entry (once the required fields are filled) instead of submitting the editor form.
+  for (const field of [type.root, fields.root, categoryField]) {
     field.addEventListener('keydown', (e: Event) => {
       if ((e as KeyboardEvent).key !== 'Enter') return;
       e.preventDefault();
-      submit();
+      if (fields.ready()) submit();
     });
   }
 
-  add.body.append(type.root, titleField, dateField, bornField, fromField, toField, categoryField, errors, addButton);
+  add.body.append(type.root, fields.root, categoryField, errors, addButton);
 
   // --- This year ---
   const list = section('This year');
@@ -270,7 +235,7 @@ export function mountDataPanel(
       ...entries.map(({ event, when }) => {
         const item = el('li', 'data-panel__item');
         const text = el('span', 'data-panel__item-text');
-        text.append(el('span', 'data-panel__item-title', event.title), el('span', 'editor__hint', when));
+        text.append(el('span', 'data-panel__item-title', event.title), el('span', 'editor__hint', [when, ...eventDetails(event, current.year)].join(' · ')));
         const del = button('Delete', `Delete ${event.title}`, true);
         const target = JSON.stringify(event);
         del.addEventListener('click', () => {
@@ -314,7 +279,7 @@ export function mountDataPanel(
           renderTodos();
           const next = sorted[i + 1] ?? sorted[i - 1];
           const target = next ? [...todoEl.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find((b) => b.getAttribute('aria-label') === `Done: ${next.text}`) : undefined;
-          (target ?? title).focus();
+          (target ?? fields.first()).focus();
         });
         item.append(text, done, del);
         return item;

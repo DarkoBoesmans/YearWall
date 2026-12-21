@@ -46,9 +46,27 @@ function clippedDays(range: { start: IsoDate; end: IsoDate }, year: number): Arr
   return result;
 }
 
-function yearlyDate(event: Extract<CalendarEvent, { kind: 'yearly' }>, year: number): IsoDate {
+type YearlyEvent = Extract<CalendarEvent, { kind: 'yearly' }>;
+
+/** The day a yearly event falls on in `year`: 29 Feb moves to 28 Feb in other years. */
+export function yearlyDate(event: Pick<YearlyEvent, 'month' | 'day'>, year: number): IsoDate {
   const day = event.month === 2 && event.day === 29 && !isLeapYear(year) ? 28 : Math.min(event.day, daysInMonth(year, event.month));
   return toIsoDate(year, event.month, day);
+}
+
+/** The age turned (or years since) in `year`; null without a birth year or before it. Never negative or NaN. */
+export function ageOn(event: Pick<YearlyEvent, 'sinceYear'>, year: number): number | null {
+  const since = event.sinceYear;
+  return since !== undefined && Number.isInteger(since) && since <= year ? year - since : null;
+}
+
+/** The poster label: "19:30 Concert", "Anna (34)" (first name and the age turned), or the title. */
+export function markLabel(event: CalendarEvent, year: number): string {
+  if (event.kind === 'day') return event.time ? `${event.time} ${event.title}` : event.title;
+  if (event.kind === 'range') return event.title;
+  const name = event.person?.first ?? event.title;
+  const age = ageOn(event, year);
+  return age !== null && age >= 1 ? `${name} (${age})` : name;
 }
 
 function eventMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
@@ -63,17 +81,9 @@ function eventMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
       }
       continue;
     }
-    let label = event.title;
-    let date: IsoDate;
-    if (event.kind === 'day') {
-      if (!event.date.startsWith(`${doc.year}-`)) continue;
-      date = event.date;
-    } else {
-      date = yearlyDate(event, doc.year);
-      const age = event.sinceYear === undefined ? 0 : doc.year - event.sinceYear;
-      if (age >= 1) label = `${event.title} (${age})`;
-    }
-    result.push([date, { ...base, label, position: 'single' }]);
+    if (event.kind === 'day' && !event.date.startsWith(`${doc.year}-`)) continue;
+    const date = event.kind === 'day' ? event.date : yearlyDate(event, doc.year);
+    result.push([date, { ...base, label: markLabel(event, doc.year), position: 'single' }]);
   }
   return result;
 }
