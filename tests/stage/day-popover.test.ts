@@ -186,6 +186,20 @@ describe('openDayPopover', () => {
     expect(timeField?.hidden).toBe(false);
   });
 
+  it('shows Time again for the next event after a multi-day add', () => {
+    const { q, doc } = setup();
+    const timeField = q<HTMLInputElement>('[name=dayTime]').closest<HTMLElement>('.editor__field');
+    q<HTMLInputElement>('[name=dayTitle]').value = 'Fest';
+    const end = q<HTMLInputElement>('[name=dayEndDate]');
+    end.value = '2026-03-14';
+    end.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(timeField?.hidden).toBe(true);
+    q<HTMLButtonElement>('.day-popover__add').click();
+    expect(doc().events[0]).toMatchObject({ kind: 'range' });
+    expect(end.value).toBe('');
+    expect(timeField?.hidden).toBe(false);
+  });
+
   it('Enter does nothing until the required fields are filled', () => {
     const { q, emit, dialog } = setup();
     q<HTMLInputElement>('[name=dayType][value=birthday]').click();

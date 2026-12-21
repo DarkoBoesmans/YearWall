@@ -186,6 +186,7 @@ export function entryFields(options: EntryFieldsOptions): EntryFields {
   const reset = () => {
     for (const f of fields) f.control.value = '';
     defaults();
+    show();
     syncHint();
   };
 
