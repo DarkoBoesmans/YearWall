@@ -9,6 +9,8 @@ import {
   lineOver,
   markStripe,
   markWash,
+  markEdge,
+  MARK_EDGE_KEEP,
   MONTH_SOFT_INK,
   mixHex,
   paperTone,
@@ -158,6 +160,17 @@ describe('colour per month as the sheet ground', () => {
         expect(contrastRatio(mixHex(month, ink, MONTH_SOFT_INK), month), `soft on month ${i + 1} ${month}`).toBeGreaterThanOrEqual(4.5);
       });
       expect(v['--month-soft-mix']).toBe(`${Math.round(MONTH_SOFT_INK * 100)}%`);
+    });
+
+    it(`${id}: on a month sheet every mark edge and legend swatch is >= 3:1 on every month colour, and the swatch border is the month ink`, () => {
+      const v = themeVars(theme(id, { monthColors: true }));
+      expect(v['--mark-edge-keep']).toBe(`${Math.round(MARK_EDGE_KEEP * 100)}%`);
+      const colours = [...createDefaultDocument(2027).categories.map((c) => c.color), PUBLIC_HOLIDAY_COLOR];
+      for (const month of PRESETS[id].months) {
+        for (const colour of colours) {
+          expect(contrastRatio(markEdge(colour, PRESETS[id].monthInk), month), `${colour} edge on ${month}`).toBeGreaterThanOrEqual(3);
+        }
+      }
     });
   }
 });

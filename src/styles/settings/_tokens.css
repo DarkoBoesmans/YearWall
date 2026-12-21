@@ -18,6 +18,7 @@
   --month-label-scale: 1;
   --month-ink: #fff;
   --month-soft-mix: 90%;
+  --mark-edge-keep: 40%;
   /* Set per paper tone by themeVars; these are the light-paper values. */
   --paper-tone: light;
   --weekend-mix: 7%;

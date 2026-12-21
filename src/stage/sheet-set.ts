@@ -18,6 +18,8 @@ const mm = (value: string): number => parseFloat(value) || 0;
 export function renderSheetSet(doc: CalendarDocument, today: IsoDate): HTMLElement {
   const set = document.createElement('div');
   set.className = 'sheet-set';
+  // Colour per month: the set is a wall of coloured sheets, none dimmed (the current one keeps its outline).
+  if (doc.theme.monthColors) set.classList.add('sheet-set--wall');
   const current = periodOptionLabel(doc.poster.period);
   periodOptions(doc.poster.period.kind).forEach((period, index) => {
     const item = document.createElement('div');

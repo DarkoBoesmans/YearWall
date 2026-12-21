@@ -34,6 +34,8 @@ const TONES: Record<PaperTone, { weekend: number; wash: number; washHue: number;
 };
 /** Secondary text on a month colour is the month ink at this share over it (4.5:1 on every preset month). */
 export const MONTH_SOFT_INK = 0.9;
+/** On a month sheet a mark gets a solid edge: its colour keeps this share, the rest is the month ink (3:1 on every preset month). */
+export const MARK_EDGE_KEEP = 0.4;
 /** Lines are the ink at this share over the ground. */
 const LINE_INK = 0.4;
 
@@ -232,6 +234,11 @@ export function markWash(tone: PaperTone, ink: string, markColour: string, groun
   return mixHex(ground, mixHex(ink, markColour, t.washHue), t.wash);
 }
 
+/** A mark's edge on a month sheet: the mark colour lifted towards the month ink, as the poster CSS draws it (`.month-ground--sheet`). */
+export function markEdge(markColour: string, monthInk: string): string {
+  return mixHex(markColour, monthInk, 1 - MARK_EDGE_KEEP);
+}
+
 /** A grid line (ink at 40 %) over `ground`. */
 export function lineOver(ink: string, ground: string): string {
   return mixHex(ground, ink, LINE_INK);
@@ -251,6 +258,7 @@ export function themeVars(theme: Theme): Record<string, string> {
   });
   vars['--month-ink'] = preset.monthInk;
   vars['--month-soft-mix'] = `${Math.round(MONTH_SOFT_INK * 100)}%`;
+  vars['--mark-edge-keep'] = `${Math.round(MARK_EDGE_KEEP * 100)}%`;
   for (const [key, name] of Object.entries(OVERRIDE_VARS) as [keyof typeof OVERRIDE_VARS, string][]) {
     const value = theme.overrides[key];
     if (value !== undefined) vars[name] = value;

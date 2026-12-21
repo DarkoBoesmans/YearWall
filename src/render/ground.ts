@@ -1,5 +1,5 @@
 import type { CalendarDocument } from '../model/document';
-import { PRESETS, themeVars } from '../themes/theme';
+import { themeVars } from '../themes/theme';
 
 /** Colour per month: the element sits on its month's colour, with the month ink for text and lines (see .month-ground). */
 export function applyMonthGround(node: HTMLElement, month: number): void {
@@ -23,10 +23,8 @@ export function applyMonthSheet(node: HTMLElement, month: number): void {
 
 /** The colour the finished sheet is on (#rrggbb): the month colour of a coloured month sheet, otherwise the paper. For grounds drawn outside the poster (PNG, display). */
 export function sheetPaper(doc: CalendarDocument): string {
+  const vars = themeVars(doc.theme);
   const month = sheetMonth(doc);
-  if (month !== undefined) {
-    const colour = PRESETS[doc.theme.preset].months[month - 1];
-    if (colour !== undefined) return colour;
-  }
-  return themeVars(doc.theme)['--color-paper'] ?? '#ffffff';
+  const colour = month === undefined ? undefined : vars[`--month-${month}`];
+  return colour ?? vars['--color-paper'] ?? '#ffffff';
 }

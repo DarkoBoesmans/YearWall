@@ -45,5 +45,23 @@
   --color-weekend: initial;
   --mark-tint: var(--mark-tint-month);
   --mark-lift: var(--month-ink);
+  /* A mark's hue can sit close to the month colour, so each mark also gets a solid edge: its colour lifted towards the
+     month ink (MARK_EDGE_KEEP, 3:1 on every preset month), drawn along the top of its stripe. */
+  --mark-edge-w: max(0.8mm, calc(2mm * var(--paper-scale)));
   color: var(--color-ink);
+}
+
+.month-ground--sheet .day-fill__stripe:not(.day-fill__stripe--adventure) {
+  box-shadow: inset 0 var(--mark-edge-w) 0 0 color-mix(in srgb, var(--mark-color) var(--mark-edge-keep), var(--month-ink));
+}
+
+/* Day numbers clear the mark edge, so they always sit on the stripe fill (4.5:1) and never on the edge. */
+.month-ground--sheet .week-grid__cell {
+  padding-top: calc(var(--line-month) + var(--mark-edge-w) + 0.4mm);
+}
+
+/* The legend matches the grid: the swatch is the lifted mark colour, framed in the month ink. */
+.month-ground--sheet .legend__swatch:not(.legend__swatch--adventure) {
+  background: color-mix(in srgb, var(--swatch) var(--mark-edge-keep), var(--month-ink));
+  border-color: var(--month-ink);
 }

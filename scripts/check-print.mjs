@@ -1433,7 +1433,12 @@ try {
 
   // Colour per month on month sheets (Paper preset): each sheet is its month colour, text in the month ink, bleed included;
   // the cells don't repeat the ground; a PNG of March is March in the middle and at the corners.
-  await seed(v4({ poster: { period: { kind: 'month', index: 3 }, bleed: { enabled: true, mm: 3 } }, grid: 'weeks', theme: { preset: 'paper', overrides: {}, monthColors: false } }));
+  {
+    const doc = v4({ poster: { period: { kind: 'month', index: 3 }, bleed: { enabled: true, mm: 3 } }, grid: 'weeks', theme: { preset: 'paper', overrides: {}, monthColors: false } });
+    // a mark of every category in March, so the wallpaper shows them apart
+    doc.events.push(ev('mv', 'range', 'Ski trip', 'vacation', { start: iso(3, 9), end: iso(3, 11) }), ev('me', 'day', 'Gig', 'event', { date: iso(3, 20) }));
+    await seed(doc);
+  }
   await openTab(page, 'Style');
   await page.locator('[name=theme-month-colors]').check();
   await page.waitForFunction(() => document.querySelectorAll('.sheet-stage .poster.month-ground--sheet').length === 12);
@@ -1467,8 +1472,62 @@ try {
     check('Colour per month: 12 month sheets, each trim, bleed, day and header in its month colour and the month ink', sheets.length === 12 && sheets.every((s) => s.ok), JSON.stringify(sheets.filter((s) => !s.ok)));
     check('Colour per month: month sheet cells do not repeat the ground', sheets.every((s) => s.banded === 0), JSON.stringify(sheets.map((s) => s.banded)));
     check('Colour per month: the 12 sheets have 12 different colours', new Set(sheets.map((s) => s.trim)).size === 12, JSON.stringify(sheets.map((s) => s.trim)));
+    // marks and legend on the March sheet: non-text contrast >= 3:1 against the month colour, one edge colour per category
+    const marks = await page.evaluate(() => {
+      // Any CSS colour (rgb() or the color(srgb ...) that color-mix computes to) through a canvas pixel.
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgbOf = (css) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = '#000';
+        ctx.fillStyle = css;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const lum = (css) => {
+        const [r, g, b] = rgbOf(css).map((v) => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a, b) => {
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+      };
+      const poster = document.querySelector('.sheet-set__item--current .poster');
+      const ground = getComputedStyle(poster.querySelector('.poster__trim')).backgroundColor;
+      const edgeOf = (stripe) => {
+        const colour = getComputedStyle(stripe).boxShadow.match(/(rgba?|color)\([^)]*\)/)?.[0];
+        return colour ? `rgb(${rgbOf(colour).join(', ')})` : 'none';
+      };
+      // box-shadow computes to "<colour> 0px <y>px 0px 0px inset": the edge width is the second length.
+      const edgeWidth = (stripe) => parseFloat(getComputedStyle(stripe).boxShadow.replace(/(rgba?|color)\([^)]*\)/, '').match(/[\d.]+px/g)?.[1] ?? '0');
+      const stripes = [...poster.querySelectorAll('.day-fill__stripe:not(.day-fill__stripe--adventure)')];
+      const edges = {};
+      for (const s of stripes) edges[s.dataset.source + ':' + s.style.getPropertyValue('--mark-color')] = edgeOf(s);
+      const swatches = [...poster.querySelectorAll('.legend__swatch:not(.legend__swatch--adventure)')].map((sw) => {
+        const cs = getComputedStyle(sw);
+        return { border: ratio(cs.borderTopColor, ground), fill: ratio(cs.backgroundColor, ground) };
+      });
+      const day = [...poster.querySelectorAll('.week-grid__cell[data-date]')].find((c) => c.querySelector('.day-fill__stripe'));
+      return {
+        ground, edges, swatches,
+        edgeRatios: Object.values(edges).map((e) => (e === 'none' ? 0 : ratio(e, ground))),
+        dayOnStripe: ratio(getComputedStyle(day.querySelector('.week-grid__day')).color, getComputedStyle(day.querySelector('.day-fill__stripe')).backgroundColor),
+        edgePx: edgeWidth(day.querySelector('.day-fill__stripe')),
+        dayClearsEdge: edgeWidth(day.querySelector('.day-fill__stripe')) > 0
+          && day.querySelector('.week-grid__day').getBoundingClientRect().top >= day.querySelector('.day-fill__stripe').getBoundingClientRect().top + edgeWidth(day.querySelector('.day-fill__stripe')) * (document.querySelector('.sheet-set').getBoundingClientRect().width / document.querySelector('.sheet-set').offsetWidth) - 0.5,
+      };
+    });
+    check('month sheet: every legend swatch border is >= 3:1 on the month colour', marks.swatches.length >= 3 && marks.swatches.every((s) => s.border >= 3), JSON.stringify(marks.swatches));
+    check('month sheet: every legend swatch fill is >= 3:1 on the month colour', marks.swatches.every((s) => s.fill >= 3), JSON.stringify(marks.swatches));
+    check('month sheet: marks of 3 categories have a solid edge >= 3:1 on the month colour', Object.keys(marks.edges).length >= 3 && marks.edgeRatios.every((r) => r >= 3), JSON.stringify(marks));
+    check('month sheet: each category has its own edge colour', new Set(Object.values(marks.edges)).size === Object.keys(marks.edges).length, JSON.stringify(marks.edges));
+    check('month sheet: the day number on a marked day is >= 4.5:1 and clears the edge', marks.dayOnStripe >= 4.5 && marks.dayClearsEdge, JSON.stringify(marks));
     await page.locator('button[aria-label="Show all sheets"]').click();
     await page.mouse.move(0, 0);
+    const opacities = await page.evaluate(() => [...document.querySelectorAll('.sheet-set__item:not(.sheet-set__item--current)')].map((i) => getComputedStyle(i).opacity));
+    check('overview with Colour per month: the 11 other sheets are not dimmed', opacities.length === 11 && opacities.every((o) => o === '1'), JSON.stringify(opacities));
     await page.locator('.sheet-stage').screenshot({ path: `${OUT}/p5c-month-colours.png` });
     await page.emulateMedia({ media: 'print' });
     const printed = await page.evaluate(() => {

@@ -7,7 +7,7 @@ import { paperScale } from '../../src/core/paper';
 import { chooseSegments, chromeMm, fittedCell, headerOf, renderPoster } from '../../src/render/poster';
 import { weekGridShape } from '../../src/render/week-grid';
 import { sheetPaper } from '../../src/render/ground';
-import { PRESETS } from '../../src/themes/theme';
+import { PRESETS, themeVars } from '../../src/themes/theme';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 
@@ -326,6 +326,7 @@ describe('renderPoster layouts', () => {
 
     it('the sheet paper (PNG and display ground) is the month colour on a month sheet, the theme paper otherwise', () => {
       expect(sheetPaper(march)).toBe(PRESETS.paper.months[2]);
+      expect(sheetPaper(march)).toBe(themeVars(march.theme)['--month-3']);
       expect(sheetPaper(coloured)).toBe(PRESETS.paper.vars['--color-paper']);
       expect(sheetPaper({ ...march, theme: { ...march.theme, monthColors: false } })).toBe(PRESETS.paper.vars['--color-paper']);
     });
