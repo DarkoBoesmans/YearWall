@@ -159,3 +159,10 @@
   margin-left: 0;
   border-radius: 4px;
 }
+
+/* Title style cards: a specimen ("2027") in the option's own face above its name. */
+.choice__preview {
+  font-size: 1.375rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}

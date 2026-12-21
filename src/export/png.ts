@@ -3,6 +3,7 @@ import { pageSize, type SizeMm } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
 import { renderPoster } from '../render/poster';
 import { sheetPaper } from '../render/ground';
+import { fontsReady } from './fonts';
 
 export interface WallpaperSize {
   w: number;
@@ -61,6 +62,7 @@ export async function exportPng(doc: CalendarDocument, size: WallpaperSize, toda
   let rendered: HTMLCanvasElement;
   try {
     win.document.body.append(host);
+    await fontsReady(plain, win);
     rendered = await toCanvas(poster, { pixelRatio: layout.w / (page.widthMm * CSS_PX_PER_MM), cacheBust: false });
   } finally {
     host.remove();

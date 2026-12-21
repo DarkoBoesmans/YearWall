@@ -1,4 +1,8 @@
 import './styles/main.css';
+import '@fontsource/oswald/latin-700.css';
+import '@fontsource/jost/latin-200.css';
+import '@fontsource/fraunces/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
 import { parseDisplayYear, startDisplay } from './display/display';
 import { LocalStorageAdapter } from './storage/local-storage';
 import type { Storage } from './storage/storage';

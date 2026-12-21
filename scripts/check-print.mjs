@@ -1543,6 +1543,97 @@ try {
     check('wallpaper March sheet: the corners are the March colour', near(march.corner) && near(march.far), `${JSON.stringify(march.corner)} ${JSON.stringify(march.far)}`);
   }
 
+  // Task 7 (5c): title styles and centred titles. Each style centred on A1 landscape; the title box never overflows the header.
+  {
+    const titled = (style, align, extra = {}) => {
+      const base = v4({ poster: { paper: 'A1', orientation: 'landscape', ...extra.poster } });
+      return { ...base, title: extra.title ?? 'My 2027 Wall Calendar', subtitle: 'Our year at a glance', theme: { preset: 'paper', overrides: {}, monthColors: false, title: { style, align } } };
+    };
+    const headerFit = () =>
+      page.evaluate(async () => {
+        await document.fonts.ready;
+        const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+        const rect = (e) => e.getBoundingClientRect();
+        const header = poster.querySelector('.poster__header');
+        const title = poster.querySelector('.poster__title');
+        const h = rect(header);
+        const t = rect(title);
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const lineRects = [...range.getClientRects()];
+        const lines = new Set(lineRects.map((r) => Math.round(r.top))).size;
+        const textLeft = Math.min(...lineRects.map((r) => r.left));
+        const textRight = Math.max(...lineRects.map((r) => r.right));
+        const period = poster.querySelector('.poster__period');
+        const p = period ? rect(period) : null;
+        const subtitle = rect(poster.querySelector('.poster__subtitle'));
+        const cs = getComputedStyle(title);
+        return {
+          family: cs.fontFamily.split(',')[0],
+          inHeader: t.left >= h.left - 0.5 && t.right <= h.right + 0.5 && textLeft >= h.left - 0.5 && textRight <= h.right + 0.5,
+          noScroll: title.scrollWidth <= title.clientWidth + 1 && header.scrollWidth <= header.clientWidth + 1 && header.scrollHeight <= header.clientHeight + 1,
+          lines,
+          centred: Math.abs((textLeft + textRight) / 2 - (h.left + h.right) / 2) <= 2,
+          periodUnder: p === null || (p.top >= subtitle.bottom - 0.5 && p.bottom <= h.bottom + 0.5 && Math.abs((p.left + p.right) / 2 - (h.left + h.right) / 2) <= 2),
+          fontLoaded: document.fonts.check(`${cs.fontWeight} 16px ${cs.fontFamily}`),
+        };
+      });
+    const FAMILY = { condensed: 'Oswald', light: 'Jost', serif: 'Fraunces', rounded: 'Fredoka' };
+    for (const style of ['classic', 'condensed', 'light', 'serif', 'rounded']) {
+      await seed(titled(style, 'center'));
+      const m = await headerFit();
+      await page.locator('.poster').first().screenshot({ path: `${OUT}/p5c-title-${style}.png` });
+      check(`title ${style} centred A1: title box inside the header width, nothing overflows, at most 2 lines`, m.inHeader && m.noScroll && m.lines <= 2, JSON.stringify(m));
+      check(`title ${style} centred A1: centred over the header`, m.centred, JSON.stringify(m));
+      if (style !== 'classic') check(`title ${style}: set in ${FAMILY[style]}, font loaded`, m.family.replace(/['"]/g, '') === FAMILY[style] && m.fontLoaded, JSON.stringify(m));
+      // a long title and the period line under it (month numeral, quarter label) stay inside the header too.
+      // Real wording: the width factors are averages for text; Serif keeps the typed case, so all-caps W runs are not its case.
+      for (const [kind, period, title] of [
+        ['month', { kind: 'month', index: 9 }, 'The Van den Berg family calendar: birthdays, trips and school'],
+        ['quarter', { kind: 'quarter', index: 1 }, 'Our big family wall calendar for the whole year with birthdays, trips, school and sport'],
+      ]) {
+        await seed(titled(style, 'center', { title, poster: { period } }));
+        const long = await headerFit();
+        check(`title ${style} centred A1 ${kind}: long title inside the header, period line centred under the subtitle`, long.inHeader && long.noScroll && long.lines <= 2 && long.periodUnder, JSON.stringify(long));
+      }
+    }
+    // A4 portrait, 30-char Chunky title: two lines at most, left and centred
+    for (const align of ['left', 'center']) {
+      await seed(titled('rounded', align, { title: 'The Big Family Calendar 2027!!', poster: { paper: 'A4', orientation: 'portrait', period: { kind: 'month', index: 3 } } }));
+      const m = await headerFit();
+      check(`title rounded A4 portrait ${align}: 30 chars in at most 2 lines inside the header`, m.inHeader && m.noScroll && m.lines <= 2, JSON.stringify(m));
+    }
+    await page.locator('.poster').first().screenshot({ path: `${OUT}/p5c-title-rounded-a4-month.png` });
+
+    // the Style tab: Title section, choices emit theme.title only, labels fit their cards
+    await seed(titled('classic', 'left'));
+    await openTab(page, 'Style');
+    await page.locator('#choice-title-align-center').check({ force: true });
+    await page.locator('#choice-title-style-serif').check({ force: true });
+    await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) ?? '{}').theme?.title?.style === 'serif', key);
+    const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).theme, key);
+    check('Style tab: Title choices store theme.title, the rest of the theme unchanged', JSON.stringify(stored.title) === JSON.stringify({ style: 'serif', align: 'center' }) && stored.preset === 'paper' && stored.monthColors === false && Object.keys(stored.overrides).length === 0, JSON.stringify(stored));
+    check('Style tab: the poster follows (serif, centred)', await page.evaluate(() => {
+      const poster = document.querySelector('.poster');
+      return poster.dataset.titleStyle === 'serif' && poster.classList.contains('poster--title-center');
+    }));
+    const panel = await page.evaluate(() => {
+      const labels = [...document.querySelectorAll('.title-style-panel .choice__label')];
+      return { count: labels.length, overflow: labels.filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent) };
+    });
+    check('Style tab: the 7 title choice labels fit their boxes', panel.count === 7 && panel.overflow.length === 0, JSON.stringify(panel));
+    await page.locator('.title-style-panel').screenshot({ path: `${OUT}/p5c-title-panel.png` });
+    // print waits for the title face: at window.print() the font is in
+    await page.evaluate(() => {
+      window.__titleFontAtPrint = null;
+      window.print = () => { window.__titleFontAtPrint = document.fonts.check(`600 16px Fraunces`); };
+    });
+    await openTab(page, 'Export');
+    await page.click('button:has-text("Print poster")');
+    await page.waitForFunction(() => window.__titleFontAtPrint !== null);
+    check('print: the title face is loaded when window.print() runs', await page.evaluate(() => window.__titleFontAtPrint === true));
+  }
+
   // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)
   {
     const cal = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });

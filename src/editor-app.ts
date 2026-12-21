@@ -263,8 +263,8 @@ function mount(): void {
     app,
     doc,
     onChange,
-    () => printPoster(doc),
-    (split) => printSet(doc, split, todayIso()),
+    () => void printPoster(doc),
+    (split) => void printSet(doc, split, todayIso()),
     (file) => void importBackup(file),
   );
   app.prepend(skipLink); // the editor prepends its form, so the link goes in front of it

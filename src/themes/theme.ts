@@ -1,3 +1,5 @@
+import { defaultTitle, parseTitle, type TitleSettings } from './title-styles';
+
 export const THEME_IDS = ['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -9,7 +11,7 @@ export interface ThemeOverrides {
   titleScale?: number;
   dayScale?: number;
 }
-export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors: boolean }
+export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors: boolean; title: TitleSettings }
 
 export const MIN_SCALE = 0.6;
 export const MAX_SCALE = 1.6;
@@ -40,7 +42,7 @@ export const MARK_EDGE_KEEP = 0.4;
 const LINE_INK = 0.4;
 
 export function defaultTheme(): Theme {
-  return { preset: 'paper', overrides: {}, monthColors: false };
+  return { preset: 'paper', overrides: {}, monthColors: false, title: defaultTitle() };
 }
 
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -80,7 +82,7 @@ export function parseTheme(value: unknown): Theme {
     const v = raw[key];
     if (typeof v === 'number' && Number.isFinite(v)) overrides[key] = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v));
   }
-  return { preset, overrides, monthColors: input['monthColors'] === true };
+  return { preset, overrides, monthColors: input['monthColors'] === true, title: parseTitle(input['title']) };
 }
 
 export type ThemeVarName =

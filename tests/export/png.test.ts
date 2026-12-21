@@ -105,4 +105,23 @@ describe('exportPng', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob([], { type: 'image/png' })));
     await expect(exportPng(createDefaultDocument(2026), { w: 1920, h: 1080 }, '2026-06-01')).rejects.toThrow(WALLPAPER_TOO_LARGE);
   });
+
+  it('captures only after the title face is loaded and document.fonts is ready', async () => {
+    const order: string[] = [];
+    const fonts = { load: vi.fn(async () => { order.push('load'); return []; }), get ready() { order.push('ready'); return Promise.resolve(); } };
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    toCanvas.mockImplementation(async () => {
+      order.push('capture');
+      return document.createElement('canvas');
+    });
+    const doc = createDefaultDocument(2026);
+    doc.theme = { ...doc.theme, title: { style: 'serif', align: 'left' } };
+    try {
+      await exportPng(doc, { w: 1920, h: 1080 }, '2026-06-01');
+    } finally {
+      Reflect.deleteProperty(document, 'fonts');
+    }
+    expect(fonts.load).toHaveBeenCalledWith(expect.stringContaining('Fraunces'));
+    expect(order).toEqual(['load', 'ready', 'capture']);
+  });
 });

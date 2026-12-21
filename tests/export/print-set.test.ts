@@ -26,14 +26,14 @@ describe('print set', () => {
     expect(labels).toEqual(['Q1 (Jan – Mar)', 'Q2 (Apr – Jun)', 'Q3 (Jul – Sep)', 'Q4 (Oct – Dec)']);
   });
 
-  it('removes a leftover set (and the class) before building a new one', () => {
+  it('removes a leftover set (and the class) before building a new one', async () => {
     const doc = createDefaultDocument(2026);
     const stale = document.createElement('div');
     stale.className = 'print-set';
     document.body.append(stale);
     document.documentElement.classList.add('is-printing-set');
     const win = Object.assign(new EventTarget(), { document, print: vi.fn() }) as unknown as Window;
-    printSet(doc, 'quarter', '2026-03-01', win);
+    await printSet(doc, 'quarter', '2026-03-01', win);
     expect(document.querySelectorAll('.print-set')).toHaveLength(1);
     expect(document.querySelector('.print-set')).not.toBe(stale);
     expect(document.querySelectorAll('.print-set .poster')).toHaveLength(4);
@@ -42,10 +42,10 @@ describe('print set', () => {
     expect(document.querySelector('.print-set')).toBeNull();
   });
 
-  it('prints once and cleans up on afterprint', () => {
+  it('prints once and cleans up on afterprint', async () => {
     const doc = createDefaultDocument(2026);
     const win = Object.assign(new EventTarget(), { document, print: vi.fn() }) as unknown as Window;
-    printSet(doc, 'month', "2026-03-01", win);
+    await printSet(doc, 'month', "2026-03-01", win);
     expect(win.print).toHaveBeenCalledTimes(1);
     expect(document.querySelectorAll('.print-set .poster')).toHaveLength(12);
     expect(document.documentElement.classList.contains('is-printing-set')).toBe(true);

@@ -59,16 +59,23 @@
   gap: calc(2mm * var(--paper-scale));
 }
 
+/* Title style (themes/title-styles.ts): --title-font and --title-font-weight replace the theme's title face; Classic sets
+   neither. Case and tracking come with the style. The title, period label and month numeral and name share them. */
+.poster__title,
+.poster__period {
+  font-family: var(--title-font, var(--font-title));
+  font-weight: var(--title-font-weight, var(--title-weight));
+  text-transform: var(--title-transform, none);
+}
+
 .poster__title {
-  font-family: var(--font-title);
-  font-weight: var(--title-weight);
   flex-shrink: 0;
   font-size: var(--title-size, 20mm);
   line-height: 1;
   /* Box starts at the cap top and ends at the baseline; the padding gives descenders room inside the clip. */
   text-box: trim-both cap alphabetic;
   padding-bottom: 0.2em;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--title-tracking, -0.01em);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -90,8 +97,6 @@
 /* Non-year posters: the period label sits bottom-right of the header; the title block gives way to it. */
 .poster__period {
   flex: none;
-  font-family: var(--font-title);
-  font-weight: var(--title-weight);
   font-size: max(9mm, calc(26mm * var(--paper-scale)));
   line-height: 1;
   text-box: trim-both cap alphabetic;
@@ -118,6 +123,42 @@
   text-box: trim-both cap alphabetic;
 }
 
+/* Thin (Jost) ascenders rise above its caps, past the cap-trimmed box: header and title open their clip upwards by
+   0.15 em of the title into the margin, without moving the text. */
+.poster[data-title-style='light'] {
+  --ascender-room: calc(var(--title-size, 20mm) * 0.15);
+}
+
+.poster[data-title-style='light'] .poster__header {
+  height: calc(var(--header-h) + var(--ascender-room));
+  margin-top: calc(-1 * var(--ascender-room));
+  padding-top: var(--ascender-room);
+}
+
+.poster[data-title-style='light'] .poster__title {
+  margin-top: calc(-1 * var(--ascender-room));
+  padding-top: var(--ascender-room);
+}
+
+/* Centred title (.poster--title-center): title and subtitle centred over the full width, the period label or month
+   numeral on its own centred line under them. The 2 mm x scale gap is in headerHeightMm (core/title.ts). */
+.poster--title-center .poster__header {
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2mm * var(--paper-scale));
+}
+
+.poster--title-center .poster__headline {
+  flex: none;
+  width: 100%;
+  align-items: center;
+  text-align: center;
+}
+
+.poster--title-center .poster__subtitle {
+  max-width: 100%;
+}
+
 /* Without text-box-trim: pull the title up by the font's leading above the cap height (approximate). */
 @supports not (text-box: trim-both cap alphabetic) {
   .poster__title,
@@ -125,5 +166,9 @@
   .poster__period-number,
   .poster__period-name {
     margin-top: -0.18em;
+  }
+
+  .poster[data-title-style='light'] .poster__title {
+    margin-top: calc(-0.18em - var(--ascender-room));
   }
 }

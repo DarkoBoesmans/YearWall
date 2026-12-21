@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyPageRule, printPoster, pageRule } from '../../src/export/print';
 import { createDefaultDocument, type CalendarDocument } from '../../src/model/document';
 
@@ -48,16 +48,54 @@ describe('printPoster', () => {
     document.head.innerHTML = '';
   });
 
-  it('keeps exactly one #yearwall-page style and prints once per call', () => {
+  it('keeps exactly one #yearwall-page style and prints once per call', async () => {
     const print = vi.fn();
     const win = { document, print } as unknown as Window;
 
-    printPoster(docWith('landscape'), win);
-    printPoster(docWith('portrait'), win);
+    await printPoster(docWith('landscape'), win);
+    await printPoster(docWith('portrait'), win);
 
     const styles = document.querySelectorAll('style#yearwall-page');
     expect(styles).toHaveLength(1);
     expect(styles[0]?.textContent).toBe('@page { size: 594mm 841mm; margin: 0; }');
     expect(print).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('waiting for fonts', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'fonts');
+  });
+
+  /** A fake FontFaceSet whose `ready` resolves only when `release` is called. */
+  function fakeFonts() {
+    let release = () => {};
+    const ready = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fonts = { load: vi.fn(() => Promise.resolve([])), ready };
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    return { fonts, release: () => release() };
+  }
+
+  it('loads the title style face and prints only after document.fonts.ready', async () => {
+    const { fonts, release } = fakeFonts();
+    const print = vi.fn();
+    const doc = docWith('landscape');
+    const styled = { ...doc, theme: { ...doc.theme, title: { style: 'condensed' as const, align: 'center' as const } } };
+    const done = printPoster(styled, { document, print } as unknown as Window);
+    await Promise.resolve();
+    expect(fonts.load).toHaveBeenCalledWith(expect.stringContaining('Oswald'));
+    expect(print).not.toHaveBeenCalled();
+    release();
+    await done;
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('Classic only waits for ready', async () => {
+    const { fonts, release } = fakeFonts();
+    release();
+    await printPoster(docWith('landscape'), { document, print: vi.fn() } as unknown as Window);
+    expect(fonts.load).not.toHaveBeenCalled();
   });
 });

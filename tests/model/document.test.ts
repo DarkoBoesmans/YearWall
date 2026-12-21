@@ -29,7 +29,7 @@ describe('createDefaultDocument', () => {
         cropMarks: false,
       },
       layout: { cell: {}, gutterMm: 0, grid: 'months', blocks: DEFAULT_BLOCKS },
-      theme: { preset: 'paper', overrides: {}, monthColors: false },
+      theme: { preset: 'paper', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } },
       categories: DEFAULT_CATEGORIES,
       events: [],
       sources: { publicHolidays: true, schoolHolidays: { enabled: false, community: 'BE-NL' }, ical: [] },
@@ -142,8 +142,21 @@ describe('migration', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.doc.version).toBe(DOCUMENT_VERSION);
-    expect(r.doc.theme).toEqual({ preset: 'navy', overrides: { accent: '#112233' }, monthColors: true });
+    expect(r.doc.theme).toEqual({ preset: 'navy', overrides: { accent: '#112233' }, monthColors: true, title: { style: 'classic', align: 'left' } });
     expect('surfaces' in r.doc.theme).toBe(false);
+  });
+  it('gives a document without theme.title the Classic, left title, and keeps a saved one', () => {
+    const old = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')) as unknown as { theme: Record<string, unknown>; version: number };
+    old.version = 6;
+    delete old.theme['title'];
+    const r = parseDocument(old);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.doc.theme.title).toEqual({ style: 'classic', align: 'left' });
+    const saved = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z'));
+    saved.theme = { ...saved.theme, title: { style: 'condensed', align: 'center' } };
+    const again = parseDocument(JSON.parse(JSON.stringify(saved)));
+    if (!again.ok) throw new Error(again.error);
+    expect(again.doc.theme.title).toEqual({ style: 'condensed', align: 'center' });
   });
   it('migrates a v4 document with lines normal, otherwise deep-equal', () => {
     const v4 = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')) as unknown as { layout: { blocks: Record<string, unknown> }; theme: Record<string, unknown>; version: number };
@@ -492,7 +505,7 @@ describe('migration v3 -> v4', () => {
       ...v3,
       version: DOCUMENT_VERSION,
       layout: { ...v3.layout, blocks: DEFAULT_BLOCKS },
-      theme: { preset: 'sand', overrides: {}, monthColors: false },
+      theme: { preset: 'sand', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } },
       sources: { ...v3.sources, ical: [] },
       plan: defaultPlan(),
       habitLog: { q1: [], q2: [], q3: [], q4: [] },
@@ -504,7 +517,7 @@ describe('migration v3 -> v4', () => {
   it('round-trips a full v4 document', () => {
     const doc = createDefaultDocument(2027, NOW);
     doc.layout.blocks = { items: ['todo', 'legend'], position: 'bottom', size: 'l', lines: 'wide' };
-    doc.theme = { preset: 'navy', overrides: { paper: '#ffffff', titleScale: 1.2 }, monthColors: true };
+    doc.theme = { preset: 'navy', overrides: { paper: '#ffffff', titleScale: 1.2 }, monthColors: true, title: { style: 'classic', align: 'left' } };
     doc.plan.goal.text = 'Run';
     doc.plan.adventures.items = [{ id: 'a1', title: 'Trip', start: '2027-05-01', end: '2027-05-09' }];
     doc.plan.habits.items.q2 = 'Walk';
@@ -521,7 +534,7 @@ describe('migration v3 -> v4', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.doc.layout.blocks).toEqual(DEFAULT_BLOCKS);
-    expect(r.doc.theme).toEqual({ preset: 'paper', overrides: {}, monthColors: false });
+    expect(r.doc.theme).toEqual({ preset: 'paper', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } });
     expect(r.doc.plan).toEqual(defaultPlan());
     expect(r.doc.todos).toEqual([]);
     expect(r.doc.notes).toBe('');

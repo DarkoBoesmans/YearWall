@@ -58,7 +58,7 @@ describe('Print & export section', () => {
   it('follows Theme and holds the moved controls in order', () => {
     const { root, section } = setup();
     const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
-    expect(headings.indexOf('Print & export')).toBe(headings.indexOf('Theme') + 1);
+    expect(headings.indexOf('Print & export')).toBe(headings.indexOf('Title') + 1); // the Style tab ends with the Title section
     const names = [...(section?.querySelectorAll<HTMLInputElement>('input') ?? [])].map(
       (i) => i.name,
     );

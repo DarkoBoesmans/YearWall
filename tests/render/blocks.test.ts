@@ -219,7 +219,7 @@ describe('year plan layout', () => {
 
   it('pressed Done today text (ink on paper) and the small dates (ink-soft on paper) pass 4.5:1 in every preset', () => {
     for (const id of THEME_IDS) {
-      const v = themeVars({ preset: id, overrides: {}, monthColors: false });
+      const v = themeVars({ preset: id, overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } });
       expect(contrastRatio(v['--color-ink'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(v['--color-ink-soft'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
     }
