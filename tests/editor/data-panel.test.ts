@@ -144,9 +144,14 @@ describe('mountDataPanel', () => {
   it('shows the no-data note for a year without school holiday data', () => {
     const noteOf = (r: HTMLElement) =>
       [...r.querySelectorAll<HTMLElement>('.editor__note')].find((n) => n.textContent === 'No school holiday data for this year');
-    const none = setup(createDefaultDocument(2100));
+    const withSchool = (year: number) => {
+      const d = createDefaultDocument(year);
+      d.sources.schoolHolidays.enabled = true;
+      return d;
+    };
+    const none = setup(withSchool(2100));
     expect(noteOf(none.root)?.hidden).toBe(false);
-    const ok = setup(createDefaultDocument(2027));
+    const ok = setup(withSchool(2027));
     expect(noteOf(ok.root)?.hidden).toBe(true);
     expect(ok.root.textContent).toContain('School holidays: OpenHolidays API (ODbL)');
   });
@@ -201,10 +206,17 @@ describe('mountDataPanel', () => {
   });
 
   it('emits school holiday settings', () => {
-    const { q, onChange } = setup();
+    const { q, root, onChange } = setup();
+    const box = q<HTMLInputElement>('[name=schoolHolidays]');
+    const choice = () => q<HTMLInputElement>('[name=community]').closest('fieldset');
+    expect(box.checked).toBe(false);
+    expect(root.textContent).toContain('Off by default. Turn on to shade Belgian school holidays on the poster.');
+    expect(choice()?.hidden).toBe(true);
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(choice()?.hidden).toBe(false);
     q<HTMLInputElement>('[name=community][value=BE-FR]').click();
     expect(last(onChange).sources.schoolHolidays).toEqual({ enabled: true, community: 'BE-FR' });
-    const box = q<HTMLInputElement>('[name=schoolHolidays]');
     box.checked = false;
     box.dispatchEvent(new Event('change', { bubbles: true }));
     expect(last(onChange).sources.schoolHolidays).toEqual({ enabled: false, community: 'BE-FR' });

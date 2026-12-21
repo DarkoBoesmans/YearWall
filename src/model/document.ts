@@ -87,7 +87,7 @@ export function createDefaultDocument(year: number, now: Date = new Date()): Cal
     theme: defaultTheme(),
     categories: structuredClone(DEFAULT_CATEGORIES),
     events: [],
-    sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' }, ical: [] },
+    sources: { publicHolidays: true, schoolHolidays: { enabled: false, community: 'BE-NL' }, ical: [] },
     plan: defaultPlan(),
     habitLog: emptyHabitLog(),
     todos: [],

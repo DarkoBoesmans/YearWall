@@ -32,7 +32,7 @@ describe('createDefaultDocument', () => {
       theme: { preset: 'paper', overrides: {}, monthColors: false },
       categories: DEFAULT_CATEGORIES,
       events: [],
-      sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' }, ical: [] },
+      sources: { publicHolidays: true, schoolHolidays: { enabled: false, community: 'BE-NL' }, ical: [] },
       plan: defaultPlan(),
       habitLog: { q1: [], q2: [], q3: [], q4: [] },
       todos: [],
@@ -249,6 +249,10 @@ describe('categories and sources', () => {
   });
 
   it('falls back to BE-NL for an unknown community', () => {
+    const kept = parseDocument({ year: 2027, sources: { schoolHolidays: { enabled: true, community: 'BE-FR' } } });
+    expect(kept.ok && kept.doc.sources.schoolHolidays).toEqual({ enabled: true, community: 'BE-FR' });
+    const missing = parseDocument({ year: 2027, sources: { schoolHolidays: { community: 'BE-FR' } } });
+    expect(missing.ok && missing.doc.sources.schoolHolidays.enabled).toBe(false);
     const r = parseDocument({ year: 2027, sources: { schoolHolidays: { community: 'XX', enabled: false } } });
     expect(r.ok && r.doc.sources.schoolHolidays).toEqual({ enabled: false, community: 'BE-NL' });
   });

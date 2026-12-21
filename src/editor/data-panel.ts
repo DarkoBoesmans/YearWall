@@ -384,6 +384,7 @@ export function mountDataPanel(
     current.sources.schoolHolidays.community,
     () => emitSources(),
   );
+  const schoolHint = el('p', 'editor__note', 'Off by default. Turn on to shade Belgian school holidays on the poster.');
   const noData = el('p', 'editor__note', 'No school holiday data for this year');
   const attribution = el('p', 'editor__note', SCHOOL_HOLIDAY_ATTRIBUTION);
   const checkRow = (label: string, box: HTMLInputElement) => {
@@ -392,7 +393,8 @@ export function mountDataPanel(
     return row;
   };
   const syncHolidays = () => {
-    community.disabled = !schoolBox.checked;
+    community.root.hidden = !schoolBox.checked;
+    attribution.hidden = !schoolBox.checked;
     const { enabled, community: c } = current.sources.schoolHolidays;
     noData.hidden = !enabled || hasSchoolHolidayData(current.year, c);
   };
@@ -409,6 +411,7 @@ export function mountDataPanel(
   holidays.body.append(
     checkRow('Belgian public holidays', publicBox),
     checkRow('School holidays', schoolBox),
+    schoolHint,
     community.root,
     noData,
     attribution,

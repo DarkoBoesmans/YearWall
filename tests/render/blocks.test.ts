@@ -59,7 +59,13 @@ describe('notes and legend blocks', () => {
   it('lists used categories, then holidays, then adventures', () => {
     const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps', start: '2027-08-01' as const }] } };
     const d = withBlocks(doc, { events: [day, range], plan: adv });
-    expect(legend(d)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Adventures']);
+    const on = { ...d, sources: { ...d.sources, schoolHolidays: { ...d.sources.schoolHolidays, enabled: true } } };
+    expect(legend(on)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Adventures']);
+  });
+
+  it('has no school holidays entry while they are off (the default)', () => {
+    expect(doc.sources.schoolHolidays.enabled).toBe(false);
+    expect(legend(withBlocks(doc, { events: [day, range] }))).not.toContain('School holidays');
   });
 
   it('lists enabled iCal sources by name with their category colour', () => {
