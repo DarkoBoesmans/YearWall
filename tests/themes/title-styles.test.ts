@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultTheme, parseTheme } from '../../src/themes/theme';
-import { parseTitle, TITLE_STYLE_IDS, TITLE_STYLES, titleFontQuery, titleStyleVars } from '../../src/themes/title-styles';
+import { parseTitle, TITLE_STYLE_IDS, TITLE_STYLES, titleCharEm, titleFontQuery, titleStyleVars } from '../../src/themes/title-styles';
 
 describe('TITLE_STYLES', () => {
   it('lists the five styles with their labels, faces and width factors', () => {
@@ -42,5 +42,25 @@ describe('titleStyleVars', () => {
   it('gives a font query for the self-hosted faces only', () => {
     expect(titleFontQuery('classic')).toBeUndefined();
     expect(titleFontQuery('light')).toBe(`200 16px ${TITLE_STYLES.light.fontFamily}`);
+  });
+});
+
+describe('titleCharEm', () => {
+  it('keeps the table value for mixed case', () => {
+    expect(titleCharEm('serif', 'My 2027 Burgundy Wall Calendar')).toBe(0.62);
+    expect(titleCharEm('classic', 'Our year')).toBe(0.72);
+    expect(titleCharEm('serif', '2027')).toBe(0.62); // no letters
+  });
+  it('uses 0.72 when at least half the letters are capitals in a style that keeps the typed case', () => {
+    expect(titleCharEm('serif', 'THE JANSSENS 2027')).toBe(0.72);
+    expect(titleCharEm('serif', 'ABcd')).toBe(0.72);
+    expect(titleCharEm('serif', 'ABcde')).toBe(0.62);
+    expect(titleCharEm('serif', 'ÉÉN JAAR')).toBe(0.72);
+    expect(titleCharEm('classic', 'THE JANSSENS 2027')).toBe(0.72);
+  });
+  it('leaves the styles that set their own case alone', () => {
+    expect(titleCharEm('condensed', 'THE JANSSENS 2027')).toBe(0.55);
+    expect(titleCharEm('rounded', 'the janssens')).toBe(0.75);
+    expect(titleCharEm('light', 'THE JANSSENS')).toBe(0.55);
   });
 });

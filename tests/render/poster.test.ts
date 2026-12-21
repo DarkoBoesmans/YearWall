@@ -512,4 +512,14 @@ describe('title styles and placement', () => {
     const { titleMm, titleWidthMm } = headerOf(a4);
     expect(30 * titleMm * 0.75).toBeLessThanOrEqual(2 * titleWidthMm);
   });
+
+  it('counts an all-caps Serif title at the capitals width: 60 capitals on an A1 month sheet take two lines', () => {
+    const caps = { ...styled('serif', 'center', march), title: 'A'.repeat(60) };
+    const mixed = { ...caps, title: 'a'.repeat(60) };
+    const scale = paperScale(doc.poster.paper, doc.poster.orientation);
+    const { titleMm, titleWidthMm, headerMm } = headerOf(caps);
+    expect(60 * titleMm * 0.72).toBeGreaterThan(titleWidthMm); // two lines at the capitals width
+    expect(headerMm).toBeCloseTo(2 * titleMm + Math.max(2.4, 6 * scale) * 1.2 + titleMm + 2 * scale + Math.max(3, 6 * scale), 1);
+    expect(headerOf(mixed).headerMm).toBeLessThan(headerMm);
+  });
 });

@@ -1604,6 +1604,25 @@ try {
       check(`title rounded A4 portrait ${align}: 30 chars in at most 2 lines inside the header`, m.inHeader && m.noScroll && m.lines <= 2, JSON.stringify(m));
     }
     await page.locator('.poster').first().screenshot({ path: `${OUT}/p5c-title-rounded-a4-month.png` });
+    // all-caps Serif keeps the typed case: it is fitted at the capitals width, so the header never clips the numeral or subtitle
+    for (const title of ['A'.repeat(60), 'THE JANSSENS FAMILY CALENDAR WITH BIRTHDAYS, TRIPS AND SCHOOL']) {
+      for (const align of ['center', 'left']) {
+        await seed(titled('serif', align, { title, poster: { period: { kind: 'month', index: 9 } } }));
+        const m = await page.evaluate(async () => {
+          await document.fonts.ready;
+          const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+          const header = poster.querySelector('.poster__header');
+          const h = header.getBoundingClientRect();
+          const inside = (sel) => {
+            const r = poster.querySelector(sel).getBoundingClientRect();
+            return r.bottom <= h.bottom + 0.5 && r.right <= h.right + 0.5;
+          };
+          return { numeral: inside('.poster__period-number'), name: inside('.poster__period-name'), subtitle: inside('.poster__subtitle'), noScroll: header.scrollHeight <= header.clientHeight + 1 };
+        });
+        check(`title serif all caps (${title.length} chars) A1 month ${align}: header keeps the numeral and subtitle whole`, m.numeral && m.name && m.subtitle && m.noScroll, JSON.stringify(m));
+      }
+    }
+    await page.locator('.poster').first().screenshot({ path: `${OUT}/p5c-title-serif-caps-month.png` });
 
     // the Style tab: Title section, choices emit theme.title only, labels fit their cards
     await seed(titled('classic', 'left'));

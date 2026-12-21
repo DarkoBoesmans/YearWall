@@ -6,7 +6,7 @@ import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodOptionLabel } from '../core/period';
 import { blockArea, blockMetrics } from '../core/blocks';
 import { dayScaleOf, PRESETS, themeVars, titleScaleOf } from '../themes/theme';
-import { TITLE_STYLES, titleStyleVars } from '../themes/title-styles';
+import { titleCharEm, titleStyleVars } from '../themes/title-styles';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
 import { applyMonthSheet, sheetMonth } from './ground';
@@ -64,11 +64,13 @@ export function headerOf(doc: CalendarDocument): { titleMm: number; titleWidthMm
   const { paper, orientation, marginMm, period } = doc.poster;
   const scale = paperScale(paper, orientation);
   const titleScale = titleScaleOf(doc.theme);
-  const { charEm } = TITLE_STYLES[doc.theme.title.style];
+  const { style } = doc.theme.title;
+  const charEm = titleCharEm(style, doc.title);
   const centred = doc.theme.title.align === 'center';
   const label = periodOptionLabel(period);
+  const labelEm = titleCharEm(style, label);
   const reserved =
-    centred || period.kind === 'year' ? 0 : period.kind === 'month' ? monthPeriodWidthMm(label, scale, titleScale, charEm) : periodLabelWidthMm(label, scale, charEm);
+    centred || period.kind === 'year' ? 0 : period.kind === 'month' ? monthPeriodWidthMm(label, scale, titleScale, labelEm) : periodLabelWidthMm(label, scale, labelEm);
   const titleWidthMm = pageSize(paper, orientation).widthMm - 2 * marginMm - reserved;
   const titleMm = titleSizeMm(doc.title.length, titleWidthMm, scale, titleScale, charEm);
   const lines = titleLines(doc.title.length, titleMm, titleWidthMm, charEm);

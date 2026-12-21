@@ -1,4 +1,4 @@
-/* Segmented radio group for 2-3 options. Native radios stay in the DOM (hidden visually, still focusable) for arrow-key navigation. */
+/* Segmented radio group for 2 to 5 options. Native radios stay in the DOM (hidden visually, still focusable) for arrow-key navigation. */
 .choice {
   min-width: 0;
   margin: 0;

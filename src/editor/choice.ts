@@ -73,7 +73,7 @@ function previewNode(preview: ChoicePreview): HTMLElement {
   return node;
 }
 
-/** A segmented radio group for two to four short options. Longer lists belong in a select. */
+/** A segmented radio group for two to five short options. Longer lists belong in a select. */
 export function choiceGroup<T extends string>(
   name: string,
   legend: string,

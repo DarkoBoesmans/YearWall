@@ -15,7 +15,10 @@ export interface TitleStyleSpec {
   weight: number;
   transform: 'none' | 'uppercase' | 'lowercase';
   tracking: string;
-  /** Conservative average glyph width in em, for the title fit; holds for the fallback fonts as well. */
+  /**
+   * Average glyph width in em for the title fit, measured for the bundled face (self-hosted; print, print set and PNG
+   * wait for it). Styles that keep the typed case need more for capitals: see titleCharEm.
+   */
   charEm: number;
 }
 
@@ -27,6 +30,21 @@ export const TITLE_STYLES: Record<TitleStyle, TitleStyleSpec> = {
   serif: { label: 'Serif', fontFamily: "'Fraunces', Georgia, 'Times New Roman', serif", weight: 600, transform: 'none', tracking: '-0.01em', charEm: 0.62 },
   rounded: { label: 'Chunky', fontFamily: "'Fredoka', 'Arial Rounded MT Bold', 'Helvetica Neue', Arial, sans-serif", weight: 700, transform: 'uppercase', tracking: '0.01em', charEm: 0.75 },
 };
+
+/** Width factor for text that is mostly capitals in a style that keeps the typed case. */
+const CAPS_CHAR_EM = 0.72;
+
+/**
+ * Width factor (em) for fitting `text` in `style`. A style that keeps the typed case (transform none) uses 0.72 when
+ * at least half the letters are capitals, since capitals run wider than its mixed-case average; otherwise the table value.
+ */
+export function titleCharEm(style: TitleStyle, text: string): number {
+  const spec = TITLE_STYLES[style];
+  if (spec.transform !== 'none') return spec.charEm;
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const capitals = text.match(/\p{Lu}/gu)?.length ?? 0;
+  return letters > 0 && capitals * 2 >= letters ? Math.max(spec.charEm, CAPS_CHAR_EM) : spec.charEm;
+}
 
 export function defaultTitle(): TitleSettings {
   return { style: 'classic', align: 'left' };
