@@ -89,8 +89,22 @@ describe('renderWeekGrid segments and outer lines', () => {
     expect(doc.year).toBe(2026);
   });
 
-  it('month rows: Mar 30 below a non-existent Feb 30 draws its own top line (landscape), and left in portrait', () => {
+  it('month sheet (no rail): the Monday column draws the left line itself; year grids leave it to the rail', () => {
+    const month = renderWeekGrid(buildWeekSegments(2026, { kind: 'month', index: 1 }, 1), 'portrait', none, '2026-03-04', false, true);
+    for (const d of ['2026-01-05', '2026-01-12', '2026-01-19', '2026-01-26']) {
+      expect(month.querySelector(`[data-date="${d}"]`)?.classList.contains('week-grid__cell--outer-left')).toBe(true);
+    }
+    expect(month.querySelector('.week-grid__segment > .week-grid__label:first-child')?.textContent).toBe('M');
+    const year = renderWeekGrid(buildWeekSegments(2026, { kind: 'year' }, 1), 'portrait', none, '2026-03-04');
+    expect(year.querySelector('[data-date="2026-01-05"]')?.classList.contains('week-grid__cell--outer-left')).toBe(false);
+  });
+
+  it('month rows: a month starts at its first day with its own left line; a day after a missing slot draws its top line', () => {
     const land = renderMonthRows(monthRowsGrid({ ...doc, poster: { ...doc.poster, orientation: 'landscape' } }), '2026-03-04', none);
+    // Jan 2026 starts on Thursday: three blank slots, then the 1st closes the block on the left.
+    expect(land.querySelector('[data-date="2026-01-01"]')?.classList.contains('year-grid__cell--outer-left')).toBe(true);
+    expect(land.querySelector('[data-date="2026-01-02"]')?.classList.contains('year-grid__cell--outer-left')).toBe(false);
+
     expect(land.querySelector('[data-date="2026-03-30"]')?.classList.contains('year-grid__cell--outer-top')).toBe(true);
     expect(land.querySelector('[data-date="2026-03-28"]')?.classList.contains('year-grid__cell--outer-top')).toBe(false);
     const port = renderMonthRows(monthRowsGrid({ ...doc, poster: { ...doc.poster, orientation: 'portrait' } }), '2026-03-04', none);

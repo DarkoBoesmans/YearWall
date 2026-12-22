@@ -46,6 +46,7 @@ function renderCell(
   line: WeekCell[],
   lineIndex: number,
   monthColors: boolean,
+  rail: boolean,
 ): HTMLElement {
   const node = el('div', 'week-grid__cell');
   if (cell.isWeekend) node.classList.add('week-grid__cell--weekend');
@@ -59,8 +60,9 @@ function renderCell(
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     if (cell.edges[side]) node.classList.add(`week-grid__cell--edge-${orientation === 'portrait' ? side : TRANSPOSED[side]}`);
   }
-  // Next to a blank day the cell draws its own top/left line; at the grid edge the label already does.
-  const open = { top: cell.outer.top && lineIndex > 0, left: cell.outer.left && weekday > 0 };
+  // Next to a blank day the cell draws its own top/left line; at the grid edge the label or rail already does. A month sheet
+  // has no rail, so its first column draws the grid's left line itself.
+  const open = { top: cell.outer.top && lineIndex > 0, left: cell.outer.left && (weekday > 0 || !rail) };
   for (const side of ['top', 'left'] as const) {
     if (open[side]) node.classList.add(`week-grid__cell--outer-${orientation === 'portrait' ? side : TRANSPOSED[side]}`);
   }
@@ -135,7 +137,7 @@ function renderSegment(
   }
   const cell = (line: number, day: number): HTMLElement | null => {
     const c = grid.lines[line]?.[day];
-    return c ? renderCell(c, orientation, today, marks, day, grid.lines[line] ?? [], line, monthColors) : null;
+    return c ? renderCell(c, orientation, today, marks, day, grid.lines[line] ?? [], line, monthColors, rail) : null;
   };
 
   if (orientation === 'portrait') {

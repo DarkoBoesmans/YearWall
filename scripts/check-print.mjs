@@ -712,6 +712,39 @@ try {
   check('month period: note "Month posters use weeks." visible', await page.getByText('Month posters use weeks.').isVisible());
   const periodLabel = await page.textContent('.sheet-set__item--current .poster__period');
   check('month period: header shows the month name', periodLabel?.includes('May') === true, periodLabel);
+  // month sheet: no rail, so the Monday header and the first-column cells close the grid's left side themselves
+  const frame = await page.evaluate(() => {
+    const sheet = document.querySelector('.sheet-set__item--current .week-grid--month');
+    const left = (n) => parseFloat(getComputedStyle(n).borderLeftWidth);
+    const head = sheet.querySelector('.week-grid__segment > .week-grid__label');
+    const cells = [...sheet.querySelectorAll('.week-grid__cell[data-date]')];
+    const x0 = Math.min(...cells.map((c) => Math.round(c.getBoundingClientRect().left)));
+    const first = cells.filter((c) => Math.round(c.getBoundingClientRect().left) === x0);
+    return { head: left(head), first: first.length, framed: first.filter((c) => left(c) > 0).length };
+  });
+  check('month sheet: header and first-column cells have a left border', frame.head > 0 && frame.first >= 4 && frame.framed === frame.first, JSON.stringify(frame));
+
+  // months grid: weekday header, Mondays line up (every cell in one column shares a weekday), weekend header shaded
+  for (const orientation of ['landscape', 'portrait']) {
+    await seed(v3({ poster: { orientation, period: { kind: 'year' } }, grid: 'months' }));
+    const aligned = await page.evaluate((o) => {
+      const grid = document.querySelector('.sheet-stage .year-grid');
+      const head = [...grid.querySelectorAll(o === 'landscape' ? '.year-grid__label--column' : '.year-grid__label--row')];
+      const axis = (r) => Math.round(o === 'landscape' ? r.left : r.top);
+      const slots = head.map((h) => axis(h.getBoundingClientRect()));
+      const wd = (d) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
+      let bad = 0;
+      let days = 0;
+      for (const c of grid.querySelectorAll('.year-grid__cell[data-date]')) {
+        days++;
+        const s = slots.indexOf(axis(c.getBoundingClientRect()));
+        if (s < 0 || s % 7 !== wd(c.dataset.date)) bad++;
+      }
+      const weekendShaded = head.filter((h, i) => i % 7 >= 5).every((h) => h.classList.contains('year-grid__label--weekend') && getComputedStyle(h).backgroundColor !== getComputedStyle(head[0]).backgroundColor);
+      return { labels: head.slice(0, 7).map((h) => h.textContent).join(''), slots: head.length, days, bad, weekendShaded };
+    }, orientation);
+    check(`months grid ${orientation}: weekday header, Mondays aligned, weekend header shaded`, aligned.labels === 'MTWTFSS' && aligned.slots >= 35 && aligned.slots <= 37 && aligned.days >= 365 && aligned.bad === 0 && aligned.weekendShaded, JSON.stringify(aligned));
+  }
 
   // split period overview: choosing Month shows all 12 sheets; a click on one makes it current; printing stays 1 page
   await seed(v3({ grid: 'weeks' }));
