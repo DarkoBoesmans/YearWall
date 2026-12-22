@@ -227,6 +227,11 @@
   grid-template-columns: repeat(var(--grid-cols), var(--cell-w));
 }
 
+.week-grid--month .week-grid__segment > .week-grid__label:first-child {
+  /* No rail on a month sheet: Monday's label closes the grid's left side (the Monday cells draw theirs, render/week-grid.ts). */
+  border-left: var(--line-width) solid var(--color-line);
+}
+
 .week-grid--month .week-grid__label {
   font-size: calc(max(2.2mm, calc(4.2mm * var(--paper-scale))) * 1.5);
 }

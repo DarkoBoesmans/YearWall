@@ -19,10 +19,13 @@
 @import './components/_sources-panel.css';
 @import './components/_plan-panel.css';
 @import './components/_theme-panel.css';
+@import './components/_title-style-panel.css';
 @import './components/_zoom.css';
 @import './components/_sheet-set.css';
 @import './components/_day-popover.css';
+@import './components/_entry-fields.css';
 @import './components/_display.css';
+@import './components/_tour.css';
 @import './utilities/_month-ground.css';
 @import './utilities/_print.css';
 @import './utilities/_hidden.css';

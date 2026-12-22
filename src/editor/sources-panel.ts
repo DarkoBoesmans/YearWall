@@ -110,7 +110,7 @@ export function mountSourcesPanel(
     }));
 
   const root = el('section', 'data-panel__section sources-panel');
-  root.append(el('h3', 'data-panel__heading', 'Calendars (iCal)'));
+  root.append(el('h3', 'editor__subheading', 'Calendars (iCal)'));
   const body = el('div', 'data-panel__body');
   root.append(body);
 

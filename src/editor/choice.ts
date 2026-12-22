@@ -5,6 +5,17 @@ export interface ChoiceOption<T extends string> {
   swatch?: readonly string[];
   /** Optional mini sheet shown above the label (preset cards): a month name on its colour, beside two hairlines. */
   sample?: ChoiceSample;
+  /** Optional specimen shown above the label (title styles): a short text in the option's own type. */
+  preview?: ChoicePreview;
+}
+
+export interface ChoicePreview {
+  text: string;
+  /** CSS font-family, font-weight, text-transform and letter-spacing; empty values keep the control's own. */
+  font: string;
+  weight: string;
+  textCase: string;
+  tracking: string;
 }
 
 export interface ChoiceSample {
@@ -50,7 +61,19 @@ function sampleNode(sample: ChoiceSample): HTMLElement {
   return node;
 }
 
-/** A segmented radio group for two to four short options. Longer lists belong in a select. */
+function previewNode(preview: ChoicePreview): HTMLElement {
+  const node = document.createElement('span');
+  node.className = 'choice__preview';
+  node.setAttribute('aria-hidden', 'true');
+  node.textContent = preview.text;
+  if (preview.font !== '') node.style.setProperty('font-family', preview.font);
+  if (preview.weight !== '') node.style.setProperty('font-weight', preview.weight);
+  if (preview.textCase !== '') node.style.setProperty('text-transform', preview.textCase);
+  if (preview.tracking !== '') node.style.setProperty('letter-spacing', preview.tracking);
+  return node;
+}
+
+/** A segmented radio group for two to five short options. Longer lists belong in a select. */
 export function choiceGroup<T extends string>(
   name: string,
   legend: string,
@@ -84,7 +107,7 @@ export function choiceGroup<T extends string>(
     });
     const label = document.createElement('label');
     label.className = 'choice__label';
-    if (option.sample) label.classList.add('choice__label--swatch');
+    if (option.sample || option.preview) label.classList.add('choice__label--swatch');
     if (option.swatch) {
       label.classList.add('choice__label--swatch');
       const chips = document.createElement('span');
@@ -99,6 +122,7 @@ export function choiceGroup<T extends string>(
       label.append(chips);
     }
     if (option.sample) label.append(sampleNode(option.sample));
+    if (option.preview) label.append(previewNode(option.preview));
     label.append(option.label);
     input.id = `choice-${name}-${option.value}`;
     label.htmlFor = input.id;

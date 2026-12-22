@@ -9,6 +9,9 @@ import {
   lineOver,
   markStripe,
   markWash,
+  markEdge,
+  MARK_EDGE_KEEP,
+  MONTH_SOFT_INK,
   mixHex,
   paperTone,
   PAPER_SWATCHES,
@@ -19,7 +22,7 @@ import {
   type Theme,
 } from '../../src/themes/theme';
 
-const theme = (preset: Theme['preset'], extra: Partial<Theme> = {}): Theme => ({ preset, overrides: {}, monthColors: false, ...extra });
+const theme = (preset: Theme['preset'], extra: Partial<Theme> = {}): Theme => ({ preset, overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' }, ...extra });
 
 describe('contrastRatio', () => {
   it('is 21 for black on white and symmetric', () => {
@@ -130,14 +133,14 @@ describe('dark paper and ink', () => {
 
 describe('parseTheme', () => {
   it('defaults to Paper without surfaces', () => {
-    expect(defaultTheme()).toEqual({ preset: 'paper', overrides: {}, monthColors: false });
-    expect(parseTheme(undefined)).toEqual({ preset: 'paper', overrides: {}, monthColors: false });
+    expect(defaultTheme()).toEqual({ preset: 'paper', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } });
+    expect(parseTheme(undefined)).toEqual({ preset: 'paper', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } });
   });
 
   it('migrates the old preset ids and drops surfaces', () => {
     const map = { soft: 'sand', bold: 'paper', ink: 'paper', sea: 'navy', sunset: 'blush', retro: 'ochre', night: 'navy', forest: 'forest' } as const;
     for (const [old, next] of Object.entries(map)) {
-      expect(parseTheme({ preset: old, surfaces: true, monthColors: true })).toEqual({ preset: next, overrides: {}, monthColors: true });
+      expect(parseTheme({ preset: old, surfaces: true, monthColors: true, title: { style: 'classic', align: 'left' } })).toEqual({ preset: next, overrides: {}, monthColors: true, title: { style: 'classic', align: 'left' } });
     }
     expect(parseTheme({ preset: 'unknown' }).preset).toBe('paper');
   });
@@ -145,6 +148,31 @@ describe('parseTheme', () => {
   it('keeps colour overrides and drops an unreadable ink', () => {
     expect(parseTheme({ preset: 'wine', overrides: { paper: '#ffffff', ink: '#fefefe', accent: '#00aa00' } }).overrides).toEqual({ paper: '#ffffff', accent: '#00aa00' });
   });
+});
+
+describe('colour per month as the sheet ground', () => {
+  for (const id of THEME_IDS) {
+    it(`${id}: month ink and soft month ink are >= 4.5:1 on every month colour`, () => {
+      const v = themeVars(theme(id, { monthColors: true, title: { style: 'classic', align: 'left' } }));
+      PRESETS[id].months.forEach((month, i) => {
+        const ink = v[`--month-ink-${i + 1}`] ?? PRESETS[id].monthInk;
+        expect(contrastRatio(ink, month), `month ${i + 1} ${month}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(mixHex(month, ink, MONTH_SOFT_INK), month), `soft on month ${i + 1} ${month}`).toBeGreaterThanOrEqual(4.5);
+      });
+      expect(v['--month-soft-mix']).toBe(`${Math.round(MONTH_SOFT_INK * 100)}%`);
+    });
+
+    it(`${id}: on a month sheet every mark edge and legend swatch is >= 3:1 on every month colour, and the swatch border is the month ink`, () => {
+      const v = themeVars(theme(id, { monthColors: true, title: { style: 'classic', align: 'left' } }));
+      expect(v['--mark-edge-keep']).toBe(`${Math.round(MARK_EDGE_KEEP * 100)}%`);
+      const colours = [...createDefaultDocument(2027).categories.map((c) => c.color), PUBLIC_HOLIDAY_COLOR];
+      for (const month of PRESETS[id].months) {
+        for (const colour of colours) {
+          expect(contrastRatio(markEdge(colour, PRESETS[id].monthInk), month), `${colour} edge on ${month}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+  }
 });
 
 /** The contrast audit: every preset on its own paper and on a paper of the other tone, with and without Colour per month. */

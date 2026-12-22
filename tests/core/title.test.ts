@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headerHeightMm, periodLabelWidthMm, titleLines, titleSizeMm } from '../../src/core/title';
+import { headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, periodLineMm, titleLines, titleSizeMm } from '../../src/core/title';
 
 describe('titleSizeMm with a title scale', () => {
   const fits = (length: number, width: number, size: number) => length * size * 0.72 <= 2 * width * 0.9 + 1e-6;
@@ -73,5 +73,59 @@ describe('headerHeightMm', () => {
   it('estimates the line count', () => {
     expect(titleLines(10, 20, 811)).toBe(1);
     expect(titleLines(100, 20, 811)).toBe(2);
+  });
+});
+
+describe('monthPeriodWidthMm', () => {
+  // Layout constants: largest title step 20 mm, glyphs 0.72 em, month name 0.5 em of the title, gap 6 mm x scale.
+  it('reserves two numeral digits, the name and the gap at the largest title step', () => {
+    expect(titleSizeMm(0, 811)).toBe(20);
+    expect(monthPeriodWidthMm('March', 1, 1)).toBe(70.8); // 28.8 + 36 + 6
+  });
+  it('never sizes below the minimum title', () => {
+    expect(titleSizeMm(0, 811, 0.2)).toBe(8);
+    expect(monthPeriodWidthMm('May', 0.2, 1)).toBe(21.4); // 11.52 + 8.64 + 1.2
+  });
+  it('grows with the title multiplier', () => {
+    expect(monthPeriodWidthMm('May', 1, 1.5)).toBeGreaterThan(monthPeriodWidthMm('May', 1, 1));
+  });
+});
+
+describe('title style width factor', () => {
+  // A4 portrait: 210 mm wide, 10 mm margins, paper scale about 0.25.
+  const a4Width = 190;
+  it('keeps a 30-char Chunky title within two lines of the available width on A4', () => {
+    for (const scale of [0.25, 0.354, 0.5]) {
+      for (const titleScale of [1, 1.6]) {
+        const size = titleSizeMm(30, a4Width, scale, titleScale, 0.75);
+        // the floor (8 mm x multiplier) is the only size allowed past the fit
+        if (size > 8 * titleScale + 1e-9) expect(30 * size * 0.75).toBeLessThanOrEqual(2 * a4Width);
+        expect(titleLines(30, size, a4Width, 0.75)).toBeLessThanOrEqual(2);
+      }
+    }
+    expect(30 * titleSizeMm(30, a4Width, 0.354, 1, 0.75) * 0.75).toBeLessThanOrEqual(2 * a4Width);
+  });
+  it('lets a narrow face stay bigger than a wide one', () => {
+    expect(titleSizeMm(110, 811, 1, 1, 0.55)).toBe(20);
+    expect(titleSizeMm(110, 811, 1, 1, 0.75)).toBe(14);
+    expect(titleLines(70, 20, 811, 0.55)).toBe(1);
+    expect(titleLines(70, 20, 811, 0.72)).toBe(2);
+  });
+  it('sizes the period reservations with the same factor', () => {
+    expect(periodLabelWidthMm('Q1 (Jan – Mar)', 1, 0.55)).toBeLessThan(periodLabelWidthMm('Q1 (Jan – Mar)', 1));
+    expect(monthPeriodWidthMm('March', 1, 1, 0.75)).toBeGreaterThan(monthPeriodWidthMm('March', 1, 1));
+  });
+});
+
+describe('headerHeightMm with a period line', () => {
+  it('adds the period line and a gap of 2 mm x scale under the subtitle', () => {
+    expect(headerHeightMm(20, 1, 1, true, 26)).toBe(61.2); // 20 + 6 x 1.2 + 26 + 2 + 6
+    expect(headerHeightMm(20, 1, 1, true, 0)).toBe(headerHeightMm(20, 1, 1, true));
+  });
+  it('gives the line height of the centred period label', () => {
+    expect(periodLineMm('quarter', 20, 1)).toBe(26);
+    expect(periodLineMm('quarter', 8, 0.2)).toBe(9);
+    expect(periodLineMm('month', 20, 1)).toBe(20);
+    expect(periodLineMm('year', 20, 1)).toBe(0);
   });
 });

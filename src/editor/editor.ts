@@ -2,15 +2,16 @@ import { MAX_YEAR, MIN_YEAR, type CalendarDocument } from '../model/document';
 import { fittedCell } from '../render/poster';
 import { mountBlocksPanel } from './blocks-panel';
 import { mountPlanPanel } from './plan-panel';
+import { mountNotesPanel } from './notes-panel';
 import { mountThemePanel } from './theme-panel';
+import { mountTitleStylePanel } from './title-style-panel';
 import { mountDataPanel } from './data-panel';
 import type { SplitKind } from '../export/print-set';
 import { mountLayoutPanel } from './layout-panel';
 import { mountExportPanel } from './export-panel';
-import { mountTabs, type TabId } from './tabs';
+import { mountTabs, TAB_IDS, type TabId } from './tabs';
 
 const TAB_KEY = 'yearwall:ui:tab';
-const TAB_IDS: readonly TabId[] = ['poster', 'content', 'style', 'export'];
 
 function storedTab(): TabId {
   try {
@@ -87,6 +88,7 @@ export function mountEditor(
   onPrint: () => void,
   onPrintSet: (split: SplitKind) => void = () => {},
   onImport: (file: File) => void = () => {},
+  onTour: (opener: HTMLElement) => void = () => {},
 ): EditorHandle {
   let current = structuredClone(doc);
   const widthHint = hintNode();
@@ -111,6 +113,14 @@ export function mountEditor(
   const heading = document.createElement('h2');
   heading.className = 'editor__heading';
   heading.textContent = 'YearWall';
+  const tourButton = document.createElement('button');
+  tourButton.type = 'button';
+  tourButton.className = 'editor__button editor__button--quiet editor__tour';
+  tourButton.textContent = 'Tour';
+  tourButton.addEventListener('click', () => onTour(tourButton));
+  const masthead = document.createElement('div');
+  masthead.className = 'editor__masthead';
+  masthead.append(heading, tourButton);
 
   const year = input('year', 'number', String(doc.year));
   year.min = String(MIN_YEAR);
@@ -160,7 +170,7 @@ export function mountEditor(
   const fineTune = document.createElement('details');
   fineTune.className = 'editor__details';
   const fineTuneSummary = document.createElement('summary');
-  fineTuneSummary.className = 'editor__summary';
+  fineTuneSummary.className = 'editor__summary editor__group';
   fineTuneSummary.textContent = 'Fine-tune';
   fineTune.append(fineTuneSummary, sizes);
 
@@ -173,19 +183,21 @@ export function mountEditor(
   const layoutPanel = mountLayoutPanel(doc, emit);
   const blocksPanel = mountBlocksPanel(doc, emit);
   const planPanel = mountPlanPanel(doc, emit);
+  const notesPanel = mountNotesPanel(doc, emit);
   const themePanel = mountThemePanel(doc, emit);
+  const titleStylePanel = mountTitleStylePanel(doc, emit);
   const exportPanel = mountExportPanel(doc, emit, onPrint, onPrintSet, onImport);
   const contentPanel = tabPanel();
-  const dataPanel = mountDataPanel(contentPanel, doc, emit);
+  const dataPanel = mountDataPanel(contentPanel, doc, emit, [planPanel.root, notesPanel.root]);
   const tabs = mountTabs(
     [
       {
         id: 'poster',
         label: 'Poster',
-        panel: tabPanel(settings, layoutPanel.root, exportPanel.paperRoot, blocksPanel.root, planPanel.root, fineTune),
+        panel: tabPanel(settings, layoutPanel.root, exportPanel.paperRoot, blocksPanel.root, fineTune),
       },
       { id: 'content', label: 'Content', panel: contentPanel },
-      { id: 'style', label: 'Style', panel: tabPanel(themePanel.root) },
+      { id: 'style', label: 'Style', panel: tabPanel(themePanel.root, titleStylePanel.root) },
       { id: 'export', label: 'Export', panel: tabPanel(exportPanel.root) },
     ],
     storedTab(),
@@ -193,7 +205,7 @@ export function mountEditor(
   );
   // The status sits in the sticky header under the tablist, so an error shows whichever tab is open and however far it is scrolled.
   tabs.header.append(status);
-  form.append(heading, tabs.root);
+  form.append(masthead, tabs.root);
 
   updateHints();
   root.querySelector('.editor')?.remove();
@@ -209,7 +221,9 @@ export function mountEditor(
       layoutPanel.refresh(next);
       blocksPanel.refresh(next);
       planPanel.refresh(next);
+      notesPanel.refresh(next);
       themePanel.refresh(next);
+      titleStylePanel.refresh(next);
       exportPanel.refresh(next);
       dataPanel.refresh(next);
     },

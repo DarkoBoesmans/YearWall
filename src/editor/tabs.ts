@@ -1,4 +1,5 @@
-export type TabId = 'poster' | 'content' | 'style' | 'export';
+export const TAB_IDS = ['poster', 'content', 'style', 'export'] as const;
+export type TabId = (typeof TAB_IDS)[number];
 
 export interface Tab {
   id: TabId;

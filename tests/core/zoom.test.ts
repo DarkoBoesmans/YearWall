@@ -56,6 +56,7 @@ describe('focalScroll', () => {
 describe('parseZoomSetting', () => {
   it('parses fit, numbers and garbage', () => {
     expect(parseZoomSetting('fit')).toBe('fit');
+    expect(parseZoomSetting('all')).toBe('all');
     expect(parseZoomSetting('150')).toBe(150);
     expect(parseZoomSetting('900')).toBe(200);
     expect(parseZoomSetting('abc')).toBe('fit');

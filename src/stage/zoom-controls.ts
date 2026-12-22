@@ -2,14 +2,23 @@ export interface ZoomHandlers {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
+  all: () => void;
   actual: () => void;
 }
 
 export interface ZoomControlsHandle {
-  setPercent(percent: number, isFit: boolean): void;
+  /** `active` is the pressed fit mode, if any; the All button shows only in the overview. */
+  setPercent(percent: number, active: 'fit' | 'all' | null, overview: boolean): void;
 }
 
-function button(label: string, ariaLabel: string | null, onClick: () => void, title?: string): HTMLButtonElement {
+interface ButtonOptions {
+  label: string;
+  ariaLabel?: string;
+  title?: string;
+  onClick: () => void;
+}
+
+function button({ label, ariaLabel, title, onClick }: ButtonOptions): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'zoom-controls__button';
@@ -31,22 +40,28 @@ export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers): Z
   readout.className = 'zoom-controls__readout';
   readout.setAttribute('aria-live', 'polite');
 
-  const fit = button('Fit', 'Fit to screen', handlers.fit);
+  const fit = button({ label: 'Fit', ariaLabel: 'Fit to screen', onClick: handlers.fit });
   fit.setAttribute('aria-pressed', 'false');
+  const all = button({ label: 'All', ariaLabel: 'Show all sheets', onClick: handlers.all });
+  all.setAttribute('aria-pressed', 'false');
+  all.hidden = true;
 
   bar.append(
-    button('−', 'Zoom out', handlers.zoomOut),
+    button({ label: '−', ariaLabel: 'Zoom out', onClick: handlers.zoomOut }),
     readout,
-    button('+', 'Zoom in', handlers.zoomIn),
+    button({ label: '+', ariaLabel: 'Zoom in', onClick: handlers.zoomIn }),
     fit,
-    button('100%', null, handlers.actual, 'Actual size'),
+    all,
+    button({ label: '100%', title: 'Actual size', onClick: handlers.actual }),
   );
   stage.append(bar);
 
   return {
-    setPercent(percent, isFit) {
+    setPercent(percent, active, overview) {
       readout.textContent = `${Math.round(percent)}%`;
-      fit.setAttribute('aria-pressed', String(isFit));
+      fit.setAttribute('aria-pressed', String(active === 'fit'));
+      all.hidden = !overview;
+      all.setAttribute('aria-pressed', String(active === 'all'));
     },
   };
 }

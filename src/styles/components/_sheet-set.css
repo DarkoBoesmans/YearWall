@@ -32,6 +32,11 @@
   outline-offset: calc(2px / var(--stage-scale, 1));
 }
 
+/* Colour per month: a wall of coloured sheets, so the others are not dimmed; the current one keeps its outline. */
+.sheet-set--wall .sheet-set__item {
+  opacity: 1;
+}
+
 /* Outline, not border: marking the current sheet never moves the layout. */
 .sheet-set__item--current {
   opacity: 1;

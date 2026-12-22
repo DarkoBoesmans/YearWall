@@ -1,20 +1,22 @@
+import type { PeriodKind } from './period';
+
 const SIZES_MM = [20, 14, 10];
 /** Smallest title we allow on small papers. */
 const MIN_TITLE_MM = 8;
-/** Conservative average glyph width in em; covers all-caps text in the display font. */
+/** Conservative average glyph width in em; covers all-caps text in the display font. Title styles pass their own (TITLE_STYLES). */
 const CHAR_EM = 0.72;
 /** Share of two full lines we allow ourselves to fill (word wrap wastes space). */
 const FILL = 0.9;
 
 /**
- * Final title size (mm): the largest step that, times `titleScale`, still fits `length` characters in two lines of
- * `textWidthMm`. Steps scale with `scale`, never below 8 mm before the multiplier.
+ * Final title size (mm): the largest step that, times `titleScale`, still fits `length` characters of `charEm` in two
+ * lines of `textWidthMm`. Steps scale with `scale`, never below 8 mm before the multiplier.
  */
-export function titleSizeMm(length: number, textWidthMm: number, scale = 1, titleScale = 1): number {
+export function titleSizeMm(length: number, textWidthMm: number, scale = 1, titleScale = 1, charEm = CHAR_EM): number {
   const sizes = SIZES_MM.map((size) => Math.max(MIN_TITLE_MM, Math.round(size * scale * 10) / 10));
   const final = (size: number): number => Math.round(size * titleScale * 100) / 100;
   for (const size of sizes) {
-    if (length * final(size) * CHAR_EM <= 2 * textWidthMm * FILL) return final(size);
+    if (length * final(size) * charEm <= 2 * textWidthMm * FILL) return final(size);
   }
   return final(sizes[sizes.length - 1] as number);
 }
@@ -25,21 +27,22 @@ function periodFontMm(scale: number): number {
 }
 
 /** Width (mm) to reserve for the period label beside the title, including the gap; 0 for no label. */
-export function periodLabelWidthMm(label: string, scale = 1): number {
+export function periodLabelWidthMm(label: string, scale = 1, charEm = CHAR_EM): number {
   if (label === '') return 0;
-  return Math.round((label.length * periodFontMm(scale) * CHAR_EM + 4 * scale) * 10) / 10;
+  return Math.round((label.length * periodFontMm(scale) * charEm + 4 * scale) * 10) / 10;
 }
 
 /** Share of the title size the month name takes beside the month numeral; keep in step with `.poster__period-name`. */
 const MONTH_NAME_EM = 0.5;
 
 /**
- * Width (mm) to reserve beside the title for a month sheet's numeral ("03", at title size, digits 0.6 em wide) and name
- * (half the title size), including the gap. Sized from the largest title step, so a smaller title always fits.
+ * Width (mm) to reserve beside the title for a month sheet's numeral ("03", at title size) and name (half the title
+ * size), including the gap. Both use `charEm` per glyph. Sized from the largest title step (never below MIN_TITLE_MM),
+ * so a smaller title always fits.
  */
-export function monthPeriodWidthMm(name: string, scale = 1, titleScale = 1): number {
-  const size = (SIZES_MM[0] as number) * scale * titleScale;
-  return Math.round((2 * size * 0.6 + name.length * size * MONTH_NAME_EM * CHAR_EM + 6 * scale) * 10) / 10;
+export function monthPeriodWidthMm(name: string, scale = 1, titleScale = 1, charEm = CHAR_EM): number {
+  const size = Math.max(MIN_TITLE_MM, Math.round((SIZES_MM[0] as number) * scale * 10) / 10) * titleScale;
+  return Math.round((2 * size * charEm + name.length * size * MONTH_NAME_EM * charEm + 6 * scale) * 10) / 10;
 }
 
 /** Subtitle font size (mm); keep in step with `.poster__subtitle` in components/_poster.css. */
@@ -48,16 +51,28 @@ function subtitleFontMm(scale: number): number {
 }
 
 /** Lines the title takes at `sizeMm` in `textWidthMm`: 1 when the conservative estimate fits one line, else 2. */
-export function titleLines(length: number, sizeMm: number, textWidthMm: number): 1 | 2 {
-  return length * sizeMm * CHAR_EM <= textWidthMm ? 1 : 2;
+export function titleLines(length: number, sizeMm: number, textWidthMm: number, charEm = CHAR_EM): 1 | 2 {
+  return length * sizeMm * charEm <= textWidthMm ? 1 : 2;
+}
+
+/**
+ * Height (mm) of the period line under a centred title: the month numeral at title size, the period label at its
+ * own size, nothing for a year.
+ */
+export function periodLineMm(kind: PeriodKind, titleMm: number, scale: number): number {
+  if (kind === 'year') return 0;
+  return kind === 'month' ? titleMm : periodFontMm(scale);
 }
 
 /**
  * Header height (mm) from its content: title lines at line-height 1.0, the subtitle line (1.2) and a gap of
- * `max(3mm, 6mm x scale)` below. Pass `hasSubtitle = false` for an empty subtitle.
+ * `max(3mm, 6mm x scale)` below. Pass `hasSubtitle = false` for an empty subtitle. A centred title puts the period
+ * on its own line under the subtitle: `periodMm` (periodLineMm) plus a gap of 2 mm x scale; keep in step with
+ * `.poster--title-center` in components/_poster.css.
  */
-export function headerHeightMm(sizeMm: number, lines: 1 | 2, scale: number, hasSubtitle = true): number {
+export function headerHeightMm(sizeMm: number, lines: 1 | 2, scale: number, hasSubtitle = true, periodMm = 0): number {
   const subtitle = hasSubtitle ? subtitleFontMm(scale) * 1.2 : 0;
   const gap = Math.max(3, 6 * scale);
-  return Math.round((lines * sizeMm + subtitle + gap) * 10) / 10;
+  const period = periodMm > 0 ? periodMm + 2 * scale : 0;
+  return Math.round((lines * sizeMm + subtitle + period + gap) * 10) / 10;
 }

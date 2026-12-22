@@ -1,3 +1,5 @@
+import { defaultTitle, parseTitle, type TitleSettings } from './title-styles';
+
 export const THEME_IDS = ['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -9,7 +11,7 @@ export interface ThemeOverrides {
   titleScale?: number;
   dayScale?: number;
 }
-export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors: boolean }
+export interface Theme { preset: ThemeId; overrides: ThemeOverrides; monthColors: boolean; title: TitleSettings }
 
 export const MIN_SCALE = 0.6;
 export const MAX_SCALE = 1.6;
@@ -32,11 +34,15 @@ const TONES: Record<PaperTone, { weekend: number; wash: number; washHue: number;
   light: { weekend: 0.07, wash: 0.18, washHue: 1, keep: 1, tint: 0.4, tintMonth: 0.25 },
   dark: { weekend: 0.04, wash: 0.06, washHue: 0, keep: 0.55, tint: 0.3, tintMonth: 0.2 },
 };
+/** Secondary text on a month colour is the month ink at this share over it (4.5:1 on every preset month). */
+export const MONTH_SOFT_INK = 0.9;
+/** On a month sheet a mark gets a solid edge: its colour keeps this share, the rest is the month ink (3:1 on every preset month). */
+export const MARK_EDGE_KEEP = 0.4;
 /** Lines are the ink at this share over the ground. */
 const LINE_INK = 0.4;
 
 export function defaultTheme(): Theme {
-  return { preset: 'paper', overrides: {}, monthColors: false };
+  return { preset: 'paper', overrides: {}, monthColors: false, title: defaultTitle() };
 }
 
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -76,7 +82,7 @@ export function parseTheme(value: unknown): Theme {
     const v = raw[key];
     if (typeof v === 'number' && Number.isFinite(v)) overrides[key] = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v));
   }
-  return { preset, overrides, monthColors: input['monthColors'] === true };
+  return { preset, overrides, monthColors: input['monthColors'] === true, title: parseTitle(input['title']) };
 }
 
 export type ThemeVarName =
@@ -230,6 +236,11 @@ export function markWash(tone: PaperTone, ink: string, markColour: string, groun
   return mixHex(ground, mixHex(ink, markColour, t.washHue), t.wash);
 }
 
+/** A mark's edge on a month sheet: the mark colour lifted towards the month ink, as the poster CSS draws it (`.month-ground--sheet`). */
+export function markEdge(markColour: string, monthInk: string): string {
+  return mixHex(markColour, monthInk, 1 - MARK_EDGE_KEEP);
+}
+
 /** A grid line (ink at 40 %) over `ground`. */
 export function lineOver(ink: string, ground: string): string {
   return mixHex(ground, ink, LINE_INK);
@@ -248,6 +259,8 @@ export function themeVars(theme: Theme): Record<string, string> {
     vars[`--month-${i + 1}`] = colour;
   });
   vars['--month-ink'] = preset.monthInk;
+  vars['--month-soft-mix'] = `${Math.round(MONTH_SOFT_INK * 100)}%`;
+  vars['--mark-edge-keep'] = `${Math.round(MARK_EDGE_KEEP * 100)}%`;
   for (const [key, name] of Object.entries(OVERRIDE_VARS) as [keyof typeof OVERRIDE_VARS, string][]) {
     const value = theme.overrides[key];
     if (value !== undefined) vars[name] = value;

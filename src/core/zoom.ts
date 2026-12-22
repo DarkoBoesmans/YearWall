@@ -1,5 +1,6 @@
 /** Calendar zoom maths: percent of the poster's real print size. Pure, no DOM. */
-export type ZoomSetting = 'fit' | number;
+/** Fit: the current sheet fills the stage. All: the whole set of sheets (same as Fit for a single sheet). */
+export type ZoomSetting = 'fit' | 'all' | number;
 
 export const ZOOM_STEPS: readonly number[] = [10, 15, 25, 33, 50, 67, 75, 100, 125, 150, 200];
 export const MIN_ZOOM = 10;
@@ -54,6 +55,7 @@ export function focalScroll(input: FocalInput): { scrollLeft: number; scrollTop:
 
 export function parseZoomSetting(raw: string | null): ZoomSetting {
   if (raw === null || raw.trim() === '') return 'fit';
+  if (raw.trim() === 'all') return 'all';
   const n = Number(raw);
   return Number.isFinite(n) ? clampZoom(n) : 'fit';
 }

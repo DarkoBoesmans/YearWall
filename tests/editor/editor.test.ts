@@ -152,18 +152,45 @@ describe('mountEditor', () => {
     it('puts the wordmark above the tablist and the controls in their tabs', () => {
       const { root } = setup();
       const form = root.querySelector('form.editor');
-      expect(form?.firstElementChild?.matches('h2.editor__heading')).toBe(true);
+      expect(form?.firstElementChild?.firstElementChild?.matches('h2.editor__heading')).toBe(true);
       expect(form?.querySelector('h1')).toBeNull();
       expect([...root.querySelectorAll('[role=tab]')].map((t) => t.textContent)).toEqual(['Poster', 'Content', 'Style', 'Export']);
       expect(panelOf(root, '[name=year]')).toBe('tabpanel-poster');
       expect(panelOf(root, '[name=periodKind]')).toBe('tabpanel-poster');
       expect(panelOf(root, '[name=paper]')).toBe('tabpanel-poster');
       expect(panelOf(root, '.blocks-panel')).toBe('tabpanel-poster');
-      expect(panelOf(root, '.plan-panel')).toBe('tabpanel-poster');
+      expect(panelOf(root, '.plan-panel')).toBe('tabpanel-content');
+      expect(panelOf(root, '[name=notes]')).toBe('tabpanel-content');
       expect(panelOf(root, '[name=eventTitle]')).toBe('tabpanel-content');
       expect(panelOf(root, '.sources-panel')).toBe('tabpanel-content');
       expect(panelOf(root, '.theme-panel')).toBe('tabpanel-style');
       expect(panelOf(root, '.export-panel')).toBe('tabpanel-export');
+    });
+
+    it('puts a Tour button next to the wordmark that replays the tour', () => {
+      const root = document.createElement('div');
+      document.body.append(root);
+      const onTour = vi.fn();
+      mountEditor(root, createDefaultDocument(2027), vi.fn(), vi.fn(), vi.fn(), vi.fn(), onTour);
+      const tour = root.querySelector<HTMLButtonElement>('.editor__heading + button');
+      expect(tour?.textContent).toBe('Tour');
+      expect(tour?.type).toBe('button');
+      tour?.click();
+      expect(onTour).toHaveBeenCalledOnce();
+      expect(root.querySelector('[data-tour=add]')?.closest('[role=tabpanel]')?.id).toBe('tabpanel-content');
+    });
+
+    it('orders the Content tab: Add, This year, To-do, Year plan, Notes, Categories, Holidays, Calendars', () => {
+      const { root } = setup();
+      const headings = [...root.querySelectorAll('#tabpanel-content .editor__subheading')].map((h) => h.textContent);
+      expect(headings).toEqual(['Add', 'This year', 'To-do', 'Year plan', 'Notes', 'Categories', 'Holidays', 'Calendars (iCal)']);
+    });
+
+    it('uses two heading levels: serif section headings and small uppercase group labels', () => {
+      const { root } = setup();
+      const groups = [...root.querySelectorAll('.editor__group')].map((h) => h.textContent);
+      expect(groups).toEqual(expect.arrayContaining(['Fine-tune', 'Adventures', 'Habits', 'Show', 'Rename', 'Print set', 'Backup']));
+      expect(root.querySelectorAll('summary:not(.editor__group)')).toHaveLength(0);
     });
 
     it('keeps the cell sizes in a closed Fine-tune details at the end of the Poster tab', () => {

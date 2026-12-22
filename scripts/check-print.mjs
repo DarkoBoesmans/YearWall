@@ -52,6 +52,20 @@ let browser;
 try {
   await waitForServer();
   browser = await chromium.launch();
+  // Every page from browser.newPage() starts with the onboarding tour done, so it never covers what a case checks.
+  // The tour cases use their own fresh context (browser.newContext()), which is not seeded.
+  const newPage = browser.newPage.bind(browser);
+  browser.newPage = async (options) => {
+    const p = await newPage(options);
+    await p.addInitScript(() => {
+      try {
+        if (localStorage.getItem('yearwall:ui:tour') === null) localStorage.setItem('yearwall:ui:tour', 'done');
+      } catch {
+        // about:blank has no storage
+      }
+    });
+    return p;
+  };
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -436,6 +450,14 @@ try {
   await page.emulateMedia({ media: null });
   check('on screen the hovered day shows a "+"; a print snapshot has no popover and no "+"', hoverMark === '"+"' && !printed.popover && (printed.plus === 'none' || printed.plus === 'normal'), `${hoverMark} / ${JSON.stringify(printed)}`);
   await dialog.getByRole('button', { name: 'Remove Dentist' }).click();
+  // A birthday through the popover: first name and a birth date 34 years back show "Anna (34)" on the poster.
+  await page.locator('#choice-dayType-birthday').check({ force: true });
+  await dialog.locator('[name=dayFirst]').fill('Anna');
+  await dialog.locator('[name=dayBirthDate]').fill(`${Number(clicked.slice(0, 4)) - 34}${clicked.slice(4)}`);
+  await dialog.locator('[name=dayFirst]').press('Enter');
+  const bday = await page.evaluate((d) => document.querySelector(`.poster .year-grid__cell[data-date="${d}"]`)?.textContent ?? '', clicked);
+  check('a birthday added in the popover shows the age it turns, "(34)", on the poster cell', bday.includes('Anna (34)') && (await dialog.textContent()).includes('turns 34'), bday);
+  await dialog.getByRole('button', { name: 'Remove Anna' }).click();
   await page.keyboard.press('Escape');
   check('Escape closes the day popover', (await dialog.count()) === 0);
 
@@ -481,6 +503,51 @@ try {
   }
   await page.setViewportSize({ width: 1400, height: 900 });
   await setZoomSetting('fit');
+
+  // phone 390 x 844: the stage is a sticky preview on top, the editor scrolls below it, nothing overflows sideways
+  {
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    phone.on('pageerror', (e) => errors.push(e.message));
+    await phone.goto(URL);
+    await phone.waitForSelector('.poster');
+    await phone.evaluate(() => localStorage.setItem('yearwall:ui:zoom', 'fit'));
+    await phone.reload();
+    await phone.waitForSelector('.poster');
+    await phone.screenshot({ path: `${OUT}/p5c-phone-390.png` });
+    const top = await phone.evaluate(() => ({
+      poster: document.querySelector('.poster').getBoundingClientRect().top,
+      stageTop: document.querySelector('.sheet-stage').getBoundingClientRect().top,
+      editorTop: document.querySelector('.editor').getBoundingClientRect().top,
+      sw: document.documentElement.scrollWidth,
+      iw: document.documentElement.clientWidth,
+    }));
+    check('phone 390: the poster top is above half the viewport height', top.poster < 844 / 2 && top.stageTop === 0, JSON.stringify(top));
+    check('phone 390: the stage comes before the editor', top.stageTop < top.editorTop, JSON.stringify(top));
+    check('phone 390: no horizontal page overflow', top.sw <= top.iw, `scrollWidth ${top.sw}, clientWidth ${top.iw}`);
+    // The day popover is a bottom sheet on a phone: full width, at the bottom, at most 70vh, scrolling inside.
+    await phone.locator('.poster .year-grid__cell[data-date]').nth(40).click();
+    const sheet = phone.locator('.day-popover[role=dialog]');
+    await phone.locator('#choice-dayType-birthday').check({ force: true });
+    const sheetBox = await sheet.boundingBox();
+    const sheetCss = await sheet.evaluate((e) => ({ position: getComputedStyle(e).position, overflow: getComputedStyle(e).overflowY, focused: e.contains(document.activeElement) }));
+    check('phone 390: the day popover is a bottom sheet (fixed, full width, bottom, <= 70vh, scrolls inside, keeps focus)',
+      sheetBox !== null && sheetCss.position === 'fixed' && sheetCss.overflow === 'auto' && sheetCss.focused && Math.abs(sheetBox.x) <= 1 && Math.abs(sheetBox.width - 390) <= 1 &&
+      Math.abs(sheetBox.y + sheetBox.height - 844) <= 1 && sheetBox.height <= 844 * 0.7 + 1, `${JSON.stringify(sheetBox)} ${JSON.stringify(sheetCss)}`);
+    await phone.screenshot({ path: `${OUT}/p5c-phone-390-day-sheet.png` });
+    await phone.keyboard.press('Escape');
+    check('phone 390: Escape closes the bottom sheet', (await sheet.count()) === 0);
+    await openTab(phone, 'Content');
+    await phone.evaluate(() => window.scrollTo(0, 1200));
+    const stuck = await phone.evaluate(() => ({
+      scrolled: window.scrollY,
+      stageTop: document.querySelector('.sheet-stage').getBoundingClientRect().top,
+      sw: document.documentElement.scrollWidth,
+      iw: document.documentElement.clientWidth,
+    }));
+    check('phone 390: the stage stays on top while the editor scrolls', stuck.scrolled > 0 && Math.abs(stuck.stageTop) <= 1 && stuck.sw <= stuck.iw, JSON.stringify(stuck));
+    await phone.screenshot({ path: `${OUT}/p5c-phone-390-scrolled.png` });
+    await phone.close();
+  }
 
   // h) phase 3 matrix: periods x papers x orientations x grids, bleed, crop marks
   const PAPER_MM = { A4: [210, 297], A3: [297, 420], A2: [420, 594], A1: [594, 841] };
@@ -645,6 +712,39 @@ try {
   check('month period: note "Month posters use weeks." visible', await page.getByText('Month posters use weeks.').isVisible());
   const periodLabel = await page.textContent('.sheet-set__item--current .poster__period');
   check('month period: header shows the month name', periodLabel?.includes('May') === true, periodLabel);
+  // month sheet: no rail, so the Monday header and the first-column cells close the grid's left side themselves
+  const frame = await page.evaluate(() => {
+    const sheet = document.querySelector('.sheet-set__item--current .week-grid--month');
+    const left = (n) => parseFloat(getComputedStyle(n).borderLeftWidth);
+    const head = sheet.querySelector('.week-grid__segment > .week-grid__label');
+    const cells = [...sheet.querySelectorAll('.week-grid__cell[data-date]')];
+    const x0 = Math.min(...cells.map((c) => Math.round(c.getBoundingClientRect().left)));
+    const first = cells.filter((c) => Math.round(c.getBoundingClientRect().left) === x0);
+    return { head: left(head), first: first.length, framed: first.filter((c) => left(c) > 0).length };
+  });
+  check('month sheet: header and first-column cells have a left border', frame.head > 0 && frame.first >= 4 && frame.framed === frame.first, JSON.stringify(frame));
+
+  // months grid: weekday header, Mondays line up (every cell in one column shares a weekday), weekend header shaded
+  for (const orientation of ['landscape', 'portrait']) {
+    await seed(v3({ poster: { orientation, period: { kind: 'year' } }, grid: 'months' }));
+    const aligned = await page.evaluate((o) => {
+      const grid = document.querySelector('.sheet-stage .year-grid');
+      const head = [...grid.querySelectorAll(o === 'landscape' ? '.year-grid__label--column' : '.year-grid__label--row')];
+      const axis = (r) => Math.round(o === 'landscape' ? r.left : r.top);
+      const slots = head.map((h) => axis(h.getBoundingClientRect()));
+      const wd = (d) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
+      let bad = 0;
+      let days = 0;
+      for (const c of grid.querySelectorAll('.year-grid__cell[data-date]')) {
+        days++;
+        const s = slots.indexOf(axis(c.getBoundingClientRect()));
+        if (s < 0 || s % 7 !== wd(c.dataset.date)) bad++;
+      }
+      const weekendShaded = head.filter((h, i) => i % 7 >= 5).every((h) => h.classList.contains('year-grid__label--weekend') && getComputedStyle(h).backgroundColor !== getComputedStyle(head[0]).backgroundColor);
+      return { labels: head.slice(0, 7).map((h) => h.textContent).join(''), slots: head.length, days, bad, weekendShaded };
+    }, orientation);
+    check(`months grid ${orientation}: weekday header, Mondays aligned, weekend header shaded`, aligned.labels === 'MTWTFSS' && aligned.slots >= 35 && aligned.slots <= 37 && aligned.days >= 365 && aligned.bad === 0 && aligned.weekendShaded, JSON.stringify(aligned));
+  }
 
   // split period overview: choosing Month shows all 12 sheets; a click on one makes it current; printing stays 1 page
   await seed(v3({ grid: 'weeks' }));
@@ -653,12 +753,44 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.sheet-stage .poster').length === 12);
   check('overview: Month shows 12 posters on the stage', (await count('.sheet-stage .poster')) === 12);
   check('overview: paper readout counts the sheets', (await page.textContent('.sheet-stage__paper')) === 'A1 · 841 × 594 mm · 12 sheets', await page.textContent('.sheet-stage__paper'));
+  const stageFrac = () => page.evaluate(() => {
+    const s = document.querySelector('.sheet-stage').getBoundingClientRect();
+    const r = document.querySelector('.sheet-set__item--current').getBoundingClientRect();
+    return { wf: r.width / s.width, hf: r.height / s.height, inside: r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1 };
+  });
+  const fitFrac = await stageFrac();
+  check('overview: Fit fills the stage with the current sheet', (fitFrac.wf >= 0.8 || fitFrac.hf >= 0.8) && fitFrac.inside, JSON.stringify(fitFrac));
+  await page.locator('button[aria-label="Show all sheets"]').click();
+  check('overview: All is pressed', (await page.getAttribute('button[aria-label="Show all sheets"]', 'aria-pressed')) === 'true');
   const overviewFits = await page.evaluate(() => {
     const s = document.querySelector('.sheet-stage').getBoundingClientRect();
     const r = document.querySelector('.sheet-set').getBoundingClientRect();
     return r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1;
   });
-  check('overview: the whole set fits the stage', overviewFits);
+  check('overview: All shows the whole set within the stage', overviewFits);
+  await page.locator('.sheet-set__item').nth(4).click();
+  await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '4');
+  const mayFrac = await stageFrac();
+  check('overview: clicking the 5th sheet in All gives May, fitted',
+    (await page.textContent('.sheet-set__item--current .poster__period'))?.includes('May') === true
+      && (mayFrac.wf >= 0.8 || mayFrac.hf >= 0.8) && mayFrac.inside
+      && (await page.getAttribute('button[aria-label="Fit to screen"]', 'aria-pressed')) === 'true', JSON.stringify(mayFrac));
+  // An edit re-render in overview Fit keeps the user's pan (it re-centres only on mode or sheet changes).
+  const panned = await page.evaluate(() => {
+    const s = document.querySelector('.sheet-stage');
+    s.scrollTop = Math.max(0, s.scrollTop - 30);
+    s.scrollLeft = Math.max(0, s.scrollLeft - 30);
+    return { left: s.scrollLeft, top: s.scrollTop };
+  });
+  await openTab(page, 'Poster');
+  await page.fill('[name=subtitle]', 'Panned edit');
+  await page.waitForFunction(() => document.querySelector('.poster__subtitle')?.textContent === 'Panned edit');
+  const keptScroll = await page.evaluate(() => {
+    const s = document.querySelector('.sheet-stage');
+    return { left: s.scrollLeft, top: s.scrollTop };
+  });
+  check('overview Fit: an edit keeps the panned scroll position', Math.abs(keptScroll.left - panned.left) <= 1 && Math.abs(keptScroll.top - panned.top) <= 1, `${JSON.stringify(panned)} -> ${JSON.stringify(keptScroll)}`);
+  await page.locator('button[aria-label="Show all sheets"]').click();
   const currentIndex = () => page.getAttribute('.sheet-set__item--current', 'data-period-index');
   await page.locator('.sheet-set__item').nth(2).click();
   await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '2');
@@ -666,6 +798,7 @@ try {
     (await currentIndex()) === '2' && (await page.textContent('.sheet-set__item--current .poster__period'))?.includes('March') === true
       && (await page.inputValue('[name=period]')) === '2');
   // A day on another sheet selects that sheet, never opens the popover (Review Focus 1); mouse.click, since that sheet is inert.
+  await page.locator('button[aria-label="Show all sheets"]').click(); // the other sheets are in view again
   const otherDay = await page.evaluate(() => {
     const r = document.querySelector('.sheet-set__item[data-period-index="3"] .week-grid__cell[data-date]').getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -677,13 +810,31 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.sheet-set__item--current')?.dataset.periodIndex === '2');
   check('overview: Enter on a sheet makes it current', (await currentIndex()) === '2');
+  check('overview: focus lands on the new current sheet, not the stage', await page.evaluate(() => document.activeElement?.classList.contains('sheet-set__item--current') && document.activeElement.dataset.periodIndex === '2'));
   const marchCell = await page.evaluate(() => {
     const r = document.querySelector('.sheet-set__item--current .week-grid__cell[data-date$="-03-12"]').getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
   await page.mouse.click(marchCell.x, marchCell.y);
   check('overview: a day on the current sheet opens the popover', (await count('.day-popover')) === 1);
+  const labelOverflow = await page.evaluate(() => [...document.querySelectorAll('.day-popover .choice__label')].filter((l) => l.scrollWidth > l.clientWidth).map((l) => l.textContent));
+  const popBox = await page.locator('.day-popover').boundingBox();
+  check('day popover: no Type label overflows its box, and it is 20rem wide', labelOverflow.length === 0 && popBox !== null && Math.abs(popBox.width - 320) <= 2, `${JSON.stringify(labelOverflow)} ${popBox?.width}`);
+  const chrome = await page.evaluate(() => {
+    const r = document.querySelector('.sheet-set__item--current .poster__title').getBoundingClientRect();
+    return { x: r.left + 4, y: r.top + r.height / 2 };
+  });
+  await page.mouse.move(chrome.x, chrome.y);
+  await page.mouse.down();
+  await page.mouse.move(chrome.x + 30, chrome.y + 20, { steps: 6 });
+  await page.mouse.up();
+  check('day popover: a pan starting on the poster chrome keeps it open', (await count('.day-popover')) === 1);
+  await page.locator('.editor [name=title], form [name=title]').first().focus();
   await page.keyboard.press('Escape');
+  check('day popover: Escape inside the sidebar does not close it', (await count('.day-popover')) === 1);
+  await page.locator('.sheet-stage').focus();
+  await page.keyboard.press('Escape');
+  check('day popover: Escape on the stage closes it', (await count('.day-popover')) === 0);
   await page.emulateMedia({ media: 'print' });
   const printedSheets = await page.evaluate(() => [...document.querySelectorAll('.poster')].filter((p) => p.getBoundingClientRect().width > 0).map((p) => p.querySelector('.poster__period')?.textContent ?? ''));
   await page.emulateMedia({ media: null });
@@ -1187,7 +1338,7 @@ try {
   await page.fill(TITLE, 'Migrated');
   await page.waitForTimeout(400);
   const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
-  check('v4 seed: saved back as version 6 with lines, Sand and no surfaces', migrated.version === 6 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.preset === 'sand' && !('surfaces' in migrated.theme), `v${migrated.version} ${migrated.layout?.blocks?.lines} ${JSON.stringify(migrated.theme)}`);
+  check('v4 seed: saved back as version 7 with lines, Sand and no surfaces', migrated.version === 7 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.preset === 'sand' && !('surfaces' in migrated.theme), `v${migrated.version} ${migrated.layout?.blocks?.lines} ${JSON.stringify(migrated.theme)}`);
 
   // equal white space (phase 4b): trim -> title cap top, grid left, content right, content bottom, all within 0.5 mm of the margin
   for (const paper of ['A4', 'A1']) {
@@ -1342,6 +1493,228 @@ try {
     wallpaperChecks(await wallpaper(`preset ${w}x${h}`, `p5-wallpaper-${w}.png`, () => page.check(`[name=wallpaperSize][value="${w}x${h}"]`)), w, h);
   }
 
+  // Colour per month on month sheets (Paper preset): each sheet is its month colour, text in the month ink, bleed included;
+  // the cells don't repeat the ground; a PNG of March is March in the middle and at the corners.
+  {
+    const doc = v4({ poster: { period: { kind: 'month', index: 3 }, bleed: { enabled: true, mm: 3 } }, grid: 'weeks', theme: { preset: 'paper', overrides: {}, monthColors: false } });
+    // a mark of every category in March, so the wallpaper shows them apart
+    doc.events.push(ev('mv', 'range', 'Ski trip', 'vacation', { start: iso(3, 9), end: iso(3, 11) }), ev('me', 'day', 'Gig', 'event', { date: iso(3, 20) }));
+    await seed(doc);
+  }
+  await openTab(page, 'Style');
+  await page.locator('[name=theme-month-colors]').check();
+  await page.waitForFunction(() => document.querySelectorAll('.sheet-stage .poster.month-ground--sheet').length === 12);
+  {
+    const sheets = await page.evaluate(() => {
+      const rgb = (css) => {
+        const p = document.createElement('div');
+        p.style.color = css;
+        document.body.append(p);
+        const c = getComputedStyle(p).color;
+        p.remove();
+        return c;
+      };
+      return [...document.querySelectorAll('.sheet-stage .poster')].map((poster, i) => {
+        const v = (n) => getComputedStyle(poster).getPropertyValue(n).trim();
+        const month = rgb(v(`--month-${i + 1}`));
+        const trim = poster.querySelector('.poster__trim');
+        const bleed = poster.querySelector('.poster__bleed');
+        const day = poster.querySelector('.week-grid__cell[data-date]:not(.week-grid__cell--weekend)');
+        return {
+          ok: getComputedStyle(trim).backgroundColor === month && getComputedStyle(bleed).backgroundColor === month
+            && getComputedStyle(day).backgroundColor === month
+            && getComputedStyle(poster.querySelector('.poster__title')).color === rgb(v('--month-ink'))
+            && getComputedStyle(poster.querySelector('.poster__period-number')).color === rgb(v('--month-ink'))
+            && getComputedStyle(poster.querySelector('.block__title')).color === rgb(v('--month-ink')),
+          banded: poster.querySelectorAll('.month-ground').length,
+          month, trim: getComputedStyle(trim).backgroundColor,
+        };
+      });
+    });
+    check('Colour per month: 12 month sheets, each trim, bleed, day and header in its month colour and the month ink', sheets.length === 12 && sheets.every((s) => s.ok), JSON.stringify(sheets.filter((s) => !s.ok)));
+    check('Colour per month: month sheet cells do not repeat the ground', sheets.every((s) => s.banded === 0), JSON.stringify(sheets.map((s) => s.banded)));
+    check('Colour per month: the 12 sheets have 12 different colours', new Set(sheets.map((s) => s.trim)).size === 12, JSON.stringify(sheets.map((s) => s.trim)));
+    // marks and legend on the March sheet: non-text contrast >= 3:1 against the month colour, one edge colour per category
+    const marks = await page.evaluate(() => {
+      // Any CSS colour (rgb() or the color(srgb ...) that color-mix computes to) through a canvas pixel.
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgbOf = (css) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = '#000';
+        ctx.fillStyle = css;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const lum = (css) => {
+        const [r, g, b] = rgbOf(css).map((v) => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a, b) => {
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+      };
+      const poster = document.querySelector('.sheet-set__item--current .poster');
+      const ground = getComputedStyle(poster.querySelector('.poster__trim')).backgroundColor;
+      const edgeOf = (stripe) => {
+        const colour = getComputedStyle(stripe).boxShadow.match(/(rgba?|color)\([^)]*\)/)?.[0];
+        return colour ? `rgb(${rgbOf(colour).join(', ')})` : 'none';
+      };
+      // box-shadow computes to "<colour> 0px <y>px 0px 0px inset": the edge width is the second length.
+      const edgeWidth = (stripe) => parseFloat(getComputedStyle(stripe).boxShadow.replace(/(rgba?|color)\([^)]*\)/, '').match(/[\d.]+px/g)?.[1] ?? '0');
+      const stripes = [...poster.querySelectorAll('.day-fill__stripe:not(.day-fill__stripe--adventure)')];
+      const edges = {};
+      for (const s of stripes) edges[s.dataset.source + ':' + s.style.getPropertyValue('--mark-color')] = edgeOf(s);
+      const swatches = [...poster.querySelectorAll('.legend__swatch:not(.legend__swatch--adventure)')].map((sw) => {
+        const cs = getComputedStyle(sw);
+        return { border: ratio(cs.borderTopColor, ground), fill: ratio(cs.backgroundColor, ground) };
+      });
+      const day = [...poster.querySelectorAll('.week-grid__cell[data-date]')].find((c) => c.querySelector('.day-fill__stripe'));
+      return {
+        ground, edges, swatches,
+        edgeRatios: Object.values(edges).map((e) => (e === 'none' ? 0 : ratio(e, ground))),
+        dayOnStripe: ratio(getComputedStyle(day.querySelector('.week-grid__day')).color, getComputedStyle(day.querySelector('.day-fill__stripe')).backgroundColor),
+        edgePx: edgeWidth(day.querySelector('.day-fill__stripe')),
+        dayClearsEdge: edgeWidth(day.querySelector('.day-fill__stripe')) > 0
+          && day.querySelector('.week-grid__day').getBoundingClientRect().top >= day.querySelector('.day-fill__stripe').getBoundingClientRect().top + edgeWidth(day.querySelector('.day-fill__stripe')) * (document.querySelector('.sheet-set').getBoundingClientRect().width / document.querySelector('.sheet-set').offsetWidth) - 0.5,
+      };
+    });
+    check('month sheet: every legend swatch border is >= 3:1 on the month colour', marks.swatches.length >= 3 && marks.swatches.every((s) => s.border >= 3), JSON.stringify(marks.swatches));
+    check('month sheet: every legend swatch fill is >= 3:1 on the month colour', marks.swatches.every((s) => s.fill >= 3), JSON.stringify(marks.swatches));
+    check('month sheet: marks of 3 categories have a solid edge >= 3:1 on the month colour', Object.keys(marks.edges).length >= 3 && marks.edgeRatios.every((r) => r >= 3), JSON.stringify(marks));
+    check('month sheet: each category has its own edge colour', new Set(Object.values(marks.edges)).size === Object.keys(marks.edges).length, JSON.stringify(marks.edges));
+    check('month sheet: the day number on a marked day is >= 4.5:1 and clears the edge', marks.dayOnStripe >= 4.5 && marks.dayClearsEdge, JSON.stringify(marks));
+    await page.locator('button[aria-label="Show all sheets"]').click();
+    await page.mouse.move(0, 0);
+    const opacities = await page.evaluate(() => [...document.querySelectorAll('.sheet-set__item:not(.sheet-set__item--current)')].map((i) => getComputedStyle(i).opacity));
+    check('overview with Colour per month: the 11 other sheets are not dimmed', opacities.length === 11 && opacities.every((o) => o === '1'), JSON.stringify(opacities));
+    await page.locator('.sheet-stage').screenshot({ path: `${OUT}/p5c-month-colours.png` });
+    await page.emulateMedia({ media: 'print' });
+    const printed = await page.evaluate(() => {
+      const poster = document.querySelector('.sheet-set__item--current .poster');
+      return { trim: getComputedStyle(poster.querySelector('.poster__trim')).backgroundColor, bleed: getComputedStyle(poster.querySelector('.poster__bleed')).backgroundColor };
+    });
+    await page.emulateMedia({ media: null });
+    check('Colour per month: the March sheet prints in March, bleed included', printed.trim === sheets[2].month && printed.bleed === sheets[2].month, JSON.stringify(printed));
+    const march = await wallpaper('March sheet', 'p5c-wallpaper-march.png');
+    const marchRgb = sheets[2].month.match(/\d+/g).map(Number);
+    const near = (px) => px[3] === 255 && px.slice(0, 3).every((v, i) => Math.abs(v - marchRgb[i]) <= 2);
+    check('wallpaper March sheet: the centre pixel is the March colour', near(march.centre), `${JSON.stringify(march.centre)} vs ${JSON.stringify(marchRgb)}`);
+    check('wallpaper March sheet: the corners are the March colour', near(march.corner) && near(march.far), `${JSON.stringify(march.corner)} ${JSON.stringify(march.far)}`);
+  }
+
+  // Task 7 (5c): title styles and centred titles. Each style centred on A1 landscape; the title box never overflows the header.
+  {
+    const titled = (style, align, extra = {}) => {
+      const base = v4({ poster: { paper: 'A1', orientation: 'landscape', ...extra.poster } });
+      return { ...base, title: extra.title ?? 'My 2027 Wall Calendar', subtitle: 'Our year at a glance', theme: { preset: 'paper', overrides: {}, monthColors: false, title: { style, align } } };
+    };
+    const headerFit = () =>
+      page.evaluate(async () => {
+        await document.fonts.ready;
+        const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+        const rect = (e) => e.getBoundingClientRect();
+        const header = poster.querySelector('.poster__header');
+        const title = poster.querySelector('.poster__title');
+        const h = rect(header);
+        const t = rect(title);
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const lineRects = [...range.getClientRects()];
+        const lines = new Set(lineRects.map((r) => Math.round(r.top))).size;
+        const textLeft = Math.min(...lineRects.map((r) => r.left));
+        const textRight = Math.max(...lineRects.map((r) => r.right));
+        const period = poster.querySelector('.poster__period');
+        const p = period ? rect(period) : null;
+        const subtitle = rect(poster.querySelector('.poster__subtitle'));
+        const cs = getComputedStyle(title);
+        return {
+          family: cs.fontFamily.split(',')[0],
+          inHeader: t.left >= h.left - 0.5 && t.right <= h.right + 0.5 && textLeft >= h.left - 0.5 && textRight <= h.right + 0.5,
+          noScroll: title.scrollWidth <= title.clientWidth + 1 && header.scrollWidth <= header.clientWidth + 1 && header.scrollHeight <= header.clientHeight + 1,
+          lines,
+          centred: Math.abs((textLeft + textRight) / 2 - (h.left + h.right) / 2) <= 2,
+          periodUnder: p === null || (p.top >= subtitle.bottom - 0.5 && p.bottom <= h.bottom + 0.5 && Math.abs((p.left + p.right) / 2 - (h.left + h.right) / 2) <= 2),
+          fontLoaded: document.fonts.check(`${cs.fontWeight} 16px ${cs.fontFamily}`),
+        };
+      });
+    const FAMILY = { condensed: 'Oswald', light: 'Jost', serif: 'Fraunces', rounded: 'Fredoka' };
+    for (const style of ['classic', 'condensed', 'light', 'serif', 'rounded']) {
+      await seed(titled(style, 'center'));
+      const m = await headerFit();
+      await page.locator('.poster').first().screenshot({ path: `${OUT}/p5c-title-${style}.png` });
+      check(`title ${style} centred A1: title box inside the header width, nothing overflows, at most 2 lines`, m.inHeader && m.noScroll && m.lines <= 2, JSON.stringify(m));
+      check(`title ${style} centred A1: centred over the header`, m.centred, JSON.stringify(m));
+      if (style !== 'classic') check(`title ${style}: set in ${FAMILY[style]}, font loaded`, m.family.replace(/['"]/g, '') === FAMILY[style] && m.fontLoaded, JSON.stringify(m));
+      // a long title and the period line under it (month numeral, quarter label) stay inside the header too.
+      // Real wording: the width factors are averages for text; Serif keeps the typed case, so all-caps W runs are not its case.
+      for (const [kind, period, title] of [
+        ['month', { kind: 'month', index: 9 }, 'The Van den Berg family calendar: birthdays, trips and school'],
+        ['quarter', { kind: 'quarter', index: 1 }, 'Our big family wall calendar for the whole year with birthdays, trips, school and sport'],
+      ]) {
+        await seed(titled(style, 'center', { title, poster: { period } }));
+        const long = await headerFit();
+        check(`title ${style} centred A1 ${kind}: long title inside the header, period line centred under the subtitle`, long.inHeader && long.noScroll && long.lines <= 2 && long.periodUnder, JSON.stringify(long));
+      }
+    }
+    // A4 portrait, 30-char Chunky title: two lines at most, left and centred
+    for (const align of ['left', 'center']) {
+      await seed(titled('rounded', align, { title: 'The Big Family Calendar 2027!!', poster: { paper: 'A4', orientation: 'portrait', period: { kind: 'month', index: 3 } } }));
+      const m = await headerFit();
+      check(`title rounded A4 portrait ${align}: 30 chars in at most 2 lines inside the header`, m.inHeader && m.noScroll && m.lines <= 2, JSON.stringify(m));
+    }
+    await page.locator('.poster').first().screenshot({ path: `${OUT}/p5c-title-rounded-a4-month.png` });
+    // all-caps Serif keeps the typed case: it is fitted at the capitals width, so the header never clips the numeral or subtitle
+    for (const title of ['A'.repeat(60), 'THE JANSSENS FAMILY CALENDAR WITH BIRTHDAYS, TRIPS AND SCHOOL']) {
+      for (const align of ['center', 'left']) {
+        await seed(titled('serif', align, { title, poster: { period: { kind: 'month', index: 9 } } }));
+        const m = await page.evaluate(async () => {
+          await document.fonts.ready;
+          const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+          const header = poster.querySelector('.poster__header');
+          const h = header.getBoundingClientRect();
+          const inside = (sel) => {
+            const r = poster.querySelector(sel).getBoundingClientRect();
+            return r.bottom <= h.bottom + 0.5 && r.right <= h.right + 0.5;
+          };
+          return { numeral: inside('.poster__period-number'), name: inside('.poster__period-name'), subtitle: inside('.poster__subtitle'), noScroll: header.scrollHeight <= header.clientHeight + 1 };
+        });
+        check(`title serif all caps (${title.length} chars) A1 month ${align}: header keeps the numeral and subtitle whole`, m.numeral && m.name && m.subtitle && m.noScroll, JSON.stringify(m));
+      }
+    }
+    await page.locator('.poster').first().screenshot({ path: `${OUT}/p5c-title-serif-caps-month.png` });
+
+    // the Style tab: Title section, choices emit theme.title only, labels fit their cards
+    await seed(titled('classic', 'left'));
+    await openTab(page, 'Style');
+    await page.locator('#choice-title-align-center').check({ force: true });
+    await page.locator('#choice-title-style-serif').check({ force: true });
+    await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) ?? '{}').theme?.title?.style === 'serif', key);
+    const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).theme, key);
+    check('Style tab: Title choices store theme.title, the rest of the theme unchanged', JSON.stringify(stored.title) === JSON.stringify({ style: 'serif', align: 'center' }) && stored.preset === 'paper' && stored.monthColors === false && Object.keys(stored.overrides).length === 0, JSON.stringify(stored));
+    check('Style tab: the poster follows (serif, centred)', await page.evaluate(() => {
+      const poster = document.querySelector('.poster');
+      return poster.dataset.titleStyle === 'serif' && poster.classList.contains('poster--title-center');
+    }));
+    const panel = await page.evaluate(() => {
+      const labels = [...document.querySelectorAll('.title-style-panel .choice__label')];
+      return { count: labels.length, overflow: labels.filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent) };
+    });
+    check('Style tab: the 7 title choice labels fit their boxes', panel.count === 7 && panel.overflow.length === 0, JSON.stringify(panel));
+    await page.locator('.title-style-panel').screenshot({ path: `${OUT}/p5c-title-panel.png` });
+    // print waits for the title face: at window.print() the font is in
+    await page.evaluate(() => {
+      window.__titleFontAtPrint = null;
+      window.print = () => { window.__titleFontAtPrint = document.fonts.check(`600 16px Fraunces`); };
+    });
+    await openTab(page, 'Export');
+    await page.click('button:has-text("Print poster")');
+    await page.waitForFunction(() => window.__titleFontAtPrint !== null);
+    check('print: the title face is loaded when window.print() runs', await page.evaluate(() => window.__titleFontAtPrint === true));
+  }
+
   // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)
   {
     const cal = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
@@ -1446,6 +1819,84 @@ try {
     check('display mode: the poster fills the viewport on one axis and is centred', display.big && display.centred, JSON.stringify(display));
     await cal.screenshot({ path: `${OUT}/p5-display-wine.png` });
     await cal.close();
+  }
+
+  // onboarding tour (fresh profiles: their own contexts, not seeded)
+  {
+    const fresh = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const tp = await fresh.newPage();
+    tp.on('pageerror', (e) => errors.push(e.message));
+    await tp.goto(URL);
+    await tp.waitForSelector('.tour__card');
+    const tourState = () =>
+      tp.evaluate(() => {
+        const card = document.querySelector('.tour__card');
+        if (!card) return null;
+        const c = card.getBoundingClientRect();
+        const ring = document.querySelector('.tour__ring').getBoundingClientRect();
+        const covers = !(c.right <= ring.left || c.left >= ring.right || c.bottom <= ring.top || c.top >= ring.bottom);
+        const label = document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent;
+        const inside = c.left >= 0 && c.top >= 0 && c.right <= window.innerWidth && c.bottom <= window.innerHeight;
+        return { role: card.getAttribute('role'), label, step: card.querySelector('.tour__count')?.textContent, covers, inside, focus: document.activeElement?.textContent };
+      });
+    const first = await tourState();
+    check('tour: a fresh profile shows the tour at step 1, a labelled dialog with focus on Next', first?.role === 'dialog' && first.label === 'Welcome' && first.step === 'Step 1 of 6' && first.focus === 'Next', JSON.stringify(first));
+    const placed = [];
+    for (let i = 0; i < 6; i++) {
+      const st = await tourState();
+      placed.push(st && !st.covers && st.inside ? 'ok' : JSON.stringify(st));
+      if (i < 5) await tp.locator('.tour__card').getByRole('button', { name: 'Next' }).click();
+    }
+    check('tour: every step sits beside its target inside the window without covering it', placed.every((x) => x === 'ok'), placed.join(' '));
+    check('tour: the last step says Done', (await tp.locator('.tour__card').getByRole('button', { name: 'Done' }).count()) === 1);
+    await tp.emulateMedia({ media: 'print' });
+    check('tour: print hides the tour', !(await tp.locator('.tour__card').isVisible()) && !(await tp.locator('.tour__ring').isVisible()));
+    await tp.emulateMedia({ media: 'screen' });
+    // Typing stays possible while the tour is open.
+    await tp.locator('.tour__card').getByRole('button', { name: 'Back' }).click();
+    await openTab(tp, 'Poster');
+    await tp.fill(TITLE, 'Typed during the tour');
+    await tp.keyboard.type('!');
+    check('tour: typing in the sidebar works while the tour is open', (await tp.inputValue(TITLE)) === 'Typed during the tour!' && (await tp.locator('.tour__card').count()) === 1);
+    await tp.locator('.tour__card').getByRole('button', { name: 'Skip tour' }).click();
+    const skipped = await tp.evaluate(() => ({ tour: document.querySelectorAll('.tour').length, stored: localStorage.getItem('yearwall:ui:tour') }));
+    check('tour: Skip hides it and remembers it', skipped.tour === 0 && skipped.stored === 'done', JSON.stringify(skipped));
+    await tp.reload();
+    await tp.waitForSelector('.poster');
+    await tp.waitForTimeout(300);
+    check('tour: a reload shows no tour', (await tp.locator('.tour').count()) === 0);
+    await tp.getByRole('button', { name: 'Tour', exact: true }).click();
+    const replay = await tourState();
+    check('tour: the Tour button shows it again from step 1', replay?.step === 'Step 1 of 6' && replay.label === 'Welcome', JSON.stringify(replay));
+    await tp.locator('.tour__card').getByRole('button', { name: 'Next' }).click();
+    await tp.keyboard.press('Escape');
+    const escaped = await tp.evaluate(() => ({ tour: document.querySelectorAll('.tour').length, focus: document.activeElement?.textContent }));
+    check('tour: Escape skips it and focus returns to the Tour button', escaped.tour === 0 && escaped.focus === 'Tour', JSON.stringify(escaped));
+    // Escape with the day popover open closes the popover first; the tour stays.
+    await tp.getByRole('button', { name: 'Tour', exact: true }).click();
+    await tp.locator('.sheet-stage .year-grid__cell[data-date]').first().click();
+    await tp.waitForSelector('.day-popover');
+    await tp.keyboard.press('Escape');
+    const layered = await tp.evaluate(() => ({ popover: document.querySelectorAll('.day-popover').length, tour: document.querySelectorAll('.tour').length }));
+    check('tour: Escape in the day popover closes only the popover', layered.popover === 0 && layered.tour === 1, JSON.stringify(layered));
+    await tp.screenshot({ path: `${OUT}/p5c-tour-replay.png` });
+    await fresh.close();
+
+    const narrowCtx = await browser.newContext({ viewport: { width: 650, height: 900 } });
+    const narrow = await narrowCtx.newPage();
+    await narrow.goto(URL);
+    await narrow.waitForSelector('.poster');
+    await narrow.waitForTimeout(300);
+    check('tour: a window narrower than 700px shows no tour and hides the Tour button', (await narrow.locator('.tour').count()) === 0 && !(await narrow.locator('.editor__tour').isVisible()));
+    await narrowCtx.close();
+
+    const displayCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const display = await displayCtx.newPage();
+    await display.goto(`${URL}?mode=display`);
+    await display.waitForSelector('.display__poster');
+    await display.waitForTimeout(300);
+    check('tour: display mode never shows the tour', (await display.locator('.tour').count()) === 0);
+    await displayCtx.close();
   }
 
   check('no page errors', errors.length === 0, errors.join('; '));

@@ -1,9 +1,9 @@
 import { todayIso } from '../core/dates';
 import { MAX_YEAR, MIN_YEAR, createDefaultDocument, type CalendarDocument } from '../model/document';
+import { sheetPaper } from '../render/ground';
 import { renderPoster } from '../render/poster';
 import { DOC_PREFIX } from '../storage/local-storage';
 import type { Storage } from '../storage/storage';
-import { themeVars } from '../themes/theme';
 
 export const CURSOR_IDLE_MS = 3000;
 const WAKE_EVENTS = ['mousemove', 'touchstart', 'keydown'] as const;
@@ -82,7 +82,7 @@ export function startDisplay(
     shownDay = todayIso(now());
     const poster = renderPoster(plain, shownDay);
     poster.classList.add('poster--capture', 'display__poster');
-    screen.style.background = themeVars(plain.theme)['--color-paper'] ?? '#ffffff';
+    screen.style.background = sheetPaper(plain);
     screen.replaceChildren(poster);
     fit(poster);
   }

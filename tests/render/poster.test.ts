@@ -6,6 +6,8 @@ import { buildWeekSegments } from '../../src/core/week-grid';
 import { paperScale } from '../../src/core/paper';
 import { chooseSegments, chromeMm, fittedCell, headerOf, renderPoster } from '../../src/render/poster';
 import { weekGridShape } from '../../src/render/week-grid';
+import { sheetPaper } from '../../src/render/ground';
+import { PRESETS, themeVars } from '../../src/themes/theme';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 
@@ -23,7 +25,7 @@ describe('label column and row follow the month label scale', () => {
   });
 
   const track = (preset: 'paper' | 'ochre' | 'spectrum', over: Partial<typeof doc.poster>, grid: 'months' | 'weeks' = 'months') => {
-    const d = { ...doc, poster: { ...doc.poster, ...over }, layout: { ...doc.layout, grid }, theme: { preset, overrides: {}, monthColors: false } };
+    const d = { ...doc, poster: { ...doc.poster, ...over }, layout: { ...doc.layout, grid }, theme: { preset, overrides: {}, monthColors: false, title: { style: 'classic' as const, align: 'left' as const } } };
     const poster = renderPoster(d, '2027-03-04');
     return { col: parseFloat(poster.style.getPropertyValue('--label-col-w')), row: parseFloat(poster.style.getPropertyValue('--label-row-h')) };
   };
@@ -51,22 +53,22 @@ describe('label column and row follow the month label scale', () => {
 });
 
 describe('renderPoster', () => {
-  it('renders 12 x 31 cells for landscape', () => {
+  it('renders 12 x 37 weekday-aligned cells for landscape', () => {
     const poster = renderPoster(doc, '2027-03-04');
     expect(poster.classList.contains('poster')).toBe(true);
-    expect(poster.querySelectorAll('.year-grid__cell')).toHaveLength(12 * 31);
-    expect(poster.querySelectorAll('.year-grid__label')).toHaveLength(12 + 31);
+    expect(poster.querySelectorAll('.year-grid__cell')).toHaveLength(12 * 37);
+    expect(poster.querySelectorAll('.year-grid__label')).toHaveLength(12 + 37);
     expect(poster.style.getPropertyValue('--page-w')).toBe('841mm');
     expect(poster.style.getPropertyValue('--page-h')).toBe('594mm');
     expect(poster.style.getPropertyValue('--cell-w')).toMatch(/mm$/);
     expect(poster.style.getPropertyValue('--cell-h')).toMatch(/mm$/);
   });
 
-  it('renders 31 x 12 cells for portrait', () => {
+  it('renders 37 x 12 cells for portrait', () => {
     const portrait = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
     const poster = renderPoster(portrait, '2027-03-04');
-    expect(poster.querySelectorAll('.year-grid__cell')).toHaveLength(31 * 12);
-    expect(poster.querySelectorAll('.year-grid__label')).toHaveLength(31 + 12);
+    expect(poster.querySelectorAll('.year-grid__cell')).toHaveLength(37 * 12);
+    expect(poster.querySelectorAll('.year-grid__label')).toHaveLength(37 + 12);
     expect(poster.style.getPropertyValue('--page-w')).toBe('594mm');
   });
 
@@ -75,9 +77,13 @@ describe('renderPoster', () => {
     const sat = poster.querySelector('[data-date="2027-01-02"]');
     expect(sat?.classList.contains('year-grid__cell--weekend')).toBe(true);
     expect(sat?.querySelector('.year-grid__day')?.textContent).toBe('2');
-    expect(sat?.querySelector('.year-grid__weekday')?.textContent).toBe('S');
+    expect(sat?.querySelector('.year-grid__weekday')).toBeNull();
     const empty = poster.querySelectorAll('.year-grid__cell--empty');
-    expect(empty.length).toBe(12 * 31 - 365);
+    expect(empty.length).toBe(12 * 37 - 365);
+    // The weekday header: Saturday and Sunday columns are shaded like their cells.
+    const head = [...poster.querySelectorAll('.year-grid__label--column')];
+    expect(head.slice(0, 7).map((n) => n.textContent)).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+    expect(head.filter((n) => n.classList.contains('year-grid__label--weekend'))).toHaveLength(10);
     expect(empty[0]?.hasAttribute('data-date')).toBe(false);
     expect(poster.querySelectorAll('.year-grid__cell--today')).toHaveLength(1);
     expect(poster.querySelector('[data-date="2027-03-04"]')?.classList.contains('year-grid__cell--today')).toBe(true);
@@ -149,7 +155,7 @@ describe('renderPoster', () => {
         marginMm: 15,
         headerMm: headerOf(portrait).headerMm,
         columns: 12,
-        rows: 31,
+        rows: 37,
         gutterMm: 0,
         labelColumnMm: 20,
         labelRowMm: 8,
@@ -157,9 +163,9 @@ describe('renderPoster', () => {
       });
     };
 
-    it('lists day labels as rows and month labels as columns in order', () => {
+    it('lists weekday labels as rows and month labels as columns in order', () => {
       const poster = renderPoster(portrait, '2027-03-04');
-      expect(labels(poster, 'row')).toEqual(Array.from({ length: 31 }, (_, i) => String(i + 1)));
+      expect(labels(poster, 'row')).toEqual(Array.from({ length: 37 }, (_, i) => 'MTWTFSS'[i % 7]));
       expect(labels(poster, 'column')).toEqual(MONTH_SHORT);
       expect(labels(poster, 'column')[0]).toBe('Jan');
       expect(labels(poster, 'column')[11]).toBe('Dec');
@@ -169,7 +175,7 @@ describe('renderPoster', () => {
       const poster = renderPoster(portrait, '2027-03-04');
       expect(poster.querySelector('[data-date="2027-01-02"]')?.classList.contains('year-grid__cell--weekend')).toBe(true);
       const empty = poster.querySelectorAll('.year-grid__cell--empty');
-      expect(empty).toHaveLength(7);
+      expect(empty).toHaveLength(12 * 37 - 365);
       expect(Array.from(empty).every((n) => !n.hasAttribute('data-date'))).toBe(true);
       expect(poster.querySelectorAll('.year-grid__cell--today')).toHaveLength(1);
       expect(poster.querySelector('[data-date="2027-03-04"]')?.classList.contains('year-grid__cell--today')).toBe(true);
@@ -287,6 +293,49 @@ describe('renderPoster layouts', () => {
     });
   });
 
+  describe('colour per month', () => {
+    const coloured = { ...doc, theme: { ...doc.theme, preset: 'paper' as const, monthColors: true, title: { style: 'classic' as const, align: 'left' as const } } };
+    const march = { ...coloured, poster: { ...coloured.poster, period: { kind: 'month' as const, index: 3 } } };
+
+    it('a month sheet takes its month colour as the whole sheet ground', () => {
+      const poster = renderPoster(march, '2027-03-04');
+      expect(poster.classList.contains('month-ground--sheet')).toBe(true);
+      expect(poster.style.getPropertyValue('--ground')).toBe('var(--month-3)');
+    });
+
+    it('its cells and labels do not repeat the ground', () => {
+      const poster = renderPoster(march, '2027-03-04');
+      expect(poster.querySelectorAll('[data-date]')).toHaveLength(31);
+      expect(poster.querySelectorAll('.month-ground')).toHaveLength(0);
+    });
+
+    it('a year poster is unchanged: no sheet ground, every day cell on its month colour', () => {
+      const poster = renderPoster(coloured, '2027-03-04');
+      expect(poster.classList.contains('month-ground--sheet')).toBe(false);
+      expect(poster.style.getPropertyValue('--ground')).toBe('');
+      const cells = [...poster.querySelectorAll<HTMLElement>('[data-date]')];
+      expect(cells.length).toBe(365);
+      expect(cells.every((c) => c.classList.contains('month-ground'))).toBe(true);
+    });
+
+    it('a quarter bands each month label in its colour', () => {
+      for (const grid of ['months', 'weeks'] as const) {
+        const q1 = { ...coloured, layout: { ...coloured.layout, grid }, poster: { ...coloured.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
+        const poster = renderPoster(q1, '2027-03-04');
+        const labels = [...poster.querySelectorAll<HTMLElement>('.year-grid__label--row, .year-grid__label--column, .week-grid__rail')].filter((l) => l.textContent !== '' || l.classList.contains('week-grid__rail'));
+        const months = new Set(labels.filter((l) => l.classList.contains('month-ground')).map((l) => l.style.getPropertyValue('--ground')));
+        expect(months, grid).toEqual(new Set(['var(--month-1)', 'var(--month-2)', 'var(--month-3)']));
+      }
+    });
+
+    it('the sheet paper (PNG and display ground) is the month colour on a month sheet, the theme paper otherwise', () => {
+      expect(sheetPaper(march)).toBe(PRESETS.paper.months[2]);
+      expect(sheetPaper(march)).toBe(themeVars(march.theme)['--month-3']);
+      expect(sheetPaper(coloured)).toBe(PRESETS.paper.vars['--color-paper']);
+      expect(sheetPaper({ ...march, theme: { ...march.theme, monthColors: false, title: { style: 'classic' as const, align: 'left' as const } } })).toBe(PRESETS.paper.vars['--color-paper']);
+    });
+  });
+
   it('labels every non-year period', () => {
     const q2 = { ...doc, poster: { ...doc.poster, period: { kind: 'quarter' as const, index: 2 as const } } };
     expect(renderPoster(q2, '2027-03-04').querySelector('.poster__period')?.textContent).toBe('Q2 (Apr – Jun)');
@@ -294,7 +343,7 @@ describe('renderPoster layouts', () => {
 
   it('month rows show only the period months', () => {
     const q1 = { ...doc, poster: { ...doc.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
-    expect(renderPoster(q1, '2027-03-04').querySelectorAll('.year-grid__cell')).toHaveLength(3 * 31);
+    expect(renderPoster(q1, '2027-03-04').querySelectorAll('.year-grid__cell')).toHaveLength(3 * 35);
   });
 });
 
@@ -331,7 +380,7 @@ describe('renderPoster paper scale', () => {
 
   it('gives A4 cells that fit the page', () => {
     const a4 = on('A4');
-    expect(mm(a4, '--cell-w') * 31 + mm(a4, '--label-col-w')).toBeLessThanOrEqual(297 - 2 * doc.poster.marginMm);
+    expect(mm(a4, '--cell-w') * 37 + mm(a4, '--label-col-w')).toBeLessThanOrEqual(297 - 2 * doc.poster.marginMm);
   });
 
   it('with bleed, a bleed box covers trim + bleed inside the sheet; marks come after it', () => {
@@ -378,8 +427,8 @@ describe('renderPoster theme', () => {
 });
 
 describe('renderPoster month colours', () => {
-  const on = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, theme: { ...doc.theme, monthColors: true } };
-  const off = { ...on, theme: { ...on.theme, monthColors: false } };
+  const on = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, theme: { ...doc.theme, monthColors: true, title: { style: 'classic' as const, align: 'left' as const } } };
+  const off = { ...on, theme: { ...on.theme, monthColors: false, title: { style: 'classic' as const, align: 'left' as const } } };
 
   it('has no header band: the header carries no background of its own', () => {
     const poster = renderPoster(on, '2027-03-04');
@@ -399,7 +448,7 @@ describe('renderPoster month colours', () => {
   });
 
   it('month rows: the cells and the month label take the month; the day labels stay on paper', () => {
-    const rows = { ...doc, theme: { ...doc.theme, monthColors: true } };
+    const rows = { ...doc, theme: { ...doc.theme, monthColors: true, title: { style: 'classic' as const, align: 'left' as const } } };
     const poster = renderPoster(rows, '2027-03-04');
     expect(poster.querySelector<HTMLElement>('.year-grid__cell[data-date="2027-02-10"]')?.style.getPropertyValue('--ground')).toBe('var(--month-2)');
     const label = [...poster.querySelectorAll<HTMLElement>('.year-grid__label--row')][1];
@@ -412,5 +461,69 @@ describe('renderPoster month colours', () => {
   it('marks month names so the label scale applies in both grids', () => {
     expect(renderPoster(doc, '2027-03-04').querySelectorAll('.year-grid__label--month')).toHaveLength(12);
     expect(renderPoster(off, '2027-03-04').querySelector('.week-grid__rail-label')).not.toBeNull();
+  });
+});
+
+describe('title styles and placement', () => {
+  const styled = (style: 'classic' | 'condensed' | 'light' | 'serif' | 'rounded', align: 'left' | 'center', poster: Partial<typeof doc.poster> = {}) => ({
+    ...doc,
+    poster: { ...doc.poster, ...poster },
+    theme: { ...doc.theme, title: { style, align } },
+  });
+  const quarter = { period: { kind: 'quarter' as const, index: 1 as const } };
+  const march = { period: { kind: 'month' as const, index: 3 } };
+
+  it('marks the poster with the style and the centred placement', () => {
+    const poster = renderPoster(styled('condensed', 'center'), '2027-03-04');
+    expect(poster.dataset['titleStyle']).toBe('condensed');
+    expect(poster.classList.contains('poster--title-center')).toBe(true);
+    expect(poster.style.getPropertyValue('--title-font')).toMatch(/^'Oswald'/);
+    expect(poster.style.getPropertyValue('--title-transform')).toBe('uppercase');
+    const left = renderPoster(styled('classic', 'left'), '2027-03-04');
+    expect(left.dataset['titleStyle']).toBe('classic');
+    expect(left.classList.contains('poster--title-center')).toBe(false);
+    expect(left.style.getPropertyValue('--title-font')).toBe('');
+  });
+
+  it('reserves no side width when centred: the title gets the full width', () => {
+    const full = pageSize(doc.poster.paper, doc.poster.orientation).widthMm - 2 * doc.poster.marginMm;
+    expect(headerOf(styled('classic', 'center', quarter)).titleWidthMm).toBe(full);
+    expect(headerOf(styled('classic', 'center', march)).titleWidthMm).toBe(full);
+    expect(headerOf(styled('classic', 'left', quarter)).titleWidthMm).toBeLessThan(full);
+    expect(headerOf(styled('classic', 'left', march)).titleWidthMm).toBeLessThan(full);
+  });
+
+  it('grows the header by one period line when centred with a label, not for a year', () => {
+    const scale = paperScale(doc.poster.paper, doc.poster.orientation);
+    const left = headerOf(styled('classic', 'left', quarter));
+    const centred = headerOf(styled('classic', 'center', quarter));
+    expect(centred.titleMm).toBe(left.titleMm);
+    expect(centred.headerMm).toBeCloseTo(left.headerMm + Math.max(9, 26 * scale) + 2 * scale, 1);
+    const month = headerOf(styled('classic', 'center', march));
+    expect(month.headerMm).toBeCloseTo(headerOf(styled('classic', 'left', march)).headerMm + month.titleMm + 2 * scale, 1);
+    expect(headerOf(styled('classic', 'center')).headerMm).toBe(headerOf(styled('classic', 'left')).headerMm);
+  });
+
+  it('puts the period label after the headline, inside the header', () => {
+    const header = renderPoster(styled('serif', 'center', quarter), '2027-03-04').querySelector('.poster__header');
+    expect([...(header?.children ?? [])].map((n) => n.className)).toEqual(['poster__headline', 'poster__period']);
+  });
+
+  it('fits the title with the style width factor', () => {
+    const title = 'A'.repeat(110);
+    expect(headerOf({ ...styled('condensed', 'left'), title }).titleMm).toBeGreaterThan(headerOf({ ...styled('rounded', 'left'), title }).titleMm);
+    const a4 = { ...styled('rounded', 'left', { paper: 'A4', orientation: 'portrait' }), title: 'A'.repeat(30) };
+    const { titleMm, titleWidthMm } = headerOf(a4);
+    expect(30 * titleMm * 0.75).toBeLessThanOrEqual(2 * titleWidthMm);
+  });
+
+  it('counts an all-caps Serif title at the capitals width: 60 capitals on an A1 month sheet take two lines', () => {
+    const caps = { ...styled('serif', 'center', march), title: 'A'.repeat(60) };
+    const mixed = { ...caps, title: 'a'.repeat(60) };
+    const scale = paperScale(doc.poster.paper, doc.poster.orientation);
+    const { titleMm, titleWidthMm, headerMm } = headerOf(caps);
+    expect(60 * titleMm * 0.72).toBeGreaterThan(titleWidthMm); // two lines at the capitals width
+    expect(headerMm).toBeCloseTo(2 * titleMm + Math.max(2.4, 6 * scale) * 1.2 + titleMm + 2 * scale + Math.max(3, 6 * scale), 1);
+    expect(headerOf(mixed).headerMm).toBeLessThan(headerMm);
   });
 });

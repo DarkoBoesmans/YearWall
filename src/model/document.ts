@@ -9,17 +9,22 @@ import { emptyHabitLog, parseHabitLog, type HabitLog } from './habits';
 import { defaultPlan, parsePlan, type YearPlan } from './plan';
 import { parseTodos, type Todo } from './todos';
 
-export const DOCUMENT_VERSION = 6;
+export const DOCUMENT_VERSION = 7;
 
 export type GridKind = 'months' | 'weeks';
 export interface Bleed { enabled: boolean; mm: number }
 export const MAX_BLEED_MM = 10;
 
 export interface Category { id: string; name: string; color: string }
+/** A birthday's person; `last` is optional. */
+export interface Person { first: string; last?: string }
+/** `HH:MM`, 24 h. */
+export const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 export type CalendarEvent =
-  | { id: string; kind: 'day'; title: string; categoryId: string; date: IsoDate }
-  | { id: string; kind: 'range'; title: string; categoryId: string; start: IsoDate; end: IsoDate }
-  | { id: string; kind: 'yearly'; title: string; categoryId: string; month: number; day: number; sinceYear?: number };
+  | { id: string; kind: 'day'; title: string; categoryId: string; date: IsoDate; time?: string; location?: string }
+  | { id: string; kind: 'range'; title: string; categoryId: string; start: IsoDate; end: IsoDate; location?: string }
+  /** `sinceYear` is the birth year (or the first year) when known. */
+  | { id: string; kind: 'yearly'; title: string; categoryId: string; month: number; day: number; sinceYear?: number; person?: Person };
 export interface IcalSource {
   id: string;
   name: string;
@@ -87,7 +92,7 @@ export function createDefaultDocument(year: number, now: Date = new Date()): Cal
     theme: defaultTheme(),
     categories: structuredClone(DEFAULT_CATEGORIES),
     events: [],
-    sources: { publicHolidays: true, schoolHolidays: { enabled: true, community: 'BE-NL' }, ical: [] },
+    sources: { publicHolidays: true, schoolHolidays: { enabled: false, community: 'BE-NL' }, ical: [] },
     plan: defaultPlan(),
     habitLog: emptyHabitLog(),
     todos: [],
@@ -154,16 +159,37 @@ function parseCategories(value: unknown, fallback: Category[]): Category[] {
   return result;
 }
 
+/** A trimmed, non-empty string, or undefined. */
+function optionalText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim();
+  return text === '' ? undefined : text;
+}
+
+function parsePerson(value: unknown): Person | undefined {
+  if (!isObject(value)) return undefined;
+  const first = optionalText(value.first);
+  if (first === undefined) return undefined;
+  const last = optionalText(value.last);
+  return last === undefined ? { first } : { first, last };
+}
+
 function parseEvent(e: unknown, categoryIds: Set<string>): CalendarEvent | undefined {
   if (!isObject(e) || typeof e.id !== 'string' || e.id === '' || typeof e.title !== 'string') return undefined;
   const title = e.title.trim();
   if (title === '') return undefined;
   const categoryId = typeof e.categoryId === 'string' && categoryIds.has(e.categoryId) ? e.categoryId : FALLBACK_CATEGORY;
   const base = { id: e.id, title, categoryId };
-  if (e.kind === 'day') return isRealDate(e.date) ? { ...base, kind: 'day', date: e.date } : undefined;
+  const location = optionalText(e.location);
+  const where = location === undefined ? {} : { location };
+  if (e.kind === 'day') {
+    if (!isRealDate(e.date)) return undefined;
+    const time = typeof e.time === 'string' && TIME_PATTERN.test(e.time) ? { time: e.time } : {};
+    return { ...base, kind: 'day', date: e.date, ...time, ...where };
+  }
   if (e.kind === 'range') {
     if (!isRealDate(e.start) || !isRealDate(e.end) || e.end < e.start) return undefined;
-    return { ...base, kind: 'range', start: e.start, end: e.end };
+    return { ...base, kind: 'range', start: e.start, end: e.end, ...where };
   }
   if (e.kind === 'yearly') {
     const { month, day, sinceYear } = e;
@@ -172,7 +198,8 @@ function parseEvent(e: unknown, categoryIds: Set<string>): CalendarEvent | undef
     const d = day as number;
     if (m < 1 || m > 12 || d < 1 || d > daysInMonth(2000, m)) return undefined;
     const valid = Number.isInteger(sinceYear) && (sinceYear as number) >= MIN_YEAR && (sinceYear as number) <= MAX_YEAR;
-    return { ...base, kind: 'yearly', month: m, day: d, ...(valid ? { sinceYear: sinceYear as number } : {}) };
+    const person = parsePerson(e.person);
+    return { ...base, kind: 'yearly', month: m, day: d, ...(valid ? { sinceYear: sinceYear as number } : {}), ...(person ? { person } : {}) };
   }
   return undefined;
 }

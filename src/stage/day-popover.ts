@@ -1,6 +1,7 @@
 import type { IsoDate } from '../core/dates';
 import type { DocUpdate } from '../editor/editor';
 import { choiceGroup } from '../editor/choice';
+import { entryFields } from '../editor/entry-fields';
 import type { CalendarDocument } from '../model/document';
 import { addEntry, formatDay, itemsOn, removeItem, type EntryKind } from '../model/entries';
 import { newId } from '../model/id';
@@ -23,6 +24,12 @@ export interface DayPopoverHandle {
 
 /** Space (px) between the cell and the popover, and between the popover and the stage's visible edge. */
 const GAP = 8;
+/** Pointer travel (px) from which a press on the stage is a pan, not a click. */
+export const DRAG_THRESHOLD_PX = 4;
+
+/** At this width and below the popover is a bottom sheet (see _day-popover.css): CSS places it. */
+const SHEET_QUERY = '(max-width: 600px)';
+const isSheet = () => typeof window.matchMedia === 'function' && window.matchMedia(SHEET_QUERY).matches;
 
 const CELL = (date: IsoDate) => `.year-grid__cell[data-date="${date}"], .week-grid__cell[data-date="${date}"]`;
 
@@ -52,6 +59,8 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
   const empty = el('p', 'day-popover__empty', 'Nothing on this day yet.');
 
   const form = el('div', 'day-popover__form');
+  /** Set while arrow keys move through the Type radios, so focus stays on the radios. */
+  let arrowing = false;
   const type = choiceGroup<EntryKind>(
     'dayType',
     'Type',
@@ -62,31 +71,26 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
       { value: 'todo', label: 'To-do' },
     ],
     'event',
-    () => syncType(),
+    () => {
+      syncType();
+      if (!arrowing) fields.first().focus();
+    },
   );
-  const field = (text: string, control: HTMLInputElement) => {
-    const wrap = el('label', 'editor__field');
-    wrap.append(el('span', 'editor__label', text), control);
-    return wrap;
-  };
-  const title = el('input', 'editor__input');
-  title.name = 'dayTitle';
-  title.type = 'text';
-  const until = el('input', 'editor__input');
-  until.name = 'dayUntil';
-  until.type = 'date';
-  until.min = date;
-  until.value = date;
-  const untilField = field('Until', until);
+  type.root.addEventListener('keydown', (e) => {
+    arrowing = e.key.startsWith('Arrow');
+  });
+  type.root.addEventListener('pointerdown', () => {
+    arrowing = false;
+  });
+  const fields = entryFields({ prefix: 'day', day: date, year: () => deps.doc().year });
   const error = el('p', 'day-popover__error');
   error.setAttribute('role', 'alert');
   const add = button('Add', 'editor__button day-popover__add');
-  form.append(type.root, field('Title', title), untilField, error, add);
+  form.append(type.root, fields.root, error, add);
   root.append(heading, list, empty, form);
 
   const syncType = () => {
-    untilField.hidden = type.value !== 'vacation';
-    if (until.value === '' || until.value < date) until.value = date;
+    fields.kind = type.value;
     error.textContent = '';
   };
 
@@ -98,11 +102,11 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
         const row = el('li', 'day-popover__item');
         row.append(el('span', 'day-popover__label', item.label));
         if (item.removable) {
-          const remove = button('Remove', 'editor__button editor__button--quiet day-popover__remove', `Remove ${item.label}`);
+          const remove = button('Remove', 'editor__button editor__button--quiet day-popover__remove', `Remove ${item.title}`);
           remove.addEventListener('click', () => {
             deps.emit((d) => removeItem(d, item));
             renderList();
-            title.focus();
+            fields.first().focus();
           });
           row.append(remove);
         }
@@ -112,25 +116,24 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
   };
 
   const submit = () => {
-    const kind = type.value;
-    const name = title.value.trim();
-    if (name === '') error.textContent = 'Add a title.';
-    else if (kind === 'vacation' && (until.value === '' || until.value < date)) error.textContent = '"Until" must be on or after this day.';
-    else error.textContent = '';
-    if (error.textContent !== '') return;
+    const result = fields.read();
+    if ('problems' in result) {
+      error.textContent = result.problems.join(' ');
+      return;
+    }
+    error.textContent = '';
     const id = newId();
-    const input = { kind, title: name, date, ...(kind === 'vacation' ? { until: until.value } : {}) };
-    title.value = '';
-    until.value = date;
-    deps.emit((d) => addEntry(d, input, id));
+    fields.reset();
+    deps.emit((d) => addEntry(d, result.input, id));
     renderList();
-    title.focus();
+    fields.first().focus();
   };
   add.addEventListener('click', submit);
-  title.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
+  // Enter in any field submits once the required fields are filled.
+  fields.root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return;
     e.preventDefault();
-    submit();
+    if (fields.ready()) submit();
   });
 
   let open = true;
@@ -148,20 +151,42 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
     if (hadFocus) deps.returnFocus.focus({ preventScroll: true });
     deps.onClose?.();
   };
+  /** Escape closes only from inside the popover or the stage; the sidebar keeps its own Escape. */
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
+    // The popover lives inside the stage. Clicking its non-focusable text blurs the field, so the target is then the body.
+    if (!(e.target instanceof Node) || !(stage.contains(e.target) || e.target === document.body)) return;
     e.preventDefault();
     close();
   };
-  /** A press outside closes; a day cell is left to the stage's click handler (same day closes, another day moves). */
+  /**
+   * A press outside closes; a day cell is left to the stage's click handler (same day closes, another day moves).
+   * A press on the stage closes only when released without a drag, so a pan keeps the popover open.
+   */
   const onPointer = (e: PointerEvent) => {
     const target = e.target instanceof Node ? e.target : null;
     if (target && root.contains(target)) return;
-    if (target instanceof Element && stage.contains(target) && target.closest('.year-grid__cell[data-date], .week-grid__cell[data-date]')) return;
+    if (target instanceof Element && stage.contains(target)) {
+      if (target.closest('.year-grid__cell[data-date], .week-grid__cell[data-date]')) return;
+      const { clientX, clientY } = e;
+      const onUp = (up: PointerEvent) => {
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (up.type === 'pointerup' && Math.hypot(up.clientX - clientX, up.clientY - clientY) < DRAG_THRESHOLD_PX) close();
+      };
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+      return;
+    }
     close();
   };
 
   const place = (target: HTMLElement) => {
+    if (isSheet()) {
+      root.style.removeProperty('left');
+      root.style.removeProperty('top');
+      return;
+    }
     const box = stage.getBoundingClientRect();
     const r = target.getBoundingClientRect();
     // Stage content coordinates: what `left` / `top` of an absolute child of the scrolled stage mean.
@@ -204,7 +229,7 @@ export function openDayPopover(stage: HTMLElement, date: IsoDate, deps: DayPopov
   if (open) {
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPointer, true);
-    title.focus({ preventScroll: true });
+    fields.first().focus({ preventScroll: true });
   }
   return { reposition, close };
 }

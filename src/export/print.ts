@@ -1,5 +1,6 @@
 import { sheetSize } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
+import { fontsReady } from './fonts';
 
 const STYLE_ID = 'yearwall-page';
 
@@ -20,8 +21,9 @@ export function applyPageRule(doc: CalendarDocument, target: Document = document
   style.textContent = pageRule(doc);
 }
 
-/** Makes sure the @page rule is current, then opens the browser print dialog. */
-export function printPoster(doc: CalendarDocument, win: Window = window): void {
+/** Makes sure the @page rule is current and the fonts are in, then opens the browser print dialog. */
+export async function printPoster(doc: CalendarDocument, win: Window = window): Promise<void> {
   applyPageRule(doc, win.document);
+  await fontsReady(doc, win);
   win.print();
 }

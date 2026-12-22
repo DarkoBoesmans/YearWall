@@ -21,6 +21,23 @@ describe('renderSheetSet', () => {
     expect(items[2]?.querySelector('.poster__period')?.textContent).toContain('March');
   });
 
+  it('marks the set as a colour wall when Colour per month is on, so no sheet is dimmed', () => {
+    expect(renderSheetSet(monthDoc(3), '2027-01-01').classList.contains('sheet-set--wall')).toBe(false);
+    const coloured = monthDoc(3);
+    coloured.theme = { ...coloured.theme, monthColors: true };
+    expect(renderSheetSet(coloured, '2027-01-01').classList.contains('sheet-set--wall')).toBe(true);
+  });
+
+  it('makes the current sheet focusable by script only, so focus can land on it after a choice', () => {
+    const set = renderSheetSet(monthDoc(3), '2027-01-01');
+    document.body.append(set);
+    const current = set.querySelector<HTMLElement>('.sheet-set__item--current');
+    expect(current?.getAttribute('tabindex')).toBe('-1');
+    current?.focus();
+    expect(document.activeElement).toBe(current);
+    set.remove();
+  });
+
   it('makes the other sheets buttons that name their period, with an inert poster', () => {
     const set = renderSheetSet(monthDoc(3), '2027-01-01');
     const [jan, , mar] = set.querySelectorAll<HTMLElement>('.sheet-set__item');

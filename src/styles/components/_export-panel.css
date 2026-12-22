@@ -5,11 +5,14 @@
   max-width: 10rem;
 }
 
-.export-panel__bleed input:disabled {
-  color: var(--color-ink-muted);
-  background: transparent;
-  border-style: dashed;
-  cursor: not-allowed;
+.export-panel__bleed-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.export-panel [hidden] {
+  display: none;
 }
 
 .export-panel__print-set {

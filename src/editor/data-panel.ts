@@ -1,15 +1,15 @@
 import { daysInMonth, toIsoDate, type IsoDate } from '../core/dates';
 import {
+  DEFAULT_CATEGORIES,
   EVENT_COLOR,
   FALLBACK_CATEGORY,
-  MAX_YEAR,
-  MIN_YEAR,
   removeCategory,
   type CalendarDocument,
   type CalendarEvent,
 } from '../model/document';
 import { newId } from '../model/id';
-import { addEntry, type EntryInput, type EntryKind } from '../model/entries';
+import { addEntry, eventDetails, type EntryInput, type EntryKind } from '../model/entries';
+import { entryFields } from './entry-fields';
 import { removeTodo, toggleTodo } from '../model/todos';
 import { choiceGroup } from './choice';
 import { mountSourcesPanel } from './sources-panel';
@@ -22,6 +22,9 @@ import {
 } from '../sources/school-holidays';
 
 const NEW_CATEGORY_NAME = 'New category';
+const BUILT_IN = new Set(DEFAULT_CATEGORIES.map((c) => c.id));
+/** Up to this many options the Event category is a radio group; more need a select. */
+const MAX_CATEGORY_CHOICES = 5;
 const COMMUNITY_LABELS: Record<Community, string> = {
   'BE-NL': 'Flemish',
   'BE-FR': 'French',
@@ -64,7 +67,7 @@ function labelled(label: string, control: HTMLElement): HTMLLabelElement {
 
 function section(title: string): { root: HTMLElement; body: HTMLElement } {
   const root = el('section', 'data-panel__section');
-  const heading = el('h3', 'data-panel__heading', title);
+  const heading = el('h3', 'editor__subheading', title);
   root.append(heading);
   const body = el('div', 'data-panel__body');
   root.append(body);
@@ -119,11 +122,13 @@ function entriesFor(doc: CalendarDocument): Entry[] {
   return entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 }
 
-/** Adds `.data-panel` to `container` (the Content tab panel). Emits `DocUpdate`s touching only events, categories, sources and to-dos. */
+/** Adds `.data-panel` to `container` (the Content tab panel). Emits `DocUpdate`s touching only events, categories, sources and to-dos.
+ *  `blocks` (the Year plan and Notes sections) are placed after To-do; they emit through their own panels. */
 export function mountDataPanel(
   container: HTMLElement,
   doc: CalendarDocument,
   onChange: (update: DocUpdate) => void,
+  blocks: HTMLElement[] = [],
 ): DataPanelHandle {
   let current = structuredClone(doc);
   // `current` only feeds rendering and validation; emitted updates never read it.
@@ -136,6 +141,7 @@ export function mountDataPanel(
 
   // --- Add ---
   const add = section('Add');
+  add.root.dataset['tour'] = 'add'; // the onboarding tour points here
   const type = choiceGroup<EntryKind>(
     'type',
     'Type',
@@ -148,80 +154,74 @@ export function mountDataPanel(
     'event',
     () => syncType(),
   );
-  const title = input('eventTitle', 'text');
-  const titleLabel = el('span', 'editor__label');
-  const titleField = el('label', 'editor__field');
-  titleField.append(titleLabel, title);
-  const date = input('date', 'date');
-  const born = input('bornIn', 'number');
-  born.min = String(MIN_YEAR);
-  born.max = String(MAX_YEAR);
-  born.step = '1';
-  const from = input('from', 'date');
-  const to = input('to', 'date');
-  const category = select('category', []);
-  const dateField = labelled('Date', date);
-  const bornField = labelled('Born in (year, optional)', born);
-  const fromField = labelled('From', from);
-  const toField = labelled('To', to);
-  const categoryField = labelled('Category', category);
+  const fields = entryFields({ prefix: 'event', year: () => current.year });
+  // Event only, and only once the user has made a category of their own: Type already picks the built-in one.
+  const categoryField = el('div', 'data-panel__category');
+  let categoryKey = '';
+  let categoryValue: () => string = () => FALLBACK_CATEGORY;
+  const eventCategories = () => current.categories.filter((c) => c.id === FALLBACK_CATEGORY || !BUILT_IN.has(c.id));
+  const syncCategoryChoice = () => {
+    const options = eventCategories();
+    const key = JSON.stringify(options.map((c) => [c.id, c.name]));
+    if (key === categoryKey) return;
+    categoryKey = key;
+    const previous = categoryValue();
+    const selected = options.some((c) => c.id === previous) ? previous : FALLBACK_CATEGORY;
+    if (options.length <= 1) {
+      categoryField.replaceChildren();
+      categoryValue = () => FALLBACK_CATEGORY;
+    } else if (options.length <= MAX_CATEGORY_CHOICES) {
+      const group = choiceGroup<string>('category', 'Category', options.map((c) => ({ value: c.id, label: c.name })), selected, () => {});
+      categoryField.replaceChildren(group.root);
+      categoryValue = () => group.value;
+    } else {
+      const node = select('category', options.map((c) => [c.id, c.name]));
+      node.value = selected;
+      categoryField.replaceChildren(labelled('Category', node));
+      categoryValue = () => node.value || FALLBACK_CATEGORY;
+    }
+    syncCategoryHidden();
+  };
+  const syncCategoryHidden = () => {
+    categoryField.hidden = kind() !== 'event' || categoryField.childElementCount === 0;
+  };
   const errors = el('p', 'data-panel__error');
   errors.setAttribute('role', 'alert');
   const addButton = button('Add');
 
   const kind = (): EntryKind => type.value;
   const syncType = () => {
-    const k = kind();
-    titleLabel.textContent = k === 'birthday' ? 'Name' : 'Title';
-    dateField.hidden = k === 'vacation';
-    bornField.hidden = k !== 'birthday';
-    fromField.hidden = toField.hidden = k !== 'vacation';
-    categoryField.hidden = k !== 'event';
+    fields.kind = kind();
+    syncCategoryHidden();
     errors.textContent = '';
   };
 
   const submit = () => {
     const k = kind();
-    const name = title.value.trim();
-    const problems: string[] = [];
-    const inYear = `Pick a date in ${current.year}.`;
-    if (k === 'vacation') {
-      if (from.value === '' || to.value === '') problems.push('Pick a date.');
-      else if (to.value < from.value) problems.push('"To" must be on or after "From".');
-      else if (from.value > `${current.year}-12-31` || to.value < `${current.year}-01-01`) problems.push(inYear);
-    } else if (date.value === '') problems.push('Pick a date.');
-    else if ((k === 'event' || k === 'todo') && !date.value.startsWith(`${current.year}-`)) problems.push(inYear);
-    if (name === '') problems.push('Add a name.');
-    errors.textContent = problems.join(' ');
-    if (problems.length > 0) return;
-
+    const result = fields.read();
+    if ('problems' in result) {
+      errors.textContent = result.problems.join(' ');
+      return;
+    }
+    errors.textContent = '';
     const id = newId();
-    const bornYear = Number(born.value);
-    const explicit = k === 'birthday' && born.value.trim() !== '' && Number.isInteger(bornYear) && bornYear >= MIN_YEAR && bornYear <= MAX_YEAR;
-    const entry: EntryInput =
-      k === 'vacation'
-        ? { kind: k, title: name, date: from.value, until: to.value }
-        : { kind: k, title: name, date: date.value, ...(k === 'event' ? { categoryId: category.value || FALLBACK_CATEGORY } : {}), ...(explicit ? { sinceYear: bornYear } : {}) };
-    title.value = '';
-    date.value = '';
-    born.value = '';
-    from.value = '';
-    to.value = '';
+    const entry: EntryInput = k === 'event' ? { ...result.input, categoryId: categoryValue() } : result.input;
+    fields.reset();
     emit((d) => addEntry(d, entry, id));
     if (k === 'todo') renderTodos();
     else renderList();
   };
   addButton.addEventListener('click', submit);
-  // Enter in an Add field adds the entry instead of submitting the editor form.
-  for (const field of [type.root, title, date, born, from, to, category]) {
+  // Enter in an Add field adds the entry (once the required fields are filled) instead of submitting the editor form.
+  for (const field of [type.root, fields.root, categoryField]) {
     field.addEventListener('keydown', (e: Event) => {
       if ((e as KeyboardEvent).key !== 'Enter') return;
       e.preventDefault();
-      submit();
+      if (fields.ready()) submit();
     });
   }
 
-  add.body.append(type.root, titleField, dateField, bornField, fromField, toField, categoryField, errors, addButton);
+  add.body.append(type.root, fields.root, categoryField, errors, addButton);
 
   // --- This year ---
   const list = section('This year');
@@ -236,7 +236,7 @@ export function mountDataPanel(
       ...entries.map(({ event, when }) => {
         const item = el('li', 'data-panel__item');
         const text = el('span', 'data-panel__item-text');
-        text.append(el('span', 'data-panel__item-title', event.title), el('span', 'editor__hint', when));
+        text.append(el('span', 'data-panel__item-title', event.title), el('span', 'editor__hint', [when, ...eventDetails(event, current.year)].join(' · ')));
         const del = button('Delete', `Delete ${event.title}`, true);
         const target = JSON.stringify(event);
         del.addEventListener('click', () => {
@@ -280,7 +280,7 @@ export function mountDataPanel(
           renderTodos();
           const next = sorted[i + 1] ?? sorted[i - 1];
           const target = next ? [...todoEl.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find((b) => b.getAttribute('aria-label') === `Done: ${next.text}`) : undefined;
-          (target ?? title).focus();
+          (target ?? fields.first()).focus();
         });
         item.append(text, done, del);
         return item;
@@ -294,10 +294,8 @@ export function mountDataPanel(
   const addCategory = button('Add category');
   cats.body.append(catList, addCategory);
 
-  const syncCategorySelect = () => setOptions(category, current.categories.map((c) => [c.id, c.name]), FALLBACK_CATEGORY);
-
   const renderCategories = () => {
-    syncCategorySelect();
+    syncCategoryChoice();
     catList.replaceChildren(
       ...current.categories.map((c) => {
         const item = el('li', 'data-panel__item');
@@ -311,18 +309,22 @@ export function mountDataPanel(
         name.addEventListener('input', () => {
           if (name.value.trim() === '') return;
           update({ name: name.value.trim() });
-          syncCategorySelect();
+          syncCategoryChoice();
         });
         color.addEventListener('input', () => update({ color: color.value }));
         item.append(name, color);
-        if (c.id !== FALLBACK_CATEGORY) {
-          const remove = button('Remove', `Remove category ${c.name}`, true);
+        const remove = button('Remove', `Remove category ${c.name}`, true);
+        if (BUILT_IN.has(c.id)) {
+          // Kept (disabled) so every row lines up.
+          remove.disabled = true;
+          remove.title = 'Built-in category';
+        } else {
           remove.addEventListener('click', () => {
             emit((d) => removeCategory(d, c.id));
             renderCategories();
           });
-          item.append(remove);
         }
+        item.append(remove);
         return item;
       }),
     );
@@ -348,6 +350,7 @@ export function mountDataPanel(
     current.sources.schoolHolidays.community,
     () => emitSources(),
   );
+  const schoolHint = el('p', 'editor__note', 'Off by default. Turn on to shade Belgian school holidays on the poster.');
   const noData = el('p', 'editor__note', 'No school holiday data for this year');
   const attribution = el('p', 'editor__note', SCHOOL_HOLIDAY_ATTRIBUTION);
   const checkRow = (label: string, box: HTMLInputElement) => {
@@ -356,7 +359,8 @@ export function mountDataPanel(
     return row;
   };
   const syncHolidays = () => {
-    community.disabled = !schoolBox.checked;
+    community.root.hidden = !schoolBox.checked;
+    attribution.hidden = !schoolBox.checked;
     const { enabled, community: c } = current.sources.schoolHolidays;
     noData.hidden = !enabled || hasSchoolHolidayData(current.year, c);
   };
@@ -373,13 +377,15 @@ export function mountDataPanel(
   holidays.body.append(
     checkRow('Belgian public holidays', publicBox),
     checkRow('School holidays', schoolBox),
+    schoolHint,
     community.root,
     noData,
     attribution,
   );
 
   const sourcesPanel = mountSourcesPanel(doc, emit);
-  panel.append(add.root, list.root, todos.root, cats.root, holidays.root, sourcesPanel.root);
+  for (const block of blocks) block.classList.add('data-panel__section');
+  panel.append(add.root, list.root, todos.root, ...blocks, cats.root, holidays.root, sourcesPanel.root);
   container.querySelector('.data-panel')?.remove();
   container.append(panel);
   syncType();
@@ -393,7 +399,7 @@ export function mountDataPanel(
   return {
     refresh(next) {
       current = next;
-      syncCategorySelect();
+      if (!holdsFocus(categoryField)) syncCategoryChoice();
       if (!holdsFocus(listEl)) renderList();
       if (!holdsFocus(todoEl)) renderTodos();
       if (!holdsFocus(catList)) renderCategories();

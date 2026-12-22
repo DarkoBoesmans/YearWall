@@ -22,17 +22,18 @@ function renderCell(
   monthColors: boolean,
 ): HTMLElement {
   const node = el('div', 'year-grid__cell');
-  if (monthColors) applyMonthGround(node, cell.month);
+  // A slot outside the month (before the 1st, after the last day) is bare paper, so the month block has a clean edge.
   if (cell.date === null) {
     node.classList.add('year-grid__cell--empty');
     return node;
   }
+  if (monthColors) applyMonthGround(node, cell.month);
   node.dataset['date'] = cell.date;
   if (open.top) node.classList.add('year-grid__cell--outer-top');
   if (open.left) node.classList.add('year-grid__cell--outer-left');
   if (cell.isWeekend) node.classList.add('year-grid__cell--weekend');
   if (cell.date === today) node.classList.add('year-grid__cell--today');
-  node.append(el('span', 'year-grid__day', String(cell.day)), el('span', 'year-grid__weekday', cell.weekdayInitial));
+  node.append(el('span', 'year-grid__day', String(cell.day)));
   if (marks && marks.length > 0) {
     node.title = marks.map((m) => m.label).join(', ');
     node.append(renderMarks(marks, edges));
@@ -63,19 +64,24 @@ export function renderMonthRows(
   corner.setAttribute('aria-hidden', 'true');
   yearGrid.append(corner);
   const portrait = grid.orientation === 'portrait';
+  /** A weekday label (column in landscape, row in portrait): Saturday and Sunday take the weekend shade, like their cells. */
+  const weekdayLabel = (node: HTMLElement, slot: number): HTMLElement => {
+    if (grid.slotWeekends[slot]) node.classList.add('year-grid__label--weekend');
+    return node;
+  };
   grid.columnLabels.forEach((label, j) => {
     const node = el('div', 'year-grid__label year-grid__label--column', label);
-    yearGrid.append(portrait ? monthLabel(node, grid.rows[0]?.[j]?.month, monthColors) : node);
+    yearGrid.append(portrait ? monthLabel(node, grid.rows[0]?.[j]?.month, monthColors) : weekdayLabel(node, j));
   });
   grid.rows.forEach((row, i) => {
     const rowLabel = el('div', 'year-grid__label year-grid__label--row', grid.rowLabels[i] ?? '');
-    yearGrid.append(portrait ? rowLabel : monthLabel(rowLabel, row[0]?.month, monthColors));
+    yearGrid.append(portrait ? weekdayLabel(rowLabel, i) : monthLabel(rowLabel, row[0]?.month, monthColors));
     row.forEach((c, j) => {
-      // A neighbour that is not a real day (30 Feb) has no line, so this cell draws its own.
+      // A neighbour outside the month (before the 1st, after the last day) has no line, so this cell draws its own.
       const open = { top: grid.rows[i - 1]?.[j]?.date === null, left: row[j - 1]?.date === null };
       const edges = portrait
-        ? { lineStart: i === 0, lineEnd: grid.rows[i + 1]?.[j]?.date == null, vertical: true }
-        : { lineStart: j === 0, lineEnd: row[j + 1]?.date == null };
+        ? { lineStart: grid.rows[i - 1]?.[j]?.date == null, lineEnd: grid.rows[i + 1]?.[j]?.date == null, vertical: true }
+        : { lineStart: row[j - 1]?.date == null, lineEnd: row[j + 1]?.date == null };
       yearGrid.append(renderCell(c, today, c.date === null ? undefined : marks.get(c.date), edges, open, monthColors));
     });
   });

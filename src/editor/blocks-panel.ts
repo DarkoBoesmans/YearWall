@@ -5,15 +5,14 @@ import type { DocUpdate } from './editor';
 
 export interface BlocksPanel {
   root: HTMLElement;
-  /** Takes over the latest document; a focused notes field keeps what the user is typing. */
+  /** Takes over the latest document. */
   refresh(doc: CalendarDocument): void;
 }
 
 const LABELS: Record<BlockKind, string> = { plan: 'Year plan', todo: 'To-do', notes: 'Notes', legend: 'Legend' };
 const LINES_HINT = 'Normal suits markers on glass.';
-const NOTES_HINT = 'Printed in the Notes block. Leave it empty to write on the glass.';
 
-/** Which blocks, where, how big, and the notes text. Emits updates touching only layout.blocks and notes. */
+/** Which blocks, where and how big. Emits updates touching only layout.blocks. (The Notes text lives in the Content tab.) */
 export function mountBlocksPanel(doc: CalendarDocument, onChange: (update: DocUpdate) => void): BlocksPanel {
   let position: BlockPosition = doc.layout.blocks.position;
   let size: BlockSize = doc.layout.blocks.size;
@@ -103,28 +102,7 @@ export function mountBlocksPanel(doc: CalendarDocument, onChange: (update: DocUp
   };
   for (const input of inputs.values()) input.addEventListener('change', emitBlocks);
 
-  const notes = document.createElement('textarea');
-  notes.name = 'notes';
-  notes.className = 'editor__input blocks-panel__notes';
-  notes.rows = 4;
-  notes.value = doc.notes;
-  notes.setAttribute('aria-describedby', 'blocks-notes-hint');
-  notes.addEventListener('input', () => {
-    const value = notes.value;
-    onChange((d) => ({ ...d, notes: value }));
-  });
-  const notesField = document.createElement('label');
-  notesField.className = 'editor__field';
-  const notesLabel = document.createElement('span');
-  notesLabel.className = 'editor__label';
-  notesLabel.textContent = 'Notes';
-  notesField.append(notesLabel, notes);
-  const hint = document.createElement('p');
-  hint.className = 'editor__note';
-  hint.id = 'blocks-notes-hint';
-  hint.textContent = NOTES_HINT;
-
-  root.append(heading, checks, positionGroup.root, sizeGroup.root, linesGroup.root, linesHint, notesField, hint);
+  root.append(heading, checks, positionGroup.root, sizeGroup.root, linesGroup.root, linesHint);
   return {
     root,
     refresh(next) {
@@ -139,7 +117,6 @@ export function mountBlocksPanel(doc: CalendarDocument, onChange: (update: DocUp
         if (input) input.checked = next.layout.blocks.items.includes(kind);
       }
       syncDisabled();
-      if (document.activeElement !== notes) notes.value = next.notes;
     },
   };
 }

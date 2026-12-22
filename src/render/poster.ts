@@ -1,13 +1,15 @@
 import type { IsoDate } from '../core/dates';
 import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, type SizeMm } from '../core/paper';
-import { headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, titleLines, titleSizeMm } from '../core/title';
+import { headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, periodLineMm, titleLines, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodOptionLabel } from '../core/period';
 import { blockArea, blockMetrics } from '../core/blocks';
 import { dayScaleOf, PRESETS, themeVars, titleScaleOf } from '../themes/theme';
+import { titleCharEm, titleStyleVars } from '../themes/title-styles';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
+import { applyMonthSheet, sheetMonth } from './ground';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
 import { segmentCandidates, type WeekGrid } from '../core/week-grid';
 import { renderWeekGrid, weekGridModel, weekGridShape, weekOrientation } from './week-grid';
@@ -53,17 +55,27 @@ function chromeOf(doc: CalendarDocument, headerMm: number) {
   return { ...chrome, labelColumnMm: 0, labelRowMm: tenth(chrome.labelRowMm * MONTH_WEEKDAY_SCALE) };
 }
 
-/** Title size (mm) and header height (mm) for a document, both from the title block. */
-export function headerOf(doc: CalendarDocument): { titleMm: number; headerMm: number } {
+/**
+ * Title size (mm), the width it is fitted to (mm) and the header height (mm) for a document, all from the title block.
+ * Left: the period label or month numeral sits beside the title and keeps its own width. Centred: the title takes the
+ * full width and the period moves to its own line under the subtitle.
+ */
+export function headerOf(doc: CalendarDocument): { titleMm: number; titleWidthMm: number; headerMm: number } {
   const { paper, orientation, marginMm, period } = doc.poster;
   const scale = paperScale(paper, orientation);
   const titleScale = titleScaleOf(doc.theme);
+  const { style } = doc.theme.title;
+  const charEm = titleCharEm(style, doc.title);
+  const centred = doc.theme.title.align === 'center';
+  const label = periodOptionLabel(period);
+  const labelEm = titleCharEm(style, label);
   const reserved =
-    period.kind === 'year' ? 0 : period.kind === 'month' ? monthPeriodWidthMm(periodOptionLabel(period), scale, titleScale) : periodLabelWidthMm(periodOptionLabel(period), scale);
-  const widthMm = pageSize(paper, orientation).widthMm - 2 * marginMm - reserved;
-  const titleMm = titleSizeMm(doc.title.length, widthMm, scale, titleScale);
-  const lines = titleLines(doc.title.length, titleMm, widthMm);
-  return { titleMm, headerMm: headerHeightMm(titleMm, lines, scale, doc.subtitle !== '') };
+    centred || period.kind === 'year' ? 0 : period.kind === 'month' ? monthPeriodWidthMm(label, scale, titleScale, labelEm) : periodLabelWidthMm(label, scale, labelEm);
+  const titleWidthMm = pageSize(paper, orientation).widthMm - 2 * marginMm - reserved;
+  const titleMm = titleSizeMm(doc.title.length, titleWidthMm, scale, titleScale, charEm);
+  const lines = titleLines(doc.title.length, titleMm, titleWidthMm, charEm);
+  const periodMm = centred ? periodLineMm(period.kind, titleMm, scale) : 0;
+  return { titleMm, titleWidthMm, headerMm: headerHeightMm(titleMm, lines, scale, doc.subtitle !== '', periodMm) };
 }
 
 function usesWeeks(doc: CalendarDocument): boolean {
@@ -189,9 +201,14 @@ export function renderPoster(
     '--grid-cols': String(columns),
     '--grid-rows': String(rows),
   };
-  Object.assign(vars, themeVars(doc.theme));
+  Object.assign(vars, themeVars(doc.theme), titleStyleVars(doc.theme.title.style));
   for (const [name, value] of Object.entries(vars)) poster.style.setProperty(name, value);
   poster.dataset['theme'] = doc.theme.preset;
+  poster.dataset['titleStyle'] = doc.theme.title.style;
+  if (doc.theme.title.align === 'center') poster.classList.add('poster--title-center');
+  // Colour per month on a month sheet: the sheet itself is the month colour, so the cells don't repeat it.
+  const month = sheetMonth(doc);
+  if (month !== undefined) applyMonthSheet(poster, month);
 
   const header = el('header', 'poster__header');
   const headline = el('div', 'poster__headline');
@@ -199,7 +216,7 @@ export function renderPoster(
   header.append(headline);
 
   const grid = usesWeeks(doc)
-    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors, doc.poster.period.kind === 'month')
+    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors && month === undefined, doc.poster.period.kind === 'month')
     : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors);
 
   const { period } = doc.poster;

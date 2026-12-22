@@ -2,7 +2,8 @@ import type { IsoDate } from '../core/dates';
 import { pageSize, type SizeMm } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
 import { renderPoster } from '../render/poster';
-import { themeVars } from '../themes/theme';
+import { sheetPaper } from '../render/ground';
+import { fontsReady } from './fonts';
 
 export interface WallpaperSize {
   w: number;
@@ -44,7 +45,7 @@ export function wallpaperLayout(paper: SizeMm, target: WallpaperSize): { scale: 
 
 /**
  * Renders the poster (no bleed, no crop marks, today's highlight included) off-screen, scales it to fit the target
- * and draws it centred on a canvas in the theme's paper colour. html-to-image is loaded on first use only.
+ * and draws it centred on a canvas in the sheet's colour (the paper, or the month colour of a coloured month sheet). html-to-image is loaded on first use only.
  */
 export async function exportPng(doc: CalendarDocument, size: WallpaperSize, today: IsoDate, win: Window = window): Promise<Blob> {
   if (size.w * size.h > MAX_CANVAS_AREA) throw new Error(WALLPAPER_TOO_LARGE);
@@ -61,6 +62,7 @@ export async function exportPng(doc: CalendarDocument, size: WallpaperSize, toda
   let rendered: HTMLCanvasElement;
   try {
     win.document.body.append(host);
+    await fontsReady(plain, win);
     rendered = await toCanvas(poster, { pixelRatio: layout.w / (page.widthMm * CSS_PX_PER_MM), cacheBust: false });
   } finally {
     host.remove();
@@ -71,7 +73,7 @@ export async function exportPng(doc: CalendarDocument, size: WallpaperSize, toda
   canvas.height = size.h;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas is not available in this browser.');
-  ctx.fillStyle = themeVars(plain.theme)['--color-paper'] ?? '#ffffff';
+  ctx.fillStyle = sheetPaper(plain);
   ctx.fillRect(0, 0, size.w, size.h);
   ctx.drawImage(rendered, layout.x, layout.y, layout.w, layout.h);
   return new Promise((resolve, reject) => {

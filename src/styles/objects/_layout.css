@@ -44,18 +44,23 @@
   cursor: grabbing;
 }
 
-/* Narrow screens: stack, editor on top at full width. */
+/* Phone and narrow screens: the stage comes first as a sticky preview, the editor scrolls under it.
+   The DOM order (editor, then stage) stays, so the skip link and Tab order do not change. */
 @media (max-width: 899.98px) {
   #app {
     flex-direction: column;
   }
 
-  /* Fixed height keeps the fit-to-stage measurement stable in the stacked layout. */
+  /* Fixed height keeps the fit-to-stage measurement stable; Fit uses this preview box. */
   .sheet-stage {
+    order: -1;
     flex: none;
     align-self: stretch;
-    position: relative; /* still the day popover's containing block */
-    height: 80vh;
-    height: 80dvh;
+    position: sticky; /* also the day popover's containing block */
+    top: 0;
+    z-index: 2;
+    height: var(--stage-preview-height);
+    background: var(--color-paper);
+    border-bottom: 1px solid var(--color-line);
   }
 }

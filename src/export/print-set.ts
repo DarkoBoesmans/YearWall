@@ -2,6 +2,7 @@ import type { IsoDate } from '../core/dates';
 import { periodOptions, type Period, type PeriodKind } from '../core/period';
 import type { CalendarDocument } from '../model/document';
 import { renderPoster } from '../render/poster';
+import { fontsReady } from './fonts';
 import { applyPageRule } from './print';
 
 export type SplitKind = Exclude<PeriodKind, 'year'>;
@@ -28,8 +29,8 @@ export function renderPrintSet(doc: CalendarDocument, split: SplitKind, today: I
   return set;
 }
 
-/** Adds the set to the page, prints it, and removes it again after printing. */
-export function printSet(doc: CalendarDocument, split: SplitKind, today: IsoDate, win: Window = window): void {
+/** Adds the set to the page, waits for the fonts, prints it, and removes it again after printing. */
+export async function printSet(doc: CalendarDocument, split: SplitKind, today: IsoDate, win: Window = window): Promise<void> {
   const root = win.document.documentElement;
   win.document.querySelectorAll('.print-set').forEach((stale) => stale.remove());
   root.classList.remove('is-printing-set');
@@ -45,5 +46,6 @@ export function printSet(doc: CalendarDocument, split: SplitKind, today: IsoDate
     },
     { once: true },
   );
+  await fontsReady(doc, win);
   win.print();
 }

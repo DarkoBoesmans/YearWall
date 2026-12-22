@@ -73,18 +73,16 @@
   color: var(--color-ink);
 }
 
-.year-grid__weekday {
-  z-index: 1;
-  font-size: max(1.8mm, calc(2.6mm * var(--paper-scale)));
-  line-height: 1;
-  color: var(--color-ink-soft);
-}
-
 .year-grid__cell--weekend {
   --cell-ground: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
 }
 
-/* A day that does not exist (30 Feb) keeps the month's ground, so the month stays one block. */
+/* Saturday and Sunday in the weekday header: the same shade, so the weekend bands run up into the header. */
+.year-grid__label--weekend {
+  background: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
+}
+
+/* A slot outside the month (before the 1st, after the last day) is bare paper: no line, no shade, no month colour. */
 .year-grid__cell--empty {
   border-color: transparent;
 }

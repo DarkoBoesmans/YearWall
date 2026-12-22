@@ -230,11 +230,11 @@ export function mountPlanPanel(doc: CalendarDocument, onChange: (update: DocUpda
     renameInput('habits-label', 'Habits label', doc.plan.habits.label, defaults.habits.label, (p, v) => ({ ...p, habits: { ...p.habits, label: v } })),
   ];
   const details = el('details', 'plan-panel__rename');
-  details.append(el('summary', undefined, 'Rename'), ...rename.map((r) => r.root));
+  details.append(el('summary', 'editor__summary editor__group', 'Rename'), ...rename.map((r) => r.root));
 
   const group = (title: string, ...children: HTMLElement[]) => {
     const wrap = el('div', 'plan-panel__group');
-    wrap.append(el('h4', 'plan-panel__subheading', title), ...children);
+    wrap.append(el('h4', 'editor__group', title), ...children);
     return wrap;
   };
   root.append(

@@ -1,0 +1,35 @@
+/* The per-type Add fields shared by the day popover and the sidebar Add form. */
+.entry-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.entry-fields__check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--control-height);
+}
+
+.entry-fields__check {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+
+.entry-fields__hint {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-s);
+}
+
+.entry-fields__hint:empty {
+  display: none;
+}
+
+.entry-fields__check:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
