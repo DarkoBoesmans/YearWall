@@ -1,10 +1,12 @@
-import { daysInMonth, type IsoDate, isWeekend, toIsoDate, weekdayIndex } from './dates';
+import { daysInMonth, type IsoDate, isWeekend, toIsoDate, weekdayShort } from './dates';
 import type { Orientation } from './paper';
 
 export interface GridCell {
   date: IsoDate | null;
   day: number;
   month: number;
+  /** Two-letter weekday (Mo ... Su); empty for a day the month does not have. */
+  weekdayShort: string;
   isWeekend: boolean;
 }
 
@@ -12,55 +14,38 @@ export interface YearGrid {
   orientation: Orientation;
   rowLabels: string[];
   columnLabels: string[];
-  /** Per slot (column in landscape, row in portrait): true on Saturday and Sunday, so the header can shade the band. */
-  slotWeekends: boolean[];
   rows: GridCell[][];
 }
 
 export const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+/** The date header: 1 ... 31 (columns in landscape, rows in portrait). The corner says "Date" so it never reads as weekdays. */
+const DAY_LABELS = Array.from({ length: 31 }, (_, i) => String(i + 1));
 
-/** Slot of the 1st: its weekday, Monday = 0, so every month's Mondays share a slot. */
-function monthOffset(year: number, month: number): number {
-  return weekdayIndex(toIsoDate(year, month, 1));
-}
-
-/** The cell in `slot` of a month that starts at `offset`; slots before the 1st or after the last day are empty. */
-function buildCell(year: number, month: number, slot: number, offset: number): GridCell {
-  const day = slot - offset + 1;
-  if (day < 1 || day > daysInMonth(year, month)) return { date: null, day: 0, month, isWeekend: false };
+function buildCell(year: number, month: number, day: number): GridCell {
+  if (day > daysInMonth(year, month)) {
+    return { date: null, day, month, weekdayShort: '', isWeekend: false };
+  }
   const date = toIsoDate(year, month, day);
-  return { date, day, month, isWeekend: isWeekend(date) };
+  return { date, day, month, weekdayShort: weekdayShort(date), isWeekend: isWeekend(date) };
 }
 
-/**
- * Month rows with weekdays aligned: each month starts in the slot of its 1st's weekday, so all Mondays line up and weekends
- * form bands. As many slots as the given months need (at most 37: a 31-day month starting on a Sunday).
- */
 export function buildMonthGrid(year: number, months: number[], orientation: Orientation): YearGrid {
-  const offsets = months.map((m) => monthOffset(year, m));
-  const slotCount = Math.max(0, ...months.map((m, i) => (offsets[i] ?? 0) + daysInMonth(year, m)));
-  const slots = Array.from({ length: slotCount }, (_, i) => i);
-  const slotLabels = slots.map((s) => WEEKDAY_INITIALS[s % 7] ?? '');
-  const slotWeekends = slots.map((s) => s % 7 >= 5);
+  const days = Array.from({ length: 31 }, (_, i) => i + 1);
   const monthLabels = months.map((m) => MONTH_SHORT[m - 1] ?? '');
-  const cell = (i: number, s: number): GridCell => buildCell(year, months[i] ?? 1, s, offsets[i] ?? 0);
   if (orientation === 'landscape') {
     return {
       orientation,
       rowLabels: monthLabels,
-      columnLabels: slotLabels,
-      slotWeekends,
-      rows: months.map((_, i) => slots.map((s) => cell(i, s))),
+      columnLabels: [...DAY_LABELS],
+      rows: months.map((m) => days.map((d) => buildCell(year, m, d))),
     };
   }
   return {
     orientation,
-    rowLabels: slotLabels,
+    rowLabels: [...DAY_LABELS],
     columnLabels: monthLabels,
-    slotWeekends,
-    rows: slots.map((s) => months.map((_, i) => cell(i, s))),
+    rows: days.map((d) => months.map((m) => buildCell(year, m, d))),
   };
 }
 

@@ -31,6 +31,35 @@
   color: var(--color-ink);
 }
 
+/* The date header (1 ... 31): plain numerals in the ink, a step heavier than the labels, so they read as a scale. */
+.year-grid__label--date {
+  font-weight: min(900, calc(var(--label-weight) + 200));
+  color: var(--color-ink);
+}
+
+/* The corner names the date axis: "Date" beside the numerals (landscape) or above them (portrait). */
+.year-grid__corner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: calc(2mm * var(--paper-scale));
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font-label);
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  font-stretch: var(--label-stretch);
+  text-transform: var(--label-case);
+  font-size: max(2.2mm, calc(4mm * var(--paper-scale)));
+  color: var(--color-ink-soft);
+}
+
+.year-grid--portrait .year-grid__corner {
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 0 0 calc(1mm * var(--paper-scale)) calc(3mm * var(--paper-scale));
+}
+
 /* Month names (the row label in landscape, the column label in portrait): the preset sets how big. */
 .year-grid__label--month {
   color: var(--color-ink);
@@ -66,23 +95,38 @@
   border-left: var(--line-width) solid var(--color-line);
 }
 
-.year-grid__day {
+/* The weekday of the day (Mo ... Su), top left: the header gives the date. Header type at header size, in the soft ink. */
+.year-grid__weekday {
   z-index: 1;
-  font-size: max(2.2mm, calc(3.4mm * var(--paper-scale) * var(--day-scale)));
+  font-family: var(--font-label);
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  font-stretch: var(--label-stretch);
+  font-size: max(2.2mm, calc(4mm * var(--paper-scale) * var(--day-scale)));
   line-height: 1;
-  color: var(--color-ink);
+  color: var(--color-ink-soft);
 }
 
 .year-grid__cell--weekend {
   --cell-ground: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
 }
 
-/* Saturday and Sunday in the weekday header: the same shade, so the weekend bands run up into the header. */
-.year-grid__label--weekend {
-  background: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
+/* Sunday closes the week: a stronger line after it (right in landscape, below in portrait), so the weeks read along a month.
+   It replaces the cell's own line inside its track (border-box), so the cell size and the month strips stay as they are. */
+.year-grid__cell--week-end {
+  --week-line: max(0.35mm, calc(0.7mm * var(--paper-scale)));
+  --week-line-color: color-mix(in srgb, var(--color-ink) 55%, transparent);
 }
 
-/* A slot outside the month (before the 1st, after the last day) is bare paper: no line, no shade, no month colour. */
+.year-grid--landscape .year-grid__cell--week-end {
+  border-right: var(--week-line) solid var(--week-line-color);
+}
+
+.year-grid--portrait .year-grid__cell--week-end {
+  border-bottom: var(--week-line) solid var(--week-line-color);
+}
+
+/* A day that does not exist (30 Feb) keeps the month's ground, so the month stays one block. */
 .year-grid__cell--empty {
   border-color: transparent;
 }

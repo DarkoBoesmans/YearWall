@@ -99,12 +99,8 @@ describe('renderWeekGrid segments and outer lines', () => {
     expect(year.querySelector('[data-date="2026-01-05"]')?.classList.contains('week-grid__cell--outer-left')).toBe(false);
   });
 
-  it('month rows: a month starts at its first day with its own left line; a day after a missing slot draws its top line', () => {
+  it('month rows: Mar 30 below a non-existent Feb 30 draws its own top line (landscape), and left in portrait', () => {
     const land = renderMonthRows(monthRowsGrid({ ...doc, poster: { ...doc.poster, orientation: 'landscape' } }), '2026-03-04', none);
-    // Jan 2026 starts on Thursday: three blank slots, then the 1st closes the block on the left.
-    expect(land.querySelector('[data-date="2026-01-01"]')?.classList.contains('year-grid__cell--outer-left')).toBe(true);
-    expect(land.querySelector('[data-date="2026-01-02"]')?.classList.contains('year-grid__cell--outer-left')).toBe(false);
-
     expect(land.querySelector('[data-date="2026-03-30"]')?.classList.contains('year-grid__cell--outer-top')).toBe(true);
     expect(land.querySelector('[data-date="2026-03-28"]')?.classList.contains('year-grid__cell--outer-top')).toBe(false);
     const port = renderMonthRows(monthRowsGrid({ ...doc, poster: { ...doc.poster, orientation: 'portrait' } }), '2026-03-04', none);

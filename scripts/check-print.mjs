@@ -724,26 +724,44 @@ try {
   });
   check('month sheet: header and first-column cells have a left border', frame.head > 0 && frame.first >= 4 && frame.framed === frame.first, JSON.stringify(frame));
 
-  // months grid: weekday header, Mondays line up (every cell in one column shares a weekday), weekend header shaded
+  // months grid: the header is the date 1 ... 31 under a "Date" corner; each day sits in its date's column (row in portrait),
+  // names its two-letter weekday, and appears once; the weekday text reads (not below the minimum type size, inside its cell)
   for (const orientation of ['landscape', 'portrait']) {
     await seed(v3({ poster: { orientation, period: { kind: 'year' } }, grid: 'months' }));
-    const aligned = await page.evaluate((o) => {
+    const dated = await page.evaluate((o) => {
       const grid = document.querySelector('.sheet-stage .year-grid');
       const head = [...grid.querySelectorAll(o === 'landscape' ? '.year-grid__label--column' : '.year-grid__label--row')];
       const axis = (r) => Math.round(o === 'landscape' ? r.left : r.top);
       const slots = head.map((h) => axis(h.getBoundingClientRect()));
-      const wd = (d) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
+      const short = (d) => ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'][(new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7];
+      const seen = new Set();
       let bad = 0;
       let days = 0;
+      let unread = 0;
+      const minPx = (2.2 * 96) / 25.4 - 0.05; // the 2.2 mm type floor
       for (const c of grid.querySelectorAll('.year-grid__cell[data-date]')) {
         days++;
-        const s = slots.indexOf(axis(c.getBoundingClientRect()));
-        if (s < 0 || s % 7 !== wd(c.dataset.date)) bad++;
+        seen.add(c.dataset.date);
+        const w = c.querySelector('.year-grid__weekday');
+        if (slots.indexOf(axis(c.getBoundingClientRect())) !== Number(c.dataset.date.slice(8)) - 1 || w?.textContent !== short(c.dataset.date) || c.querySelector('.year-grid__day')) bad++;
+        const wr = w.getBoundingClientRect();
+        const cr = c.getBoundingClientRect();
+        if (wr.right > cr.right + 0.5 || wr.bottom > cr.bottom + 0.5 || parseFloat(getComputedStyle(w).fontSize) < minPx) unread++;
       }
-      const weekendShaded = head.filter((h, i) => i % 7 >= 5).every((h) => h.classList.contains('year-grid__label--weekend') && getComputedStyle(h).backgroundColor !== getComputedStyle(head[0]).backgroundColor);
-      return { labels: head.slice(0, 7).map((h) => h.textContent).join(''), slots: head.length, days, bad, weekendShaded };
+      return {
+        corner: grid.querySelector('.year-grid__corner')?.textContent,
+        labels: head.map((h) => h.textContent).join(','),
+        days,
+        unique: seen.size,
+        bad,
+        unread,
+        jan1: grid.querySelector('[data-date$="-01-01"] .year-grid__weekday')?.textContent,
+        year: document.querySelector('.year-grid__cell[data-date]').dataset.date.slice(0, 4),
+      };
     }, orientation);
-    check(`months grid ${orientation}: weekday header, Mondays aligned, weekend header shaded`, aligned.labels === 'MTWTFSS' && aligned.slots >= 35 && aligned.slots <= 37 && aligned.days >= 365 && aligned.bad === 0 && aligned.weekendShaded, JSON.stringify(aligned));
+    const expectJan1 = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'][(new Date(`${dated.year}-01-01T00:00:00Z`).getUTCDay() + 6) % 7];
+    const ok = dated.corner === 'Date' && dated.labels === Array.from({ length: 31 }, (_, i) => i + 1).join(',') && dated.days >= 365 && dated.unique === dated.days && dated.bad === 0 && dated.unread === 0 && dated.jan1 === expectJan1;
+    check(`months grid ${orientation}: "Date" corner, header 1..31, each day in its date column with its weekday, once`, ok, JSON.stringify({ ...dated, labels: dated.labels.slice(0, 20) }));
   }
 
   // split period overview: choosing Month shows all 12 sheets; a click on one makes it current; printing stays 1 page

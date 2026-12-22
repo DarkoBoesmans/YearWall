@@ -2,6 +2,8 @@ export type IsoDate = string;
 
 const INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
+const SHORT = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+
 const pad = (n: number, width: number): string => String(n).padStart(width, '0');
 
 export function isLeapYear(year: number): boolean {
@@ -27,6 +29,11 @@ export function weekdayIndex(date: IsoDate): number {
 
 export function weekdayInitial(date: IsoDate): string {
   return INITIALS[weekdayIndex(date)] ?? '';
+}
+
+/** Two-letter weekday (Mo ... Su), so a day cell says plainly which day it is. */
+export function weekdayShort(date: IsoDate): string {
+  return SHORT[weekdayIndex(date)] ?? '';
 }
 
 export function isWeekend(date: IsoDate): boolean {
