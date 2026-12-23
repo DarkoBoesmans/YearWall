@@ -10,7 +10,7 @@ export interface BlocksPanel {
 }
 
 const LABELS: Record<BlockKind, string> = { plan: 'Year plan', todo: 'To-do', notes: 'Notes', legend: 'Legend' };
-const LINES_HINT = 'Normal suits markers on glass.';
+const LINES_HINT = 'Size is how much of the sheet the blocks take. Line spacing sets the writing lines: on A2 and A1, Narrow suits a fine marker, Normal and Wide a whiteboard marker.';
 
 /** Which blocks, where and how big. Emits updates touching only layout.blocks. (The Notes text lives in the Content tab.) */
 export function mountBlocksPanel(doc: CalendarDocument, onChange: (update: DocUpdate) => void): BlocksPanel {

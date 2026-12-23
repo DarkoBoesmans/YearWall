@@ -139,7 +139,11 @@ describe('year plan block', () => {
 
   it('grows to the item count and caps at 12', () => {
     expect(planDoc((p) => { p.adventures.items = adv(7); }).querySelectorAll('.plan__slot')).toHaveLength(7);
-    const capped = planDoc((p) => { p.adventures.items = adv(13); });
+    // Narrow lines (12 mm on A1) leave room for all 12 rows in the default A1 landscape stack.
+    const narrow = structuredClone(doc);
+    narrow.layout.blocks.lines = 'narrow';
+    narrow.plan.adventures.items = adv(13);
+    const capped = renderPoster(narrow, '2027-03-04');
     expect(capped.querySelectorAll('.plan__slot').length + capped.querySelectorAll('.plan__more').length).toBe(12);
     expect(planDoc((p) => { p.adventures.slots = 3; }).querySelectorAll('.plan__slot')).toHaveLength(3);
   });

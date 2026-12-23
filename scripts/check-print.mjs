@@ -1177,6 +1177,28 @@ try {
     check(`lines fill the block ${paper} ${orientation} ${position}: last line within 0.5 mm of the bottom`, gaps.length >= 2 && gaps.every((g) => Math.abs(g.gapMm) <= 0.5), JSON.stringify(gaps));
   }
 
+  // writing-line pitch per paper at the tightest spacing (Narrow): a marker needs 8 mm on A2/A1, a pen 6 mm on A4/A3;
+  // block text never under the 2.2 mm type floor
+  for (const paper of ['A4', 'A3', 'A2', 'A1']) {
+    for (const orientation of ['portrait', 'landscape']) {
+      await seed(v4({ poster: { paper, orientation }, blocks: { position: 'right', size: 's', lines: 'narrow' } }));
+      const m = await page.evaluate(() => {
+        const poster = document.querySelector('.poster');
+        // Rendered rows, on screen at the stage zoom: mm per screen px from the sheet's known width.
+        const mmPerPx = parseFloat(poster.style.getPropertyValue('--sheet-w')) / poster.getBoundingClientRect().width;
+        const rows = [...document.querySelectorAll('.poster__blocks .block__line, .poster__blocks .todo__row')];
+        const text = [...document.querySelectorAll('.poster__blocks .block__text, .poster__blocks .plan, .poster__blocks .legend__item')];
+        return {
+          rows: rows.length,
+          minPitchMm: Math.min(...rows.map((r) => r.getBoundingClientRect().height * mmPerPx)),
+          minTextMm: Math.min(...text.map((t) => (parseFloat(getComputedStyle(t).fontSize) * 25.4) / 96)),
+        };
+      });
+      const floor = paper === 'A2' || paper === 'A1' ? 8 : 6;
+      check(`writing lines ${paper} ${orientation} Narrow: pitch ${floor} mm or more, block text 2.2 mm or more`, m.rows > 0 && m.minPitchMm >= floor - 0.05 && m.minTextMm >= 2.2 - 0.02, JSON.stringify(m));
+    }
+  }
+
   // short bottom blocks: habits and Done today stay inside the plan block
   for (const [paper, orientation] of [['A4', 'landscape'], ['A4', 'portrait']]) {
     await seed(v4({ poster: { paper, orientation }, blocks: { position: 'bottom', size: 's' }, plan: fullPlan }));

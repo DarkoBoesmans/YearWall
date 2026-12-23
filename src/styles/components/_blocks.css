@@ -4,7 +4,7 @@
   display: flex;
   --block-gap: max(4mm, calc(10mm * var(--paper-scale)));
   /* Fallback only: the poster sets --block-pitch from blockMetrics(scale, lines). */
-  --block-pitch: max(7mm, calc(12mm * var(--paper-scale)));
+  --block-pitch: max(7mm, calc(16mm * var(--paper-scale)));
 }
 
 .poster__body--right {

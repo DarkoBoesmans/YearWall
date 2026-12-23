@@ -21,11 +21,16 @@ export function parseBlocks(value: unknown): Blocks {
   return { items, position, size, lines };
 }
 
-/** Block row sizes (mm) shared by the renderer and the area floor, so they cannot drift. Keep in step with _blocks.css. */
+/**
+ * Block row sizes (mm) shared by the renderer and the area floor, so they cannot drift. Keep in step with _blocks.css.
+ * A1 values scale with the paper; the floors hold on A4/A3. Steps stay 3 : 4 : 5. Writing benchmarks (also used by the
+ * wall mockup): a marker needs a pitch of 8 mm (fine) to 10 mm (whiteboard), a pen 6 mm. So every
+ * spacing gives at least 8 mm on A2/A1 (Narrow on A2: 8.5 mm), Normal at least 10 mm there, and 6 mm or more on A4/A3.
+ */
 const PITCH: Record<BlockLines, { mm: number; floorMm: number }> = {
-  narrow: { mm: 9, floorMm: 6 },
-  normal: { mm: 12, floorMm: 7 },
-  wide: { mm: 15, floorMm: 8 },
+  narrow: { mm: 12, floorMm: 6 },
+  normal: { mm: 16, floorMm: 7 },
+  wide: { mm: 20, floorMm: 8 },
 };
 
 export function blockMetrics(scale: number, lines: BlockLines): { pitchMm: number; gapMm: number; titleMm: number } {
