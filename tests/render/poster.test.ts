@@ -11,7 +11,7 @@ import { PRESETS, themeVars } from '../../src/themes/theme';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 
-describe('label column and row follow the month label scale', () => {
+describe('label column and row follow the style\'s month label scale', () => {
   it('chromeMm grows the track that carries the month names, the other keeps its size', () => {
     const base = chromeMm(1, 10);
     expect(chromeMm(1, 10, 1, 'column')).toEqual(base);
@@ -24,51 +24,52 @@ describe('label column and row follow the month label scale', () => {
     expect(chromeMm(1, 10, 1.6).labelRowMm).toBe(row.labelRowMm);
   });
 
-  const track = (preset: 'paper' | 'ochre' | 'spectrum', over: Partial<typeof doc.poster>, grid: 'months' | 'weeks' = 'months') => {
-    const d = { ...doc, poster: { ...doc.poster, ...over }, layout: { ...doc.layout, grid }, theme: { preset, overrides: {}, monthColors: false, title: { style: 'classic' as const, align: 'left' as const } } };
+  const track = (style: 'classic' | 'light' | 'condensed', over: Partial<typeof doc.poster>, grid: 'months' | 'weeks' = 'months') => {
+    const d = { ...doc, poster: { ...doc.poster, ...over }, layout: { ...doc.layout, grid }, theme: { preset: 'paper' as const, overrides: {}, monthColors: false, title: { style, align: 'left' as const } } };
     const poster = renderPoster(d, '2027-03-04');
     return { col: parseFloat(poster.style.getPropertyValue('--label-col-w')), row: parseFloat(poster.style.getPropertyValue('--label-row-h')) };
   };
 
   it('months landscape: the column grows 1.6x, the row does not', () => {
-    const [paper, ochre] = [track('paper', { orientation: 'landscape' }), track('ochre', { orientation: 'landscape' })];
+    const [paper, ochre] = [track('classic', { orientation: 'landscape' }), track('light', { orientation: 'landscape' })];
     expect(ochre.col / paper.col).toBeCloseTo(1.6, 1);
     expect(ochre.row).toBe(paper.row);
   });
 
-  it('months portrait: the row grows, the column does not', () => {
-    const [paper, ochre] = [track('paper', { orientation: 'portrait' }), track('ochre', { orientation: 'portrait' })];
+  it('months portrait: the row grows, the column does not (only the corner word sizes it)', () => {
+    const [paper, ochre] = [track('classic', { orientation: 'portrait' }), track('light', { orientation: 'portrait' })];
     expect(ochre.row / paper.row).toBeCloseTo(1.6, 1);
-    expect(ochre.col).toBe(paper.col);
+    expect(ochre.col).toBeLessThanOrEqual(paper.col);
+    expect(paper.col).toBeLessThan(23);
   });
 
   it('weeks: landscape grows the label row (month names above the columns), portrait the rail', () => {
-    const [pl, ol] = [track('paper', { orientation: 'landscape' }, 'weeks'), track('spectrum', { orientation: 'landscape' }, 'weeks')];
+    const [pl, ol] = [track('classic', { orientation: 'landscape' }, 'weeks'), track('condensed', { orientation: 'landscape' }, 'weeks')];
     expect(ol.row / pl.row).toBeCloseTo(1.6, 1);
     expect(ol.col).toBe(pl.col);
-    const [pp, op] = [track('paper', { orientation: 'portrait' }, 'weeks'), track('spectrum', { orientation: 'portrait' }, 'weeks')];
+    const [pp, op] = [track('classic', { orientation: 'portrait' }, 'weeks'), track('condensed', { orientation: 'portrait' }, 'weeks')];
     expect(op.col / pp.col).toBeCloseTo(1.6, 1);
     expect(op.row).toBe(pp.row);
   });
 });
 
 describe('renderPoster', () => {
-  it('renders 12 x 37 weekday-aligned cells for landscape', () => {
+  it('renders 12 x 31 cells for landscape', () => {
     const poster = renderPoster(doc, '2027-03-04');
     expect(poster.classList.contains('poster')).toBe(true);
-    expect(poster.querySelectorAll('.year-grid__cell')).toHaveLength(12 * 37);
-    expect(poster.querySelectorAll('.year-grid__label')).toHaveLength(12 + 37);
+    expect(poster.querySelectorAll('.year-grid__cell')).toHaveLength(12 * 31);
+    expect(poster.querySelectorAll('.year-grid__label')).toHaveLength(12 + 31);
     expect(poster.style.getPropertyValue('--page-w')).toBe('841mm');
     expect(poster.style.getPropertyValue('--page-h')).toBe('594mm');
     expect(poster.style.getPropertyValue('--cell-w')).toMatch(/mm$/);
     expect(poster.style.getPropertyValue('--cell-h')).toMatch(/mm$/);
   });
 
-  it('renders 37 x 12 cells for portrait', () => {
+  it('renders 31 x 12 cells for portrait', () => {
     const portrait = { ...doc, poster: { ...doc.poster, orientation: 'portrait' as const } };
     const poster = renderPoster(portrait, '2027-03-04');
-    expect(poster.querySelectorAll('.year-grid__cell')).toHaveLength(37 * 12);
-    expect(poster.querySelectorAll('.year-grid__label')).toHaveLength(37 + 12);
+    expect(poster.querySelectorAll('.year-grid__cell')).toHaveLength(31 * 12);
+    expect(poster.querySelectorAll('.year-grid__label')).toHaveLength(31 + 12);
     expect(poster.style.getPropertyValue('--page-w')).toBe('594mm');
   });
 
@@ -76,14 +77,19 @@ describe('renderPoster', () => {
     const poster = renderPoster(doc, '2027-03-04');
     const sat = poster.querySelector('[data-date="2027-01-02"]');
     expect(sat?.classList.contains('year-grid__cell--weekend')).toBe(true);
-    expect(sat?.querySelector('.year-grid__day')?.textContent).toBe('2');
-    expect(sat?.querySelector('.year-grid__weekday')).toBeNull();
-    const empty = poster.querySelectorAll('.year-grid__cell--empty');
-    expect(empty.length).toBe(12 * 37 - 365);
-    // The weekday header: Saturday and Sunday columns are shaded like their cells.
+    // The header gives the date: the cell shows only its weekday, and the corner names the axis.
+    expect(sat?.querySelector('.year-grid__day')).toBeNull();
+    expect(sat?.querySelector('.year-grid__weekday')?.textContent).toBe('Sa');
+    expect(poster.querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Fr');
+    expect(poster.querySelector('.year-grid__corner')?.textContent).toBe('Date');
     const head = [...poster.querySelectorAll('.year-grid__label--column')];
-    expect(head.slice(0, 7).map((n) => n.textContent)).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
-    expect(head.filter((n) => n.classList.contains('year-grid__label--weekend'))).toHaveLength(10);
+    expect(head.map((n) => n.textContent)).toEqual(Array.from({ length: 31 }, (_, i) => String(i + 1)));
+    expect(head.every((n) => n.classList.contains('year-grid__label--date'))).toBe(true);
+    // Sundays close the week with a stronger line: 52 of them in 2027.
+    expect(poster.querySelectorAll('.year-grid__cell--week-end')).toHaveLength(52);
+    expect(poster.querySelector('[data-date="2027-01-03"]')?.classList.contains('year-grid__cell--week-end')).toBe(true);
+    const empty = poster.querySelectorAll('.year-grid__cell--empty');
+    expect(empty.length).toBe(12 * 31 - 365);
     expect(empty[0]?.hasAttribute('data-date')).toBe(false);
     expect(poster.querySelectorAll('.year-grid__cell--today')).toHaveLength(1);
     expect(poster.querySelector('[data-date="2027-03-04"]')?.classList.contains('year-grid__cell--today')).toBe(true);
@@ -155,17 +161,18 @@ describe('renderPoster', () => {
         marginMm: 15,
         headerMm: headerOf(portrait).headerMm,
         columns: 12,
-        rows: 37,
+        rows: 31,
         gutterMm: 0,
-        labelColumnMm: 20,
+        // The date column holds the "DATE" corner at the A1 reading floor (5.82 mm Classic caps): 22.4 mm, not 20.
+        labelColumnMm: 22.4,
         labelRowMm: 8,
         reservedWidthMm: 156.6, // default blocks: right, medium: (594 - 30) x 0.26 + 10 gap
       });
     };
 
-    it('lists weekday labels as rows and month labels as columns in order', () => {
+    it('lists day labels as rows and month labels as columns in order', () => {
       const poster = renderPoster(portrait, '2027-03-04');
-      expect(labels(poster, 'row')).toEqual(Array.from({ length: 37 }, (_, i) => 'MTWTFSS'[i % 7]));
+      expect(labels(poster, 'row')).toEqual(Array.from({ length: 31 }, (_, i) => String(i + 1)));
       expect(labels(poster, 'column')).toEqual(MONTH_SHORT);
       expect(labels(poster, 'column')[0]).toBe('Jan');
       expect(labels(poster, 'column')[11]).toBe('Dec');
@@ -175,7 +182,7 @@ describe('renderPoster', () => {
       const poster = renderPoster(portrait, '2027-03-04');
       expect(poster.querySelector('[data-date="2027-01-02"]')?.classList.contains('year-grid__cell--weekend')).toBe(true);
       const empty = poster.querySelectorAll('.year-grid__cell--empty');
-      expect(empty).toHaveLength(12 * 37 - 365);
+      expect(empty).toHaveLength(7);
       expect(Array.from(empty).every((n) => !n.hasAttribute('data-date'))).toBe(true);
       expect(poster.querySelectorAll('.year-grid__cell--today')).toHaveLength(1);
       expect(poster.querySelector('[data-date="2027-03-04"]')?.classList.contains('year-grid__cell--today')).toBe(true);
@@ -343,7 +350,7 @@ describe('renderPoster layouts', () => {
 
   it('month rows show only the period months', () => {
     const q1 = { ...doc, poster: { ...doc.poster, period: { kind: 'quarter' as const, index: 1 as const } } };
-    expect(renderPoster(q1, '2027-03-04').querySelectorAll('.year-grid__cell')).toHaveLength(3 * 35);
+    expect(renderPoster(q1, '2027-03-04').querySelectorAll('.year-grid__cell')).toHaveLength(3 * 31);
   });
 });
 
@@ -380,7 +387,7 @@ describe('renderPoster paper scale', () => {
 
   it('gives A4 cells that fit the page', () => {
     const a4 = on('A4');
-    expect(mm(a4, '--cell-w') * 37 + mm(a4, '--label-col-w')).toBeLessThanOrEqual(297 - 2 * doc.poster.marginMm);
+    expect(mm(a4, '--cell-w') * 31 + mm(a4, '--label-col-w')).toBeLessThanOrEqual(297 - 2 * doc.poster.marginMm);
   });
 
   it('with bleed, a bleed box covers trim + bleed inside the sheet; marks come after it', () => {
@@ -475,14 +482,20 @@ describe('title styles and placement', () => {
 
   it('marks the poster with the style and the centred placement', () => {
     const poster = renderPoster(styled('condensed', 'center'), '2027-03-04');
-    expect(poster.dataset['titleStyle']).toBe('condensed');
+    expect(poster.dataset['style']).toBe('condensed');
+    expect(poster.dataset['head']).toBe('rule');
+    expect(poster.dataset['blockHead']).toBe('rule');
     expect(poster.classList.contains('poster--title-center')).toBe(true);
-    expect(poster.style.getPropertyValue('--title-font')).toMatch(/^'Oswald'/);
+    expect(poster.style.getPropertyValue('--font-title')).toMatch(/^'Oswald'/);
+    expect(poster.style.getPropertyValue('--font-label')).toMatch(/^'Oswald'/);
     expect(poster.style.getPropertyValue('--title-transform')).toBe('uppercase');
+    expect(poster.style.getPropertyValue('--frame-base')).toBe('1.2mm');
     const left = renderPoster(styled('classic', 'left'), '2027-03-04');
-    expect(left.dataset['titleStyle']).toBe('classic');
+    expect(left.dataset['style']).toBe('classic');
+    expect(left.dataset['head']).toBe('tint');
     expect(left.classList.contains('poster--title-center')).toBe(false);
-    expect(left.style.getPropertyValue('--title-font')).toBe('');
+    expect(left.style.getPropertyValue('--font-title')).toMatch(/Helvetica/);
+    expect(left.style.getPropertyValue('--frame-base')).toBe('0mm');
   });
 
   it('reserves no side width when centred: the title gets the full width', () => {

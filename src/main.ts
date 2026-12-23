@@ -1,7 +1,15 @@
 import './styles/main.css';
+// The sheet styles' faces (themes/styles.ts), every weight they use.
+import '@fontsource/oswald/latin-400.css';
+import '@fontsource/oswald/latin-500.css';
 import '@fontsource/oswald/latin-700.css';
 import '@fontsource/jost/latin-200.css';
+import '@fontsource/jost/latin-300.css';
+import '@fontsource/fraunces/latin-400.css';
+import '@fontsource/fraunces/latin-400-italic.css';
 import '@fontsource/fraunces/latin-600.css';
+import '@fontsource/fredoka/latin-500.css';
+import '@fontsource/fredoka/latin-600.css';
 import '@fontsource/fredoka/latin-700.css';
 import { parseDisplayYear, startDisplay } from './display/display';
 import { LocalStorageAdapter } from './storage/local-storage';

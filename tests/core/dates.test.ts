@@ -6,7 +6,6 @@ import {
   toIsoDate,
   todayIso,
   weekdayIndex,
-  weekdayInitial,
 } from '../../src/core/dates';
 
 describe('dates', () => {
@@ -30,7 +29,8 @@ describe('dates', () => {
 
   it('computes Monday-based weekdays independent of DST', () => {
     expect(weekdayIndex('2027-01-01')).toBe(4);
-    expect(weekdayInitial('2027-01-04')).toBe('M');
+    expect(weekdayIndex('2027-01-04')).toBe(0);
+    expect(weekdayIndex('2026-01-01')).toBe(3);
     expect(isWeekend('2027-03-27')).toBe(true);
     expect(weekdayIndex('2027-03-28')).toBe(6);
     expect(weekdayIndex('2027-10-31')).toBe(6);

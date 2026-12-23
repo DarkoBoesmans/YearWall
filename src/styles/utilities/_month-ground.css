@@ -4,7 +4,7 @@
 .month-ground {
   --color-ink: var(--month-ink);
   --color-ink-soft: color-mix(in srgb, var(--month-ink) var(--month-soft-mix), transparent);
-  --color-line: color-mix(in srgb, var(--month-ink) 40%, transparent);
+  --color-line: color-mix(in srgb, var(--month-ink) var(--line-ink), transparent);
   /* A stripe on a colour block is mixed in a little less, so the ink on it still reads. */
   --mark-tint: var(--mark-tint-month);
   --mark-lift: var(--month-ink);
@@ -37,7 +37,7 @@
   --color-paper: var(--ground);
   --color-ink: var(--month-ink);
   --color-ink-soft: color-mix(in srgb, var(--month-ink) var(--month-soft-mix), transparent);
-  --color-line: color-mix(in srgb, var(--month-ink) 40%, transparent);
+  --color-line: color-mix(in srgb, var(--month-ink) var(--line-ink), transparent);
   /* The accent (month numeral, today, adventures) would clash with the month colour: it takes the ink too. */
   --color-accent: var(--month-ink);
   --adventure-line: var(--month-ink);

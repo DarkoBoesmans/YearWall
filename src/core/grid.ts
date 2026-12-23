@@ -1,4 +1,5 @@
-import { daysInMonth, type IsoDate, isWeekend, toIsoDate, weekdayIndex } from './dates';
+import { daysInMonth, type IsoDate, isWeekend, toIsoDate } from './dates';
+import { monthNames, type Lang } from './locale';
 import type { Orientation } from './paper';
 
 export interface GridCell {
@@ -12,58 +13,44 @@ export interface YearGrid {
   orientation: Orientation;
   rowLabels: string[];
   columnLabels: string[];
-  /** Per slot (column in landscape, row in portrait): true on Saturday and Sunday, so the header can shade the band. */
-  slotWeekends: boolean[];
   rows: GridCell[][];
 }
 
-export const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** English short month names (the editor's); the poster takes its own from the poster language. */
+export const MONTH_SHORT = monthNames('en', 'short');
 
-const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+/** The date header: 1 ... 31 (columns in landscape, rows in portrait). The corner says "Date" so it never reads as weekdays. */
+const DAY_LABELS = Array.from({ length: 31 }, (_, i) => String(i + 1));
 
-/** Slot of the 1st: its weekday, Monday = 0, so every month's Mondays share a slot. */
-function monthOffset(year: number, month: number): number {
-  return weekdayIndex(toIsoDate(year, month, 1));
-}
-
-/** The cell in `slot` of a month that starts at `offset`; slots before the 1st or after the last day are empty. */
-function buildCell(year: number, month: number, slot: number, offset: number): GridCell {
-  const day = slot - offset + 1;
-  if (day < 1 || day > daysInMonth(year, month)) return { date: null, day: 0, month, isWeekend: false };
+function buildCell(year: number, month: number, day: number): GridCell {
+  if (day > daysInMonth(year, month)) {
+    return { date: null, day, month, isWeekend: false };
+  }
   const date = toIsoDate(year, month, day);
   return { date, day, month, isWeekend: isWeekend(date) };
 }
 
-/**
- * Month rows with weekdays aligned: each month starts in the slot of its 1st's weekday, so all Mondays line up and weekends
- * form bands. As many slots as the given months need (at most 37: a 31-day month starting on a Sunday).
- */
-export function buildMonthGrid(year: number, months: number[], orientation: Orientation): YearGrid {
-  const offsets = months.map((m) => monthOffset(year, m));
-  const slotCount = Math.max(0, ...months.map((m, i) => (offsets[i] ?? 0) + daysInMonth(year, m)));
-  const slots = Array.from({ length: slotCount }, (_, i) => i);
-  const slotLabels = slots.map((s) => WEEKDAY_INITIALS[s % 7] ?? '');
-  const slotWeekends = slots.map((s) => s % 7 >= 5);
-  const monthLabels = months.map((m) => MONTH_SHORT[m - 1] ?? '');
-  const cell = (i: number, s: number): GridCell => buildCell(year, months[i] ?? 1, s, offsets[i] ?? 0);
+/** `lang` names the months (short); the renderer names the weekdays and swaps in long names where they fit. */
+export function buildMonthGrid(year: number, months: number[], orientation: Orientation, lang: Lang = 'en'): YearGrid {
+  const days = Array.from({ length: 31 }, (_, i) => i + 1);
+  const short = monthNames(lang, 'short');
+  const monthLabels = months.map((m) => short[m - 1] ?? '');
   if (orientation === 'landscape') {
     return {
       orientation,
       rowLabels: monthLabels,
-      columnLabels: slotLabels,
-      slotWeekends,
-      rows: months.map((_, i) => slots.map((s) => cell(i, s))),
+      columnLabels: [...DAY_LABELS],
+      rows: months.map((m) => days.map((d) => buildCell(year, m, d))),
     };
   }
   return {
     orientation,
-    rowLabels: slotLabels,
+    rowLabels: [...DAY_LABELS],
     columnLabels: monthLabels,
-    slotWeekends,
-    rows: slots.map((s) => months.map((_, i) => cell(i, s))),
+    rows: days.map((d) => months.map((m) => buildCell(year, m, d))),
   };
 }
 
-export function buildYearGrid(year: number, orientation: Orientation): YearGrid {
-  return buildMonthGrid(year, Array.from({ length: 12 }, (_, i) => i + 1), orientation);
+export function buildYearGrid(year: number, orientation: Orientation, lang: Lang = 'en'): YearGrid {
+  return buildMonthGrid(year, Array.from({ length: 12 }, (_, i) => i + 1), orientation, lang);
 }

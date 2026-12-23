@@ -16,6 +16,7 @@ import {
   type ThemeId,
   type ThemeOverrides,
 } from '../themes/theme';
+import { STYLES, type TitleStyle } from '../themes/styles';
 
 export interface ThemePanel {
   root: HTMLElement;
@@ -53,21 +54,22 @@ function field(label: string, control: HTMLElement, extra?: HTMLElement): HTMLEl
   return wrap;
 }
 
-/** A preset card's mini sheet: its paper, a month name in its label typography on a month colour, and ink hairlines. */
+/** A preset card's mini sheet: its paper, a month name on a month colour, and ink hairlines. Presets are colour only. */
 function presetSample(id: ThemeId): ChoiceSample {
   const { vars, months, monthInk } = PRESETS[id];
-  return {
-    paper: vars['--color-paper'],
-    ink: vars['--color-ink'],
-    month: months[2] ?? vars['--color-accent'],
-    monthInk,
-    text: 'Mar',
-    font: vars['--font-label'],
-    textCase: vars['--label-case'],
-    weight: vars['--label-weight'],
-    tracking: vars['--label-tracking'],
-    stretch: vars['--label-stretch'],
-  };
+  return { paper: vars['--color-paper'], ink: vars['--color-ink'], month: months[2] ?? vars['--color-accent'], monthInk, text: 'Mar' };
+}
+
+/** The preset cards' month names follow the sheet style's month type, so a card previews the sheet it makes. */
+function styleSamples(root: HTMLElement, style: TitleStyle): void {
+  const { labels, months } = STYLES[style];
+  for (const node of root.querySelectorAll<HTMLElement>('.choice__sample-label')) {
+    node.style.setProperty('font-family', labels.family);
+    node.style.setProperty('font-weight', String(months.weight));
+    node.style.setProperty('font-style', months.italic ? 'italic' : 'normal');
+    node.style.setProperty('text-transform', months.case);
+    node.style.setProperty('letter-spacing', `${months.tracking}em`);
+  }
 }
 
 /** Theme section: preset cards, colour and size overrides, reset. Emits updates touching only `theme`. */
@@ -197,12 +199,14 @@ export function mountThemePanel(doc: CalendarDocument, onChange: (update: DocUpd
     reset.disabled = Object.keys(theme.overrides).length === 0;
   }
   sync();
+  styleSamples(presets.root, theme.title.style);
 
   return {
     root,
     refresh(next) {
       theme = structuredClone(next.theme);
       sync();
+      styleSamples(presets.root, theme.title.style);
     },
   };
 }

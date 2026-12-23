@@ -1,14 +1,11 @@
 import type { IsoDate } from '../core/dates';
-import { MONTH_SHORT } from '../core/grid';
 import type { DayMark } from '../core/marks';
 import type { Orientation } from '../core/paper';
 import { buildWeekSegments, type WeekCell, type WeekGrid } from '../core/week-grid';
 import type { CalendarDocument } from '../model/document';
 import { applyMonthGround } from './ground';
+import { defaultLabels, type GridLabels } from './labels';
 import { renderMarks } from './marks';
-
-const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function el(tag: string, className: string, text?: string): HTMLElement {
   const node = document.createElement(tag);
@@ -47,6 +44,7 @@ function renderCell(
   lineIndex: number,
   monthColors: boolean,
   rail: boolean,
+  labels: GridLabels,
 ): HTMLElement {
   const node = el('div', 'week-grid__cell');
   if (cell.isWeekend) node.classList.add('week-grid__cell--weekend');
@@ -68,7 +66,7 @@ function renderCell(
   }
   node.append(el('span', 'week-grid__day', String(cell.day)));
   if (cell.isMonthStart) {
-    node.append(el('span', 'week-grid__month', MONTH_SHORT[cell.month - 1] ?? ''));
+    node.append(el('span', 'week-grid__month', labels.monthTags[cell.month - 1] ?? ''));
   }
   const dayMarks = marks.get(cell.date);
   if (dayMarks && dayMarks.length > 0) {
@@ -91,17 +89,19 @@ function dominantMonth(line: WeekCell[]): number {
   return best;
 }
 
-function renderRail(grid: WeekGrid, line: number, monthColors: boolean): HTMLElement {
+/** `open`: the segment before has no day beside this rail (it is shorter, or its Sunday is outside the period), so the rail draws the shared line itself. */
+function renderRail(grid: WeekGrid, line: number, monthColors: boolean, labels: GridLabels, open: boolean): HTMLElement {
   const rail = el('div', 'week-grid__rail');
+  if (open) rail.classList.add('week-grid__rail--open');
   const label = grid.monthLabels.find((l) => l.line === line);
-  if (label) rail.append(el('span', 'week-grid__rail-label', MONTH_SHORT[label.month - 1] ?? ''));
+  if (label) rail.append(el('span', 'week-grid__rail-label', labels.months[label.month - 1] ?? ''));
   if (monthColors) applyMonthGround(rail, dominantMonth(grid.lines[line] ?? []));
   return rail;
 }
 
-function renderWeekday(index: number): HTMLElement {
-  const label = el('div', 'week-grid__label', WEEKDAY_INITIALS[index] ?? '');
-  label.title = WEEKDAY_NAMES[index] ?? '';
+function renderWeekday(index: number, labels: GridLabels): HTMLElement {
+  const label = el('div', 'week-grid__label', labels.weekdays[index] ?? '');
+  label.title = labels.weekdayTitles[index] ?? '';
   if (index >= 5) label.classList.add('week-grid__label--weekend');
   return label;
 }
@@ -115,9 +115,13 @@ function renderSegment(
   monthColors: boolean,
   longest: number,
   rail: boolean,
+  labels: GridLabels,
+  previous: WeekGrid | undefined,
 ): HTMLElement {
   const segment = el('div', 'week-grid__segment');
   if (index > 0) segment.classList.add('week-grid__segment--next');
+  // The segment before ends with its Sundays (last column in portrait, last row in landscape): they draw the line its rail shares.
+  const open = (line: number): boolean => previous !== undefined && previous.lines[line]?.[6]?.date == null;
   const lineCount = grid.lines.length;
   // Every segment uses the longest one's line count, so all share the grid's width (landscape) or height (portrait).
   segment.style.setProperty('--grid-cols', String(orientation === 'portrait' ? 7 : longest));
@@ -137,23 +141,23 @@ function renderSegment(
   }
   const cell = (line: number, day: number): HTMLElement | null => {
     const c = grid.lines[line]?.[day];
-    return c ? renderCell(c, orientation, today, marks, day, grid.lines[line] ?? [], line, monthColors, rail) : null;
+    return c ? renderCell(c, orientation, today, marks, day, grid.lines[line] ?? [], line, monthColors, rail, labels) : null;
   };
 
   if (orientation === 'portrait') {
-    for (let d = 0; d < 7; d++) segment.append(renderWeekday(d));
+    for (let d = 0; d < 7; d++) segment.append(renderWeekday(d, labels));
     grid.lines.forEach((_, line) => {
-      if (rail) segment.append(renderRail(grid, line, monthColors));
+      if (rail) segment.append(renderRail(grid, line, monthColors, labels, open(line)));
       for (let d = 0; d < 7; d++) {
         const c = cell(line, d);
         if (c) segment.append(c);
       }
     });
   } else {
-    if (rail) grid.lines.forEach((_, line) => segment.append(renderRail(grid, line, monthColors)));
+    if (rail) grid.lines.forEach((_, line) => segment.append(renderRail(grid, line, monthColors, labels, open(line))));
     pad();
     for (let d = 0; d < 7; d++) {
-      segment.append(renderWeekday(d));
+      segment.append(renderWeekday(d, labels));
       grid.lines.forEach((_, line) => {
         const c = cell(line, d);
         if (c) segment.append(c);
@@ -175,10 +179,12 @@ export function renderWeekGrid(
   today: IsoDate,
   monthColors = false,
   singleMonth = false,
+  labels: GridLabels = defaultLabels('en'),
 ): HTMLElement {
   const root = el('div', `week-grid week-grid--${orientation}`);
   if (singleMonth) root.classList.add('week-grid--month');
   const longest = Math.max(0, ...segments.map((g) => g.lines.length));
-  segments.forEach((grid, i) => root.append(renderSegment(grid, i, orientation, marks, today, monthColors, longest, !singleMonth)));
+  segments.forEach((grid, i) =>
+    root.append(renderSegment(grid, i, orientation, marks, today, monthColors, longest, !singleMonth, labels, segments[i - 1])));
   return root;
 }

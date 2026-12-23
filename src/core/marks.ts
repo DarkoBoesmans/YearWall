@@ -3,6 +3,7 @@ import { occurrencesInYear } from '../sources/ical';
 import { schoolHolidays, type DateRange, type SchoolHolidayData } from '../sources/school-holidays';
 import { belgianPublicHolidays } from './be-holidays';
 import { daysInMonth, isLeapYear, toIsoDate, type IsoDate } from './dates';
+import { schoolHolidayName, type Lang } from './locale';
 
 export type MarkSource = 'event' | 'public-holiday' | 'school-holiday' | 'adventure' | 'ical';
 
@@ -111,11 +112,11 @@ function icalMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
   return result;
 }
 
-function schoolMarks(ranges: DateRange[], year: number): Array<[IsoDate, DayMark]> {
+function schoolMarks(ranges: DateRange[], year: number, lang: Lang): Array<[IsoDate, DayMark]> {
   return ranges.flatMap((range) =>
     clippedDays(range, year).map(([day, position]): [IsoDate, DayMark] => [
       day,
-      { source: 'school-holiday', label: range.name, color: SCHOOL_HOLIDAY_COLOR, position },
+      { source: 'school-holiday', label: schoolHolidayName(range.name, lang), color: SCHOOL_HOLIDAY_COLOR, position },
     ]),
   );
 }
@@ -138,7 +139,7 @@ function adventureMarks(doc: CalendarDocument): Array<[IsoDate, DayMark]> {
 const bySingleThenTitle = (a: DayMark, b: DayMark): number =>
   Number(b.position === 'single') - Number(a.position === 'single') || a.label.localeCompare(b.label);
 
-/** Marks per day of `doc.year`. Order per day: public holiday, single-day events, ranges, iCal, adventures, school holiday. */
+/** Marks per day of `doc.year`; holiday names in the poster language. Order per day: public holiday, single-day events, ranges, iCal, adventures, school holiday. */
 export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData): Map<IsoDate, DayMark[]> {
   const groups = new Map<IsoDate, { holiday: DayMark[]; events: DayMark[]; ical: DayMark[]; adventures: DayMark[]; school: DayMark[] }>();
   const group = (date: IsoDate) => {
@@ -148,7 +149,7 @@ export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData
   };
 
   if (doc.sources.publicHolidays) {
-    for (const h of belgianPublicHolidays(doc.year)) {
+    for (const h of belgianPublicHolidays(doc.year, doc.locale.lang)) {
       group(h.date).holiday.push({ source: 'public-holiday', label: h.name, color: PUBLIC_HOLIDAY_COLOR, position: 'single' });
     }
   }
@@ -157,7 +158,7 @@ export function buildMarks(doc: CalendarDocument, schoolData?: SchoolHolidayData
   for (const [date, mark] of adventureMarks(doc)) group(date).adventures.push(mark);
   if (doc.sources.schoolHolidays.enabled) {
     const ranges = schoolHolidays(doc.year, doc.sources.schoolHolidays.community, schoolData);
-    for (const [date, mark] of schoolMarks(ranges, doc.year)) group(date).school.push(mark);
+    for (const [date, mark] of schoolMarks(ranges, doc.year, doc.locale.lang)) group(date).school.push(mark);
   }
 
   const result = new Map<IsoDate, DayMark[]>();

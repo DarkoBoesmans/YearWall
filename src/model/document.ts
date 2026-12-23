@@ -1,15 +1,41 @@
 import { parseBlocks, type Blocks } from '../core/blocks';
 import { daysInMonth, isRealDate, type IsoDate } from '../core/dates';
+import { DEFAULT_LOCALE, parseLocale, type PosterLocale } from '../core/locale';
 import type { Orientation, Paper, SizeMm } from '../core/paper';
 import { isValidPeriod, type Period } from '../core/period';
 import { FREQS, MAX_ICAL_EVENTS, WEEKDAYS, type IcalEvent, type IcalRule, type Weekday } from '../sources/ical';
 import { COMMUNITIES, type Community } from '../sources/school-holidays';
-import { defaultTheme, parseTheme, type Theme } from '../themes/theme';
+import type { TitleStyle } from '../themes/styles';
+import { defaultTheme, parseTheme, type Theme, type ThemeId } from '../themes/theme';
 import { emptyHabitLog, parseHabitLog, type HabitLog } from './habits';
 import { defaultPlan, parsePlan, type YearPlan } from './plan';
 import { parseTodos, type Todo } from './todos';
 
-export const DOCUMENT_VERSION = 7;
+/**
+ * 8: `locale` (poster language, day and month name length); older documents get English, short names. Presets became
+ * colour only and the sheet style carries the type: an older Classic document gets the style closest to its preset's
+ * former type (V7_PRESET_STYLE), so it keeps its look.
+ */
+export const DOCUMENT_VERSION = 8;
+
+/** The sheet style closest to a v7 preset's own typography (light lowercase, bold condensed caps, serif title). */
+const V7_PRESET_STYLE: Record<ThemeId, TitleStyle> = {
+  paper: 'classic',
+  wine: 'serif',
+  forest: 'serif',
+  navy: 'serif',
+  sand: 'serif',
+  ochre: 'light',
+  blush: 'light',
+  spectrum: 'condensed',
+};
+
+/** v7 → v8: Classic kept the preset's own type, so map it to the nearest style; a style the user picked wins. */
+function migrateTheme(theme: Theme, version: unknown): Theme {
+  const old = !isFiniteNumber(version) || version < 8;
+  if (!old || theme.title.style !== 'classic') return theme;
+  return { ...theme, title: { ...theme.title, style: V7_PRESET_STYLE[theme.preset] } };
+}
 
 export type GridKind = 'months' | 'weeks';
 export interface Bleed { enabled: boolean; mm: number }
@@ -59,6 +85,8 @@ export interface CalendarDocument {
     cropMarks: boolean;
   };
   layout: { cell: Partial<SizeMm>; gutterMm: number; grid: GridKind; blocks: Blocks };
+  /** The language of the text the poster prints; user-typed text is never translated. */
+  locale: PosterLocale;
   theme: Theme;
   categories: Category[];
   events: CalendarEvent[];
@@ -89,6 +117,7 @@ export function createDefaultDocument(year: number, now: Date = new Date()): Cal
       cropMarks: false,
     },
     layout: { cell: {}, gutterMm: 0, grid: 'months', blocks: parseBlocks(undefined) },
+    locale: { ...DEFAULT_LOCALE },
     theme: defaultTheme(),
     categories: structuredClone(DEFAULT_CATEGORIES),
     events: [],
@@ -345,7 +374,8 @@ export function parseDocument(input: unknown): ParseResult {
         grid: isGrid(layout.grid) ? layout.grid : d.layout.grid,
         blocks: parseBlocks(layout.blocks),
       },
-      theme: parseTheme(input.theme),
+      locale: parseLocale(input.locale),
+      theme: migrateTheme(parseTheme(input.theme), input.version),
       categories,
       events: parseEvents(input.events, categories),
       sources: parseSources(input, d.sources, categories),

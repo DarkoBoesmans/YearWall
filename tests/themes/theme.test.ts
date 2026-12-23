@@ -66,14 +66,10 @@ describe('PRESETS', () => {
     expect(new Set(papers).size).toBe(papers.length);
   });
 
-  it('every preset sets the label typography tokens and a month label size', () => {
+  it('every preset is colour only: type and lines come from the sheet style', () => {
     for (const id of THEME_IDS) {
-      const v = PRESETS[id].vars;
-      for (const name of ['--font-title', '--font-label', '--label-case', '--label-weight', '--label-tracking', '--label-stretch'] as const) {
-        expect(v[name], `${id} ${name}`).not.toBe('');
-      }
-      expect(['uppercase', 'lowercase', 'none']).toContain(v['--label-case']);
-      expect(PRESETS[id].monthLabelScale).toBeGreaterThanOrEqual(1);
+      expect(Object.keys(PRESETS[id].vars).sort(), id).toEqual(['--color-accent', '--color-ink', '--color-paper']);
+      expect(Object.keys(themeVars(theme(id))).filter((k) => k.startsWith('--font') || k.startsWith('--label') || k.startsWith('--line')), id).toEqual([]);
     }
   });
 });

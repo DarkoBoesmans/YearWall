@@ -1,0 +1,111 @@
+/* Style section of the Style tab: five cards in one row, each a miniature of the sheet in that style
+   (editor/style-panel.ts styleSwatch). The swatch reads the same custom properties as the poster, mapped to screen sizes. */
+.style-panel__styles .choice__options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.style-panel__styles .choice__label,
+.style-panel__styles .choice__option + .choice__option .choice__label {
+  margin-left: 0;
+  padding: var(--space-xs) 0.25rem;
+  border-radius: 4px;
+  font-size: var(--text-s);
+}
+
+.style-swatch {
+  --sw-line: max(1px, calc(var(--line-base) * 1.2));
+  --sw-line-color: color-mix(in srgb, var(--color-ink) var(--line-ink), transparent);
+  --sw-frame: calc(var(--frame-base) * 0.6);
+  --sw-radius: calc(var(--frame-radius-base) * 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  max-width: 4.75rem;
+  padding: 0.375rem 0.375rem 0.4375rem;
+  overflow: hidden;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 2px;
+  text-align: left;
+}
+
+.choice__input:checked + .choice__label .style-swatch {
+  border-color: var(--color-paper);
+}
+
+.style-swatch__title {
+  font-family: var(--font-title);
+  font-weight: var(--title-weight);
+  text-transform: var(--title-transform);
+  letter-spacing: var(--title-tracking);
+  font-size: 1.125rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.style-swatch__grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: 0.9375rem 1rem 1rem;
+  overflow: clip;
+  border-top: var(--sw-line) var(--line-style) var(--sw-line-color);
+  border-left: var(--sw-line) var(--line-style) var(--sw-line-color);
+  border-radius: var(--sw-radius);
+}
+
+.style-swatch__grid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--sw-frame) var(--frame-style) var(--color-ink);
+  border-radius: var(--sw-radius);
+  pointer-events: none;
+}
+
+.style-swatch__head,
+.style-swatch__cell {
+  border-right: var(--sw-line) var(--line-style) var(--sw-line-color);
+  border-bottom: var(--sw-line) var(--line-style) var(--sw-line-color);
+  line-height: 1;
+}
+
+.style-swatch__head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-label);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-case);
+  font-size: 0.5625rem;
+}
+
+.style-swatch__cell {
+  padding: 2px 3px;
+  font-family: var(--font-numeral);
+  font-weight: var(--numeral-weight);
+  font-size: calc(1.75rem * var(--numeral-size));
+}
+
+/* The frame is drawn over the outer cells: their content clears it. */
+.style-swatch__head {
+  padding-top: var(--sw-frame);
+}
+
+.style-swatch__cell:nth-child(3n + 1) {
+  padding-left: calc(3px + var(--sw-frame));
+}
+
+.style-swatch[data-head='tint'] .style-swatch__head {
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-ink) 10%, var(--color-paper));
+  font-weight: 700;
+}
+
+.style-swatch[data-head='rule'] .style-swatch__head {
+  border-bottom: 2px solid var(--color-ink);
+}

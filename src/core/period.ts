@@ -1,5 +1,6 @@
 import { daysInMonth, toIsoDate, type IsoDate } from './dates';
 import { MONTH_SHORT } from './grid';
+import { monthName as localMonthName, monthNames, WORDS, type PosterLocale } from './locale';
 
 export type PeriodKind = 'year' | 'half' | 'third' | 'quarter' | 'month';
 
@@ -18,10 +19,8 @@ export const PERIOD_KIND_LABELS: Record<PeriodKind, string> = {
   month: 'Month',
 };
 
-export const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
+/** English month names, for the editor's options. */
+export const MONTH_NAMES = monthNames('en', 'long');
 
 /** Months per chunk for the chunked kinds. */
 const CHUNK: Record<'half' | 'third' | 'quarter', number> = { half: 6, third: 4, quarter: 3 };
@@ -85,6 +84,19 @@ export function periodOptionLabel(period: Period): string {
   const months = periodMonths(period);
   const label = rangeLabel(months[0] ?? 1, months[months.length - 1] ?? 12);
   return period.kind === 'quarter' ? `Q${period.index} (${label})` : label;
+}
+
+/**
+ * The period as the poster prints it, in the poster language: a month sheet always gives the full month name (it is a heading);
+ * a range uses the chosen month length ("Jan – Mar" or "January – March"); a quarter adds its letter (Q1, K1 in Dutch, T1 in French).
+ */
+export function periodTitle(period: Period, locale: Pick<PosterLocale, 'lang' | 'months'>): string {
+  const { lang, months: length } = locale;
+  if (period.kind === 'year') return '';
+  if (period.kind === 'month') return localMonthName(period.index, lang, 'long');
+  const months = periodMonths(period);
+  const label = `${localMonthName(months[0] ?? 1, lang, length)} – ${localMonthName(months[months.length - 1] ?? 12, lang, length)}`;
+  return period.kind === 'quarter' ? `${WORDS[lang].quarter}${period.index} (${label})` : label;
 }
 
 export function periodOptions(kind: PeriodKind): Period[] {

@@ -27,7 +27,7 @@ describe('theme panel', () => {
     const { root, q } = setup();
     const headings = [...root.querySelectorAll('.editor__subheading')].map((h) => h.textContent);
     expect(headings.slice(0, 3)).toEqual(['Poster settings', 'Layout', 'Blocks']);
-    expect([...root.querySelectorAll('#tabpanel-style .editor__subheading')].map((h) => h.textContent)[0]).toBe('Theme');
+    expect([...root.querySelectorAll('#tabpanel-style .editor__subheading')].map((h) => h.textContent)).toEqual(['Style', 'Theme', 'Title']);
     const labels = [...root.querySelectorAll('.theme-panel input[name=theme-preset] + .choice__label')].map((l) => l.textContent?.replace(/^.*?(Paper|Wine|Forest|Navy|Ochre|Blush|Spectrum|Sand)$/, '$1'));
     expect(labels).toEqual(['Paper', 'Wine', 'Forest', 'Navy', 'Ochre', 'Blush', 'Spectrum', 'Sand']);
     const fields = [...root.querySelectorAll('.theme-panel .editor__label')].map((l) => l.textContent);
@@ -43,9 +43,10 @@ describe('theme panel', () => {
     const samples = [...root.querySelectorAll<HTMLElement>('input[name=theme-preset] + .choice__label .choice__sample')];
     expect(samples).toHaveLength(8);
     expect(samples.every((s) => (s.textContent ?? '') !== '' && s.style.backgroundColor !== '')).toBe(true);
-    // The sample is set in the preset's own label typography.
-    expect(samples[6]?.querySelector<HTMLElement>('.choice__sample-label')?.style.getPropertyValue('font-stretch')).toBe('condensed');
-    expect(samples[4]?.querySelector<HTMLElement>('.choice__sample-label')?.style.getPropertyValue('text-transform')).toBe('lowercase');
+    // Presets are colour only: the sample's month name is set in the current sheet style's month type.
+    const sample = samples[6]?.querySelector<HTMLElement>('.choice__sample-label');
+    expect(sample?.style.getPropertyValue('font-family')).toMatch(/Helvetica/);
+    expect(sample?.style.getPropertyValue('text-transform')).toBe('uppercase');
   });
 
   it('shows the dark paper note for Wine and not for Paper; it is quiet, not a warning', () => {

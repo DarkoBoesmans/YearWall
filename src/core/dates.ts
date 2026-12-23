@@ -1,6 +1,5 @@
-export type IsoDate = string;
 
-const INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+export type IsoDate = string;
 
 const pad = (n: number, width: number): string => String(n).padStart(width, '0');
 
@@ -23,10 +22,6 @@ export function weekdayIndex(date: IsoDate): number {
   const day = Number(date.slice(8, 10));
   const sundayBased = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
   return (sundayBased + 6) % 7;
-}
-
-export function weekdayInitial(date: IsoDate): string {
-  return INITIALS[weekdayIndex(date)] ?? '';
 }
 
 export function isWeekend(date: IsoDate): boolean {

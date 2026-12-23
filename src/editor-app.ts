@@ -506,6 +506,8 @@ stage.addEventListener(
 
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+  // A modal dialog (the wall mockup) owns the keyboard: the stage behind it does not zoom.
+  if (document.querySelector('dialog[open]')) return;
   if (e.key === '+' || e.key === '=') setZoom(nextZoom(scale * 100, 1));
   else if (e.key === '-') setZoom(nextZoom(scale * 100, -1));
   else if (e.key === '0') setZoom('fit');

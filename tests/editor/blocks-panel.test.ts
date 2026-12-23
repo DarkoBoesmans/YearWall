@@ -43,7 +43,8 @@ describe('blocks panel', () => {
     expect(radios('size')).toEqual(['s', 'm', 'l']);
     expect(radios('lines')).toEqual(['narrow', 'normal', 'wide']);
     expect(root.textContent).toContain('Line spacing');
-    expect(root.textContent).toContain('Normal suits markers on glass.');
+    expect(root.textContent).toContain('Size is how much of the sheet the blocks take.');
+    expect(root.textContent).toContain('Normal and Wide a whiteboard marker');
     expect(root.textContent).toContain('Printed in the Notes block. Leave it empty to write on the glass.');
   });
 

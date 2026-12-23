@@ -249,3 +249,14 @@ describe('buildMarks iCal budget', () => {
     expect(total).toBeLessThanOrEqual(50_000);
   });
 });
+
+describe('buildMarks in the poster language', () => {
+  it('names public and known school holidays in the poster language', () => {
+    const doc = docWith([]);
+    doc.locale = { lang: 'fr', weekdays: 'short', months: 'short' };
+    doc.sources.schoolHolidays.enabled = true;
+    const data: SchoolHolidayData = { ...fixture, holidays: [{ community: 'BE-NL', start: '2027-07-01', end: '2027-08-31', name: 'Summer Holidays' }] };
+    const labels = buildMarks(doc, data).get('2027-07-21')?.map((m) => m.label);
+    expect(labels).toEqual(['Fête nationale', "Vacances d'été"]);
+  });
+});

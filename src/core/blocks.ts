@@ -21,20 +21,26 @@ export function parseBlocks(value: unknown): Blocks {
   return { items, position, size, lines };
 }
 
-/** Block row sizes (mm) shared by the renderer and the area floor, so they cannot drift. Keep in step with _blocks.css. */
+/**
+ * Block row sizes (mm) shared by the renderer and the area floor, so they cannot drift. Keep in step with _blocks.css.
+ * A1 values scale with the paper; the floors hold on A4/A3. Steps stay 3 : 4 : 5. Writing benchmarks (also used by the
+ * wall mockup): a marker needs a pitch of 8 mm (fine) to 10 mm (whiteboard), a pen 6 mm. So every
+ * spacing gives at least 8 mm on A2/A1 (Narrow on A2: 8.5 mm), Normal at least 10 mm there, and 6 mm or more on A4/A3.
+ */
 const PITCH: Record<BlockLines, { mm: number; floorMm: number }> = {
-  narrow: { mm: 9, floorMm: 6 },
-  normal: { mm: 12, floorMm: 7 },
-  wide: { mm: 15, floorMm: 8 },
+  narrow: { mm: 12, floorMm: 6 },
+  normal: { mm: 16, floorMm: 7 },
+  wide: { mm: 20, floorMm: 8 },
 };
 
-export function blockMetrics(scale: number, lines: BlockLines): { pitchMm: number; gapMm: number; titleMm: number } {
+/** `readFloorMm`: the paper's reading floor (render/labels.ts readFloorOf); the block title never goes under it. */
+export function blockMetrics(scale: number, lines: BlockLines, readFloorMm = 2.2): { pitchMm: number; gapMm: number; titleMm: number } {
   const pitch = PITCH[lines];
   return {
     pitchMm: Math.max(pitch.floorMm, pitch.mm * scale),
     gapMm: Math.max(4, 10 * scale),
     // Title row: font-size x line-height 1.2 + padding + rule (see .block__title).
-    titleMm: 1.2 * Math.max(3.6, 8 * scale) + scale + 0.4,
+    titleMm: 1.2 * Math.max(3.6, readFloorMm, 8 * scale) + scale + 0.4,
   };
 }
 
@@ -48,9 +54,9 @@ const floorTenth = (value: number): number => Math.floor(value * 10 + 1e-6) / 10
  * Space reserved for the blocks next to (right) or under (bottom) the grid, gap included.
  * A fraction of the content box (page minus margins; for bottom also minus the header). Zero without items.
  */
-export function blockArea(blocks: Blocks, page: SizeMm, marginMm: number, headerMm: number, scale: number): SizeMm {
+export function blockArea(blocks: Blocks, page: SizeMm, marginMm: number, headerMm: number, scale: number, readFloorMm = 2.2): SizeMm {
   if (blocks.items.length === 0) return { widthMm: 0, heightMm: 0 };
-  const { gapMm: gap, pitchMm, titleMm } = blockMetrics(scale, blocks.lines);
+  const { gapMm: gap, pitchMm, titleMm } = blockMetrics(scale, blocks.lines, readFloorMm);
   const fraction = FRACTION[blocks.size];
   if (blocks.position === 'right') {
     return { widthMm: floorTenth((page.widthMm - 2 * marginMm) * fraction + gap), heightMm: 0 };

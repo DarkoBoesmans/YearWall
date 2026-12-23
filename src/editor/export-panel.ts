@@ -15,6 +15,7 @@ import {
 } from '../export/png';
 import { SPLIT_LABELS, periodsFor, type SplitKind } from '../export/print-set';
 import { MAX_BLEED_MM, type CalendarDocument } from '../model/document';
+import { openWallMockup } from '../wall/wall-dialog';
 import { choiceGroup } from './choice';
 import type { DocUpdate } from './editor';
 
@@ -135,6 +136,20 @@ export function mountExportPanel(
     poster = { ...poster, cropMarks: crop.input.checked };
     emit();
   });
+
+  const wall = document.createElement('button');
+  wall.type = 'button';
+  wall.className = 'editor__button editor__button--quiet export-panel__wall';
+  wall.textContent = 'See it on your wall';
+  wall.addEventListener('click', () =>
+    openWallMockup(wall, {
+      doc: () => doc,
+      onUseSize: (value) => {
+        poster = { ...poster, paper: value };
+        emit();
+      },
+    }),
+  );
 
   const print = document.createElement('button');
   print.type = 'button';
@@ -318,6 +333,8 @@ export function mountExportPanel(
     bleed.wrap,
     bleedBox,
     crop.wrap,
+    wall,
+    note('How big it really is: the poster to scale in a room, with its real sizes.'),
     print,
     note('Best in Chrome or Edge. Choose Save as PDF.'),
     printSetBox,

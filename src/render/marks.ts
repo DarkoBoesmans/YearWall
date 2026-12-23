@@ -27,6 +27,8 @@ function stripe(mark: DayMark, position: DayMark['position']): HTMLElement {
   const node = document.createElement('div');
   node.className = 'day-fill__stripe';
   if (mark.source === 'adventure') node.classList.add('day-fill__stripe--adventure', `day-fill__stripe--${position}`);
+  // A public holiday is hatched as well as filled, so it never reads as just another tint.
+  if (mark.source === 'public-holiday') node.classList.add('day-fill__stripe--holiday');
   node.style.setProperty('--mark-color', mark.color);
   node.dataset['source'] = mark.source;
   return node;
@@ -42,6 +44,7 @@ function text(tag: string, className: string, value: string): HTMLElement {
 /**
  * The fill of one day cell: school holidays as a base wash, one colour stripe per other mark (source order),
  * a `+N` when there are too many, and the label line. A range is labelled on its first day and where it wraps.
+ * A public holiday's name comes first and is always printed (two lines at most, even in compact cells).
  */
 export function renderMarks(marks: DayMark[], edges?: LineEdges): HTMLElement {
   const root = document.createElement('div');
@@ -63,6 +66,10 @@ export function renderMarks(marks: DayMark[], edges?: LineEdges): HTMLElement {
   for (const m of visible) root.append(stripe(m, positionOf(m)));
   if (overflow) root.append(text('div', 'day-fill__more', `+${bars.length - visible.length}`));
   const shown = ordered.filter((m) => positionOf(m) === 'start' || positionOf(m) === 'single');
-  root.append(text('div', 'day-marks__label', shown.map((m) => m.label).join(', ')));
+  const holiday = shown.some((m) => m.source === 'public-holiday');
+  const named = holiday ? [...shown.filter((m) => m.source === 'public-holiday'), ...shown.filter((m) => m.source !== 'public-holiday')] : shown;
+  const label = text('div', 'day-marks__label', named.map((m) => m.label).join(', '));
+  if (holiday) label.classList.add('day-marks__label--holiday');
+  root.append(label);
   return root;
 }
