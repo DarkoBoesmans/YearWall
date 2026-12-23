@@ -63,4 +63,16 @@ describe('mountZoomControls', () => {
     expect(btn('Show all sheets')?.getAttribute('aria-pressed')).toBe('true');
     expect(btn('Fit to screen')?.getAttribute('aria-pressed')).toBe('false');
   });
+
+  it('shows the mouse hint only when asked, until hidden', () => {
+    const { stage } = setup();
+    expect(stage.querySelector<HTMLElement>('.zoom-controls__hint')?.hidden).toBe(true);
+    const other = document.createElement('div');
+    const controls = mountZoomControls(other, { zoomIn: vi.fn(), zoomOut: vi.fn(), fit: vi.fn(), all: vi.fn(), actual: vi.fn() }, true);
+    const hint = other.querySelector<HTMLElement>('.zoom-controls__hint');
+    expect(hint?.hidden).toBe(false);
+    expect(hint?.textContent).toBe('Scroll to zoom · drag to move');
+    controls.hideHint();
+    expect(hint?.hidden).toBe(true);
+  });
 });
