@@ -1,5 +1,6 @@
 import { parseBlocks, type Blocks } from '../core/blocks';
 import { daysInMonth, isRealDate, type IsoDate } from '../core/dates';
+import { DEFAULT_LOCALE, parseLocale, type PosterLocale } from '../core/locale';
 import type { Orientation, Paper, SizeMm } from '../core/paper';
 import { isValidPeriod, type Period } from '../core/period';
 import { FREQS, MAX_ICAL_EVENTS, WEEKDAYS, type IcalEvent, type IcalRule, type Weekday } from '../sources/ical';
@@ -9,7 +10,8 @@ import { emptyHabitLog, parseHabitLog, type HabitLog } from './habits';
 import { defaultPlan, parsePlan, type YearPlan } from './plan';
 import { parseTodos, type Todo } from './todos';
 
-export const DOCUMENT_VERSION = 7;
+/** 8: `locale` (poster language, day and month name length); older documents get English, short names. */
+export const DOCUMENT_VERSION = 8;
 
 export type GridKind = 'months' | 'weeks';
 export interface Bleed { enabled: boolean; mm: number }
@@ -59,6 +61,8 @@ export interface CalendarDocument {
     cropMarks: boolean;
   };
   layout: { cell: Partial<SizeMm>; gutterMm: number; grid: GridKind; blocks: Blocks };
+  /** The language of the text the poster prints; user-typed text is never translated. */
+  locale: PosterLocale;
   theme: Theme;
   categories: Category[];
   events: CalendarEvent[];
@@ -89,6 +93,7 @@ export function createDefaultDocument(year: number, now: Date = new Date()): Cal
       cropMarks: false,
     },
     layout: { cell: {}, gutterMm: 0, grid: 'months', blocks: parseBlocks(undefined) },
+    locale: { ...DEFAULT_LOCALE },
     theme: defaultTheme(),
     categories: structuredClone(DEFAULT_CATEGORIES),
     events: [],
@@ -345,6 +350,7 @@ export function parseDocument(input: unknown): ParseResult {
         grid: isGrid(layout.grid) ? layout.grid : d.layout.grid,
         blocks: parseBlocks(layout.blocks),
       },
+      locale: parseLocale(input.locale),
       theme: parseTheme(input.theme),
       categories,
       events: parseEvents(input.events, categories),

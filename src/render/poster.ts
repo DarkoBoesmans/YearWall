@@ -3,12 +3,13 @@ import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, t
 import { headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, periodLineMm, titleLines, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
-import { periodMonths, periodOptionLabel } from '../core/period';
+import { periodMonths, periodTitle } from '../core/period';
 import { blockArea, blockMetrics } from '../core/blocks';
 import { dayScaleOf, PRESETS, themeVars, titleScaleOf } from '../themes/theme';
 import { titleCharEm, titleStyleVars } from '../themes/title-styles';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
+import { monthsGridLabels, railNeedMm, weekGridLabels } from './labels';
 import { applyMonthSheet, sheetMonth } from './ground';
 import { monthRowsGrid, renderMonthRows } from './month-rows';
 import { segmentCandidates, type WeekGrid } from '../core/week-grid';
@@ -49,9 +50,14 @@ function monthAxisOf(doc: CalendarDocument): MonthAxis {
 
 function chromeOf(doc: CalendarDocument, headerMm: number) {
   const { paper, orientation } = doc.poster;
-  const chrome = chromeMm(paperScale(paper, orientation), headerMm, PRESETS[doc.theme.preset].monthLabelScale, monthAxisOf(doc));
+  const scale = paperScale(paper, orientation);
+  const chrome = chromeMm(scale, headerMm, PRESETS[doc.theme.preset].monthLabelScale, monthAxisOf(doc));
   // A month sheet has no month rail (its header names the month) and a larger weekday row.
-  if (doc.poster.period.kind !== 'month') return chrome;
+  if (doc.poster.period.kind !== 'month') {
+    // Long month (or landscape-weeks weekday) names widen the rail so they fit; short names keep the rail as it was.
+    const need = railNeedMm(doc, scale, usesWeeks(doc), weekOrientation(doc) === 'portrait');
+    return { ...chrome, labelColumnMm: Math.max(chrome.labelColumnMm, need) };
+  }
   return { ...chrome, labelColumnMm: 0, labelRowMm: tenth(chrome.labelRowMm * MONTH_WEEKDAY_SCALE) };
 }
 
@@ -67,7 +73,7 @@ export function headerOf(doc: CalendarDocument): { titleMm: number; titleWidthMm
   const { style } = doc.theme.title;
   const charEm = titleCharEm(style, doc.title);
   const centred = doc.theme.title.align === 'center';
-  const label = periodOptionLabel(period);
+  const label = periodTitle(period, doc.locale);
   const labelEm = titleCharEm(style, label);
   const reserved =
     centred || period.kind === 'year' ? 0 : period.kind === 'month' ? monthPeriodWidthMm(label, scale, titleScale, labelEm) : periodLabelWidthMm(label, scale, labelEm);
@@ -203,6 +209,7 @@ export function renderPoster(
   };
   Object.assign(vars, themeVars(doc.theme), titleStyleVars(doc.theme.title.style));
   for (const [name, value] of Object.entries(vars)) poster.style.setProperty(name, value);
+  poster.lang = doc.locale.lang;
   poster.dataset['theme'] = doc.theme.preset;
   poster.dataset['titleStyle'] = doc.theme.title.style;
   if (doc.theme.title.align === 'center') poster.classList.add('poster--title-center');
@@ -215,17 +222,19 @@ export function renderPoster(
   headline.append(el('h1', 'poster__title', doc.title), el('p', 'poster__subtitle', doc.subtitle));
   header.append(headline);
 
+  const monthSheet = doc.poster.period.kind === 'month';
   const grid = usesWeeks(doc)
-    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors && month === undefined, doc.poster.period.kind === 'month')
-    : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors);
+    ? renderWeekGrid(weekSegments(doc), weekOrientation(doc), marks, today, doc.theme.monthColors && month === undefined, monthSheet,
+      weekGridLabels(doc, cell, chrome, scale, weekOrientation(doc) === 'portrait', monthSheet))
+    : renderMonthRows(monthRowsGrid(doc), today, marks, doc.theme.monthColors, monthsGridLabels(doc, cell, chrome.labelColumnMm, scale));
 
   const { period } = doc.poster;
   if (period.kind === 'month') {
     const block = el('p', 'poster__period poster__period--month');
-    block.append(el('span', 'poster__period-number', String(period.index).padStart(2, '0')), el('span', 'poster__period-name', periodOptionLabel(period)));
+    block.append(el('span', 'poster__period-number', String(period.index).padStart(2, '0')), el('span', 'poster__period-name', periodTitle(period, doc.locale)));
     header.append(block);
   } else if (period.kind !== 'year') {
-    header.append(el('p', 'poster__period', periodOptionLabel(period)));
+    header.append(el('p', 'poster__period', periodTitle(period, doc.locale)));
   }
 
   const trim = el('div', 'poster__trim');

@@ -1,9 +1,10 @@
 import type { BlockKind } from '../core/blocks';
 import { PUBLIC_HOLIDAY_COLOR, SCHOOL_HOLIDAY_COLOR } from '../core/marks';
 import type { IsoDate } from '../core/dates';
-import { EVENT_COLOR, FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
+import { defaultOrOwn, monthName, WORDS, type Lang } from '../core/locale';
+import { DEFAULT_CATEGORIES, EVENT_COLOR, FALLBACK_CATEGORY, type CalendarDocument } from '../model/document';
 import { planRows } from '../core/plan-rows';
-import type { Adventure } from '../model/plan';
+import { defaultPlan, type Adventure } from '../model/plan';
 import { daysInQuarter, QUARTERS, quarterOf } from '../model/habits';
 import { todayList } from '../model/todos';
 
@@ -14,16 +15,32 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
+const PLAN_DEFAULTS = defaultPlan();
+
+/** A plan title or label the user kept at its default prints in the poster language; a renamed one prints as typed. */
+function planText(value: string, key: 'yearPlan' | 'bigGoal' | 'adventures' | 'habits', lang: Lang): string {
+  const english = { yearPlan: PLAN_DEFAULTS.title, bigGoal: PLAN_DEFAULTS.goal.label, adventures: PLAN_DEFAULTS.adventures.label, habits: PLAN_DEFAULTS.habits.label }[key];
+  return defaultOrOwn(value, english, WORDS[lang][key]);
+}
+
+/** A built-in category (Birthday, Vacation, Event) the user has not renamed prints in the poster language. */
+function categoryName(id: string, name: string, lang: Lang): string {
+  const builtIn = DEFAULT_CATEGORIES.find((c) => c.id === id);
+  if (!builtIn || !(id in WORDS[lang].categories)) return name;
+  return defaultOrOwn(name, builtIn.name, WORDS[lang].categories[id as keyof typeof WORDS.en.categories]);
+}
+
 function titleOf(kind: BlockKind, doc: CalendarDocument): string {
+  const words = WORDS[doc.locale.lang];
   switch (kind) {
     case 'plan':
-      return doc.plan.title;
+      return planText(doc.plan.title, 'yearPlan', doc.locale.lang);
     case 'todo':
-      return 'To-do';
+      return words.todo;
     case 'notes':
-      return 'Notes';
+      return words.notes;
     case 'legend':
-      return 'Legend';
+      return words.legend;
   }
 }
 
@@ -32,19 +49,21 @@ interface LegendRow { name: string; color: string; adventure?: true }
 /** Legend rows in fixed order: used categories, enabled iCal sources, holiday sources, dated adventures. */
 function legendRows(doc: CalendarDocument): LegendRow[] {
   const rows: LegendRow[] = [];
+  const lang = doc.locale.lang;
+  const words = WORDS[lang];
   const known = new Set(doc.categories.map((c) => c.id));
   for (const category of doc.categories) {
     const own = doc.events.filter((e) => (known.has(e.categoryId) ? e.categoryId : FALLBACK_CATEGORY) === category.id);
     if (own.length === 0) continue;
-    rows.push({ name: category.name, color: category.color });
+    rows.push({ name: categoryName(category.id, category.name, lang), color: category.color });
   }
   const colors = new Map(doc.categories.map((c) => [c.id, c.color]));
   for (const source of doc.sources.ical) {
     if (source.enabled) rows.push({ name: source.name, color: colors.get(source.categoryId) ?? colors.get(FALLBACK_CATEGORY) ?? EVENT_COLOR });
   }
-  if (doc.sources.publicHolidays) rows.push({ name: 'Public holidays', color: PUBLIC_HOLIDAY_COLOR });
-  if (doc.sources.schoolHolidays.enabled) rows.push({ name: 'School holidays', color: SCHOOL_HOLIDAY_COLOR });
-  if (doc.plan.adventures.items.some((a) => a.start !== undefined)) rows.push({ name: 'Adventures', color: 'var(--color-accent)', adventure: true });
+  if (doc.sources.publicHolidays) rows.push({ name: words.publicHolidays, color: PUBLIC_HOLIDAY_COLOR });
+  if (doc.sources.schoolHolidays.enabled) rows.push({ name: words.schoolHolidays, color: SCHOOL_HOLIDAY_COLOR });
+  if (doc.plan.adventures.items.some((a) => a.start !== undefined)) rows.push({ name: planText(doc.plan.adventures.label, 'adventures', lang), color: 'var(--color-accent)', adventure: true });
   return rows;
 }
 
@@ -62,19 +81,17 @@ function legendBody(doc: CalendarDocument): HTMLElement | undefined {
   return body;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function shortDate(date: IsoDate): { day: number; month: string } {
+function shortDate(date: IsoDate, lang: Lang): { day: number; month: string } {
   const [, m = 1, d = 1] = date.split('-').map(Number);
-  return { day: d, month: MONTHS[m - 1] ?? '' };
+  return { day: d, month: monthName(m, lang, 'short') };
 }
 
-/** `12 Mar`, `3 – 9 Aug` or `28 Jul – 3 Aug`; empty for an undated adventure. */
-export function adventureDates(a: Adventure): string {
+/** `12 Mar`, `3 – 9 Aug` or `28 Jul – 3 Aug` (short months in `lang`); empty for an undated adventure. */
+export function adventureDates(a: Adventure, lang: Lang = 'en'): string {
   if (a.start === undefined) return '';
-  const s = shortDate(a.start);
+  const s = shortDate(a.start, lang);
   if (a.end === undefined || a.end === a.start) return `${s.day} ${s.month}`;
-  const e = shortDate(a.end);
+  const e = shortDate(a.end, lang);
   return s.month === e.month ? `${s.day} – ${e.day} ${e.month}` : `${s.day} ${s.month} – ${e.day} ${e.month}`;
 }
 
@@ -118,6 +135,8 @@ function todoBudget(doc: CalendarDocument, g: BlockGeometry): number {
 
 function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry): HTMLElement {
   const { goal, adventures, habits } = doc.plan;
+  const lang = doc.locale.lang;
+  const words = WORDS[lang];
   // Bottom blocks are wide and short: goal + adventures | habits. Right blocks are narrow and tall: one column.
   const twoColumns = doc.layout.blocks.position === 'bottom' && habits.show && (goal.show || adventures.show);
   const body = el('div', twoColumns ? 'plan plan--columns' : 'plan');
@@ -130,9 +149,9 @@ function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry
   const first = twoColumns ? el('div', 'plan__column') : body;
   const second = twoColumns ? el('div', 'plan__column') : body;
   if (twoColumns) body.append(first, second);
-  if (goal.show) section(first, 'goal', goal.label).append(el('div', 'plan__goal', goal.text));
+  if (goal.show) section(first, 'goal', planText(goal.label, 'bigGoal', lang)).append(el('div', 'plan__goal', goal.text));
   if (adventures.show) {
-    const node = section(first, 'adventures', adventures.label);
+    const node = section(first, 'adventures', planText(adventures.label, 'adventures', lang));
     const rows = planRows(doc.plan, planBudget(doc, geometry), twoColumns ? 2 : 1);
     // Typed adventures that do not fit: the last row says how many are left out.
     const more = rows >= 2 ? Math.max(0, adventures.items.length - rows) : 0;
@@ -141,22 +160,22 @@ function planBody(doc: CalendarDocument, today: IsoDate, geometry: BlockGeometry
       const item = adventures.items[i];
       const row = el('div', 'plan__slot');
       row.append(el('span', 'plan__slot-num', `${i + 1}.`), el('span', 'plan__slot-title', item?.title ?? ''));
-      const dates = item ? adventureDates(item) : '';
+      const dates = item ? adventureDates(item, lang) : '';
       if (dates !== '') row.append(el('span', 'plan__slot-date', dates));
       node.append(row);
     }
-    if (more > 0) node.append(el('div', 'plan__more', `+${adventures.items.length - slots} more`));
+    if (more > 0) node.append(el('div', 'plan__more', words.more(adventures.items.length - slots)));
   }
   if (habits.show) {
-    const node = section(second, 'habits', habits.label);
+    const node = section(second, 'habits', planText(habits.label, 'habits', lang));
     for (const q of QUARTERS) {
       const row = el('div', 'plan__habit');
-      row.append(el('span', 'plan__habit-key', q.toUpperCase()), el('span', 'plan__habit-text', habits.items[q]));
+      row.append(el('span', 'plan__habit-key', `${words.quarter}${q.slice(1)}`), el('span', 'plan__habit-text', habits.items[q]));
       if (doc.plan.tracking) {
         const n = daysInQuarter(doc.habitLog, q);
-        row.append(el('span', 'plan__habit-count', `${n} ${n === 1 ? 'day' : 'days'} this quarter`));
+        row.append(el('span', 'plan__habit-count', words.daysThisQuarter(n)));
         if (today.startsWith(`${doc.year}-`) && quarterOf(today) === q) {
-          const tick = el('button', 'plan__habit-tick', 'Done today');
+          const tick = el('button', 'plan__habit-tick', words.doneToday);
           tick.setAttribute('type', 'button');
           tick.dataset['action'] = 'habit-toggle';
           tick.dataset['quarter'] = q;
@@ -184,7 +203,7 @@ function todoBody(doc: CalendarDocument, today: IsoDate, lineCount: number): HTM
     box.setAttribute('aria-label', todo.text);
     item.append(box);
     if (todo.date < today) {
-      const d = shortDate(todo.date);
+      const d = shortDate(todo.date, doc.locale.lang);
       item.append(el('span', 'todo__date', `${d.day} ${d.month}`));
     }
     item.append(el('span', 'todo__text', todo.text));

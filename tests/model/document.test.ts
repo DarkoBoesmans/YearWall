@@ -29,6 +29,7 @@ describe('createDefaultDocument', () => {
         cropMarks: false,
       },
       layout: { cell: {}, gutterMm: 0, grid: 'months', blocks: DEFAULT_BLOCKS },
+      locale: { lang: 'en', weekdays: 'short', months: 'short' },
       theme: { preset: 'paper', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } },
       categories: DEFAULT_CATEGORIES,
       events: [],
@@ -39,7 +40,7 @@ describe('createDefaultDocument', () => {
       notes: '',
       updatedAt: '2026-12-10T10:00:00.000Z',
     });
-    expect(DOCUMENT_VERSION).toBe(7);
+    expect(DOCUMENT_VERSION).toBe(8);
     expect(DEFAULT_CATEGORIES.map((c) => c.id)).toEqual(['birthday', 'vacation', 'event']);
   });
 });
@@ -188,8 +189,27 @@ describe('migration', () => {
     }
   });
 
+  it('migrates a v7 document to v8: English, short names, everything else deep-equal', () => {
+    const v7 = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')) as unknown as Record<string, unknown>;
+    v7['version'] = 7;
+    delete v7['locale'];
+    const r = parseDocument(v7);
+    if (!r.ok) throw new Error(r.error);
+    expect(DOCUMENT_VERSION).toBe(8);
+    expect(r.doc).toEqual(createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')));
+    expect(r.doc.locale).toEqual({ lang: 'en', weekdays: 'short', months: 'short' });
+  });
+  it('keeps a saved locale and repairs junk fields one by one', () => {
+    const saved = parseDocument({ year: 2027, locale: { lang: 'fr', weekdays: 'long', months: 'long' } });
+    expect(saved.ok && saved.doc.locale).toEqual({ lang: 'fr', weekdays: 'long', months: 'long' });
+    const junk = parseDocument({ year: 2027, locale: { lang: 'xx', weekdays: 'long', months: 3 } });
+    expect(junk.ok && junk.doc.locale).toEqual({ lang: 'en', weekdays: 'long', months: 'short' });
+    const notObject = parseDocument({ year: 2027, locale: 'nl' });
+    expect(notObject.ok && notObject.doc.locale).toEqual({ lang: 'en', weekdays: 'short', months: 'short' });
+  });
+
   it('rejects a newer version', () => {
-    expect(parseDocument({ version: 8, year: 2027 })).toEqual({
+    expect(parseDocument({ version: DOCUMENT_VERSION + 1, year: 2027 })).toEqual({
       ok: false,
       error: 'Document is from a newer version of YearWall',
     });
@@ -244,7 +264,7 @@ describe('events', () => {
     ];
     const r = parseDocument({ version: 6, year: 2027, events });
     if (!r.ok) throw new Error(r.error);
-    expect(r.doc.version).toBe(7);
+    expect(r.doc.version).toBe(DOCUMENT_VERSION);
     expect(r.doc.events).toEqual(events);
     for (const e of r.doc.events) {
       expect(Object.keys(e).sort()).toEqual(Object.keys(events.find((x) => x.id === e.id) ?? {}).sort());
@@ -505,6 +525,7 @@ describe('migration v3 -> v4', () => {
       ...v3,
       version: DOCUMENT_VERSION,
       layout: { ...v3.layout, blocks: DEFAULT_BLOCKS },
+      locale: { lang: 'en', weekdays: 'short', months: 'short' },
       theme: { preset: 'sand', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } },
       sources: { ...v3.sources, ical: [] },
       plan: defaultPlan(),

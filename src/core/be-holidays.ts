@@ -1,4 +1,5 @@
 import { toIsoDate, type IsoDate } from './dates';
+import { PUBLIC_HOLIDAY_NAMES, type Lang, type PublicHolidayId } from './locale';
 
 export interface Holiday {
   date: IsoDate;
@@ -32,19 +33,20 @@ function addDays(date: IsoDate, days: number): IsoDate {
   return toIsoDate(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, shifted.getUTCDate());
 }
 
-export function belgianPublicHolidays(year: number): Holiday[] {
+/** Belgium's ten public holidays, named in `lang`. */
+export function belgianPublicHolidays(year: number, lang: Lang = 'en'): Holiday[] {
   const easter = easterSunday(year);
-  const holidays: Holiday[] = [
-    { date: toIsoDate(year, 1, 1), name: "New Year's Day" },
-    { date: addDays(easter, 1), name: 'Easter Monday' },
-    { date: toIsoDate(year, 5, 1), name: 'Labour Day' },
-    { date: addDays(easter, 39), name: 'Ascension Day' },
-    { date: addDays(easter, 50), name: 'Whit Monday' },
-    { date: toIsoDate(year, 7, 21), name: 'Belgian National Day' },
-    { date: toIsoDate(year, 8, 15), name: 'Assumption Day' },
-    { date: toIsoDate(year, 11, 1), name: "All Saints' Day" },
-    { date: toIsoDate(year, 11, 11), name: 'Armistice Day' },
-    { date: toIsoDate(year, 12, 25), name: 'Christmas Day' },
+  const days: Array<[IsoDate, PublicHolidayId]> = [
+    [toIsoDate(year, 1, 1), 'newYear'],
+    [addDays(easter, 1), 'easterMonday'],
+    [toIsoDate(year, 5, 1), 'labourDay'],
+    [addDays(easter, 39), 'ascension'],
+    [addDays(easter, 50), 'whitMonday'],
+    [toIsoDate(year, 7, 21), 'nationalDay'],
+    [toIsoDate(year, 8, 15), 'assumption'],
+    [toIsoDate(year, 11, 1), 'allSaints'],
+    [toIsoDate(year, 11, 11), 'armistice'],
+    [toIsoDate(year, 12, 25), 'christmas'],
   ];
-  return holidays.sort((x, y) => x.date.localeCompare(y.date));
+  return days.map(([date, id]) => ({ date, name: PUBLIC_HOLIDAY_NAMES[id][lang] })).sort((x, y) => x.date.localeCompare(y.date));
 }

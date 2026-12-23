@@ -1,5 +1,6 @@
 import { ageOn, buildMarks, markLabel, yearlyDate } from '../core/marks';
 import { weekdayIndex, type IsoDate } from '../core/dates';
+import { monthName, weekdayName } from '../core/locale';
 import { FALLBACK_CATEGORY, MAX_YEAR, MIN_YEAR, TIME_PATTERN, type CalendarDocument, type CalendarEvent } from './document';
 import { addTodo, removeTodo } from './todos';
 
@@ -41,13 +42,10 @@ export interface DayItem {
   removable: boolean;
 }
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** `'2026-03-12'` -> `'Thu 12 Mar 2026'`; without the year: `'Thu 12 Mar'`. */
+/** `'2026-03-12'` -> `'Thu 12 Mar 2026'`; without the year: `'Thu 12 Mar'`. Editor copy, so English (three-letter weekday). */
 export function formatDay(date: IsoDate, withYear = true): string {
   const [y = '', m = '1', d = '1'] = date.split('-');
-  const day = `${WEEKDAYS[weekdayIndex(date)]} ${Number(d)} ${MONTHS[Number(m) - 1]}`;
+  const day = `${weekdayName(weekdayIndex(date), 'en', 'long').slice(0, 3)} ${Number(d)} ${monthName(Number(m), 'en', 'short')}`;
   return withYear ? `${day} ${y}` : day;
 }
 

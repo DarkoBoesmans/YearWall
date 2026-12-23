@@ -8,6 +8,7 @@ import { mountTitleStylePanel } from './title-style-panel';
 import { mountDataPanel } from './data-panel';
 import type { SplitKind } from '../export/print-set';
 import { mountLayoutPanel } from './layout-panel';
+import { mountLocalePanel } from './locale-panel';
 import { mountExportPanel } from './export-panel';
 import { mountTabs, TAB_IDS, type TabId } from './tabs';
 
@@ -182,6 +183,7 @@ export function mountEditor(
   settings.append(settingsHeading, field('Year', year), field('Title', title), field('Subtitle', subtitle));
   const layoutPanel = mountLayoutPanel(doc, emit);
   const blocksPanel = mountBlocksPanel(doc, emit);
+  const localePanel = mountLocalePanel(doc, emit);
   const planPanel = mountPlanPanel(doc, emit);
   const notesPanel = mountNotesPanel(doc, emit);
   const themePanel = mountThemePanel(doc, emit);
@@ -194,7 +196,7 @@ export function mountEditor(
       {
         id: 'poster',
         label: 'Poster',
-        panel: tabPanel(settings, layoutPanel.root, exportPanel.paperRoot, blocksPanel.root, fineTune),
+        panel: tabPanel(settings, layoutPanel.root, exportPanel.paperRoot, blocksPanel.root, localePanel.root, fineTune),
       },
       { id: 'content', label: 'Content', panel: contentPanel },
       { id: 'style', label: 'Style', panel: tabPanel(themePanel.root, titleStylePanel.root) },
@@ -220,6 +222,7 @@ export function mountEditor(
       updateHints();
       layoutPanel.refresh(next);
       blocksPanel.refresh(next);
+      localePanel.refresh(next);
       planPanel.refresh(next);
       notesPanel.refresh(next);
       themePanel.refresh(next);

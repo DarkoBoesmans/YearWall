@@ -764,6 +764,39 @@ try {
     check(`months grid ${orientation}: "Date" corner, header 1..31, each day in its date column with its weekday, once`, ok, JSON.stringify({ ...dated, labels: dated.labels.slice(0, 20) }));
   }
 
+  // poster language: a Dutch months grid names corner, months and weekdays in Dutch; a French month sheet with long names
+  // prints the full weekday header inside its cells; the editor's radios switch the language live
+  {
+    await seed({ ...v3({ poster: { period: { kind: 'year' } }, grid: 'months' }), locale: { lang: 'nl', weekdays: 'short', months: 'short' } });
+    const nl = await page.evaluate(() => {
+      const grid = document.querySelector('.sheet-stage .year-grid');
+      const year = grid.querySelector('.year-grid__cell[data-date]').dataset.date.slice(0, 4);
+      return {
+        corner: grid.querySelector('.year-grid__corner')?.textContent,
+        months: [...grid.querySelectorAll('.year-grid__label--month')].map((n) => n.textContent).join(','),
+        jan1: grid.querySelector('[data-date$="-01-01"] .year-grid__weekday')?.textContent,
+        expectJan1: ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'][(new Date(`${year}-01-01T00:00:00Z`).getUTCDay() + 6) % 7],
+        holiday: grid.querySelector('[data-date$="-07-21"] .day-fill')?.getAttribute('aria-label') ?? '',
+        lang: document.querySelector('.sheet-stage .poster')?.lang,
+      };
+    });
+    check('poster language nl: "Datum" corner, Dutch months and weekdays, Dutch holiday name, lang=nl',
+      nl.corner === 'Datum' && nl.months === 'Jan,Feb,Mrt,Apr,Mei,Jun,Jul,Aug,Sep,Okt,Nov,Dec' && nl.jan1 === nl.expectJan1 && nl.holiday.includes('Nationale feestdag') && nl.lang === 'nl', JSON.stringify(nl));
+    await seed({ ...v3({ poster: { period: { kind: 'month', index: 2 } }, grid: 'weeks' }), locale: { lang: 'fr', weekdays: 'long', months: 'long' } });
+    const fr = await page.evaluate(() => {
+      const sheet = document.querySelector('.sheet-set__item--current');
+      const heads = [...sheet.querySelectorAll('.week-grid__label')];
+      const clipped = heads.filter((h) => h.scrollWidth > h.clientWidth + 1).length;
+      return { heads: heads.map((h) => h.textContent).join(','), clipped, period: sheet.querySelector('.poster__period-name')?.textContent };
+    });
+    check('poster language fr month sheet: long weekday header, none clipped, "Février" title',
+      fr.heads === 'Lundi,Mardi,Mercredi,Jeudi,Vendredi,Samedi,Dimanche' && fr.clipped === 0 && fr.period === 'Février', JSON.stringify(fr));
+    await openTab(page, 'Poster');
+    await page.locator('#choice-lang-de').check({ force: true });
+    await page.waitForFunction(() => document.querySelector('.sheet-set__item--current .week-grid__label')?.textContent === 'Montag');
+    check('poster language: the radio switches the poster to German live', true);
+  }
+
   // split period overview: choosing Month shows all 12 sheets; a click on one makes it current; printing stays 1 page
   await seed(v3({ grid: 'weeks' }));
   await openTab(page, 'Poster');
@@ -1356,7 +1389,7 @@ try {
   await page.fill(TITLE, 'Migrated');
   await page.waitForTimeout(400);
   const migrated = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), key);
-  check('v4 seed: saved back as version 7 with lines, Sand and no surfaces', migrated.version === 7 && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.preset === 'sand' && !('surfaces' in migrated.theme), `v${migrated.version} ${migrated.layout?.blocks?.lines} ${JSON.stringify(migrated.theme)}`);
+  check('v4 seed: saved back as version 8 with lines, Sand, no surfaces and the English short locale', migrated.version === 8 && migrated.locale?.lang === 'en' && migrated.locale?.weekdays === 'short' && migrated.locale?.months === 'short' && migrated.layout?.blocks?.lines === 'normal' && migrated.theme?.preset === 'sand' && !('surfaces' in migrated.theme), `v${migrated.version} ${migrated.layout?.blocks?.lines} ${JSON.stringify(migrated.theme)}`);
 
   // equal white space (phase 4b): trim -> title cap top, grid left, content right, content bottom, all within 0.5 mm of the margin
   for (const paper of ['A4', 'A1']) {

@@ -1,8 +1,6 @@
+import { weekdayInitialOf, weekdayName, type Lang } from './locale';
+
 export type IsoDate = string;
-
-const INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-const SHORT = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 const pad = (n: number, width: number): string => String(n).padStart(width, '0');
 
@@ -27,13 +25,13 @@ export function weekdayIndex(date: IsoDate): number {
   return (sundayBased + 6) % 7;
 }
 
-export function weekdayInitial(date: IsoDate): string {
-  return INITIALS[weekdayIndex(date)] ?? '';
+export function weekdayInitial(date: IsoDate, lang: Lang = 'en'): string {
+  return weekdayInitialOf(weekdayIndex(date), lang);
 }
 
-/** Two-letter weekday (Mo ... Su), so a day cell says plainly which day it is. */
-export function weekdayShort(date: IsoDate): string {
-  return SHORT[weekdayIndex(date)] ?? '';
+/** Two-letter weekday (Mo ... Su; Ma ... Zo in Dutch), so a day cell says plainly which day it is. */
+export function weekdayShort(date: IsoDate, lang: Lang = 'en'): string {
+  return weekdayName(weekdayIndex(date), lang, 'short');
 }
 
 export function isWeekend(date: IsoDate): boolean {
