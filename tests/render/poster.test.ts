@@ -11,7 +11,7 @@ import { PRESETS, themeVars } from '../../src/themes/theme';
 
 const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
 
-describe('label column and row follow the month label scale', () => {
+describe('label column and row follow the style\'s month label scale', () => {
   it('chromeMm grows the track that carries the month names, the other keeps its size', () => {
     const base = chromeMm(1, 10);
     expect(chromeMm(1, 10, 1, 'column')).toEqual(base);
@@ -24,29 +24,29 @@ describe('label column and row follow the month label scale', () => {
     expect(chromeMm(1, 10, 1.6).labelRowMm).toBe(row.labelRowMm);
   });
 
-  const track = (preset: 'paper' | 'ochre' | 'spectrum', over: Partial<typeof doc.poster>, grid: 'months' | 'weeks' = 'months') => {
-    const d = { ...doc, poster: { ...doc.poster, ...over }, layout: { ...doc.layout, grid }, theme: { preset, overrides: {}, monthColors: false, title: { style: 'classic' as const, align: 'left' as const } } };
+  const track = (style: 'classic' | 'light' | 'condensed', over: Partial<typeof doc.poster>, grid: 'months' | 'weeks' = 'months') => {
+    const d = { ...doc, poster: { ...doc.poster, ...over }, layout: { ...doc.layout, grid }, theme: { preset: 'paper' as const, overrides: {}, monthColors: false, title: { style, align: 'left' as const } } };
     const poster = renderPoster(d, '2027-03-04');
     return { col: parseFloat(poster.style.getPropertyValue('--label-col-w')), row: parseFloat(poster.style.getPropertyValue('--label-row-h')) };
   };
 
   it('months landscape: the column grows 1.6x, the row does not', () => {
-    const [paper, ochre] = [track('paper', { orientation: 'landscape' }), track('ochre', { orientation: 'landscape' })];
+    const [paper, ochre] = [track('classic', { orientation: 'landscape' }), track('light', { orientation: 'landscape' })];
     expect(ochre.col / paper.col).toBeCloseTo(1.6, 1);
     expect(ochre.row).toBe(paper.row);
   });
 
   it('months portrait: the row grows, the column does not', () => {
-    const [paper, ochre] = [track('paper', { orientation: 'portrait' }), track('ochre', { orientation: 'portrait' })];
+    const [paper, ochre] = [track('classic', { orientation: 'portrait' }), track('light', { orientation: 'portrait' })];
     expect(ochre.row / paper.row).toBeCloseTo(1.6, 1);
     expect(ochre.col).toBe(paper.col);
   });
 
   it('weeks: landscape grows the label row (month names above the columns), portrait the rail', () => {
-    const [pl, ol] = [track('paper', { orientation: 'landscape' }, 'weeks'), track('spectrum', { orientation: 'landscape' }, 'weeks')];
+    const [pl, ol] = [track('classic', { orientation: 'landscape' }, 'weeks'), track('condensed', { orientation: 'landscape' }, 'weeks')];
     expect(ol.row / pl.row).toBeCloseTo(1.6, 1);
     expect(ol.col).toBe(pl.col);
-    const [pp, op] = [track('paper', { orientation: 'portrait' }, 'weeks'), track('spectrum', { orientation: 'portrait' }, 'weeks')];
+    const [pp, op] = [track('classic', { orientation: 'portrait' }, 'weeks'), track('condensed', { orientation: 'portrait' }, 'weeks')];
     expect(op.col / pp.col).toBeCloseTo(1.6, 1);
     expect(op.row).toBe(pp.row);
   });
@@ -480,14 +480,20 @@ describe('title styles and placement', () => {
 
   it('marks the poster with the style and the centred placement', () => {
     const poster = renderPoster(styled('condensed', 'center'), '2027-03-04');
-    expect(poster.dataset['titleStyle']).toBe('condensed');
+    expect(poster.dataset['style']).toBe('condensed');
+    expect(poster.dataset['head']).toBe('rule');
+    expect(poster.dataset['blockHead']).toBe('rule');
     expect(poster.classList.contains('poster--title-center')).toBe(true);
-    expect(poster.style.getPropertyValue('--title-font')).toMatch(/^'Oswald'/);
+    expect(poster.style.getPropertyValue('--font-title')).toMatch(/^'Oswald'/);
+    expect(poster.style.getPropertyValue('--font-label')).toMatch(/^'Oswald'/);
     expect(poster.style.getPropertyValue('--title-transform')).toBe('uppercase');
+    expect(poster.style.getPropertyValue('--frame-base')).toBe('1.2mm');
     const left = renderPoster(styled('classic', 'left'), '2027-03-04');
-    expect(left.dataset['titleStyle']).toBe('classic');
+    expect(left.dataset['style']).toBe('classic');
+    expect(left.dataset['head']).toBe('band');
     expect(left.classList.contains('poster--title-center')).toBe(false);
-    expect(left.style.getPropertyValue('--title-font')).toBe('');
+    expect(left.style.getPropertyValue('--font-title')).toMatch(/Helvetica/);
+    expect(left.style.getPropertyValue('--frame-base')).toBe('0mm');
   });
 
   it('reserves no side width when centred: the title gets the full width', () => {

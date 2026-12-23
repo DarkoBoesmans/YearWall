@@ -70,7 +70,6 @@
   font-family: var(--font-label);
   font-weight: var(--label-weight);
   letter-spacing: var(--label-tracking);
-  font-stretch: var(--label-stretch);
   text-transform: var(--label-case);
   font-size: max(3.6mm, calc(8mm * var(--paper-scale)));
   line-height: 1.2;
@@ -97,7 +96,7 @@
 .block__line {
   height: var(--block-pitch);
   box-sizing: border-box;
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
 }
 
 /* Notes: typed text on the ruled lines. Line height equals the pitch, so rows align. */
@@ -119,11 +118,12 @@
 
 .legend__item {
   display: flex;
+  font-family: var(--font-label);
   align-items: center;
   gap: calc(2mm * var(--paper-scale));
   height: var(--block-pitch);
   box-sizing: border-box;
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
   font-size: calc(var(--block-pitch) * 0.46);
 }
 
@@ -134,11 +134,13 @@
   text-overflow: ellipsis;
 }
 
+/* The style sets the shape: square, circle or bar (themes/styles.ts). */
 .legend__swatch {
   flex: none;
-  width: calc(var(--block-pitch) * 0.34);
-  height: calc(var(--block-pitch) * 0.34);
+  width: calc(var(--block-pitch) * var(--swatch-w));
+  height: calc(var(--block-pitch) * var(--swatch-h));
   box-sizing: border-box;
+  border-radius: var(--swatch-radius);
   background: color-mix(in srgb, var(--swatch) var(--mark-tint), transparent);
   border: var(--line-width) solid color-mix(in srgb, var(--swatch) 70%, transparent);
 }
@@ -206,7 +208,7 @@
 
 .plan__label {
   height: var(--block-pitch);
-  font-family: var(--font-display);
+  font-family: var(--font-label);
   font-size: calc(var(--block-pitch) * 0.5);
   color: var(--color-ink-soft);
   overflow: hidden;
@@ -331,7 +333,7 @@
   gap: calc(2mm * var(--paper-scale));
   height: var(--block-pitch);
   box-sizing: border-box;
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
   font-size: calc(var(--block-pitch) * 0.5);
   background: var(--color-paper);
 }
@@ -391,7 +393,7 @@
   align-items: center;
   height: var(--block-pitch);
   box-sizing: border-box;
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .todo__box {

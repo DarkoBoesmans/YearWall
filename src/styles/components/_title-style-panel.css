@@ -1,5 +1,0 @@
-/* Title section of the Style tab: the five style cards share one row; names drop to the small size to fit. */
-.title-style-panel__styles .choice__label {
-  padding-inline: 0.125rem;
-  font-size: var(--text-s);
-}

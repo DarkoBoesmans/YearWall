@@ -4,7 +4,7 @@ import { mountBlocksPanel } from './blocks-panel';
 import { mountPlanPanel } from './plan-panel';
 import { mountNotesPanel } from './notes-panel';
 import { mountThemePanel } from './theme-panel';
-import { mountTitleStylePanel } from './title-style-panel';
+import { mountStylePanel } from './style-panel';
 import { mountDataPanel } from './data-panel';
 import type { SplitKind } from '../export/print-set';
 import { mountLayoutPanel } from './layout-panel';
@@ -187,7 +187,7 @@ export function mountEditor(
   const planPanel = mountPlanPanel(doc, emit);
   const notesPanel = mountNotesPanel(doc, emit);
   const themePanel = mountThemePanel(doc, emit);
-  const titleStylePanel = mountTitleStylePanel(doc, emit);
+  const stylePanel = mountStylePanel(doc, emit);
   const exportPanel = mountExportPanel(doc, emit, onPrint, onPrintSet, onImport);
   const contentPanel = tabPanel();
   const dataPanel = mountDataPanel(contentPanel, doc, emit, [planPanel.root, notesPanel.root]);
@@ -199,7 +199,7 @@ export function mountEditor(
         panel: tabPanel(settings, layoutPanel.root, exportPanel.paperRoot, blocksPanel.root, localePanel.root, fineTune),
       },
       { id: 'content', label: 'Content', panel: contentPanel },
-      { id: 'style', label: 'Style', panel: tabPanel(themePanel.root, titleStylePanel.root) },
+      { id: 'style', label: 'Style', panel: tabPanel(stylePanel.root, themePanel.root, stylePanel.titleRoot) },
       { id: 'export', label: 'Export', panel: tabPanel(exportPanel.root) },
     ],
     storedTab(),
@@ -226,7 +226,7 @@ export function mountEditor(
       planPanel.refresh(next);
       notesPanel.refresh(next);
       themePanel.refresh(next);
-      titleStylePanel.refresh(next);
+      stylePanel.refresh(next);
       exportPanel.refresh(next);
       dataPanel.refresh(next);
     },

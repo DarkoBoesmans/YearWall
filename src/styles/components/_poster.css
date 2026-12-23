@@ -6,14 +6,19 @@
   background: #fff;
   color: var(--color-ink);
   color-scheme: var(--color-scheme, light);
+  /* The sheet style's running text face (themes/styles.ts). */
+  font-family: var(--font-text);
+  font-weight: var(--text-weight);
   /* One colour per sheet: everything sits on the paper. Colour per month swaps --ground per element (.month-ground),
      or for the whole sheet on a month sheet (.month-ground--sheet: trim and bleed take the month colour).
      Lines and secondary text are the ink, thinned out. */
   --ground: var(--color-paper);
   --month-gap: max(0.5mm, calc(1.2mm * var(--paper-scale, 1)));
-  --color-line: color-mix(in srgb, var(--color-ink) 40%, transparent);
-  /* Hairlines: 0.25 mm at A1 scale, never thinner than 0.15 mm. */
-  --line-width: max(0.15mm, calc(0.25mm * var(--paper-scale, 1)));
+  --color-line: color-mix(in srgb, var(--color-ink) var(--line-ink), transparent);
+  /* Inner lines: the style's width at A1 scale, never thinner than 0.15 mm. The frame (components/_sheet-style.css) likewise. */
+  --line-width: max(0.15mm, calc(var(--line-base) * var(--paper-scale, 1)));
+  --frame-width: calc(var(--frame-base) * var(--paper-scale, 1));
+  --frame-radius: calc(var(--frame-radius-base) * var(--paper-scale, 1));
   overflow: hidden;
   transform-origin: top left;
 }
@@ -60,12 +65,12 @@
   gap: calc(2mm * var(--paper-scale));
 }
 
-/* Title style (themes/title-styles.ts): --title-font and --title-font-weight replace the theme's title face; Classic sets
-   neither. Case and tracking come with the style. The title, period label and month numeral and name share them. */
+/* The sheet style (themes/styles.ts) sets the title face, weight, case and tracking. The title, period label and month
+   numeral and name share them. */
 .poster__title,
 .poster__period {
-  font-family: var(--title-font, var(--font-title));
-  font-weight: var(--title-font-weight, var(--title-weight));
+  font-family: var(--font-title);
+  font-weight: var(--title-weight);
   text-transform: var(--title-transform, none);
 }
 

@@ -15,13 +15,12 @@
   font-family: var(--font-label);
   font-weight: var(--label-weight);
   letter-spacing: var(--label-tracking);
-  font-stretch: var(--label-stretch);
   text-transform: var(--label-case);
   font-size: max(2.2mm, calc(4mm * var(--paper-scale)));
   color: var(--color-ink-soft);
   background: var(--ground);
-  border-right: var(--line-width) solid var(--color-line);
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-right: var(--line-width) var(--line-style) var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .year-grid__label--row {
@@ -31,9 +30,11 @@
   color: var(--color-ink);
 }
 
-/* The date header (1 ... 31): plain numerals in the ink, a step heavier than the labels, so they read as a scale. */
+/* The date header (1 ... 31): the style's numerals in the ink, so they read as a scale. */
 .year-grid__label--date {
-  font-weight: min(900, calc(var(--label-weight) + 200));
+  font-family: var(--font-numeral);
+  font-weight: var(--numeral-weight);
+  font-variant-numeric: tabular-nums;
   color: var(--color-ink);
 }
 
@@ -48,7 +49,6 @@
   font-family: var(--font-label);
   font-weight: var(--label-weight);
   letter-spacing: var(--label-tracking);
-  font-stretch: var(--label-stretch);
   text-transform: var(--label-case);
   font-size: max(2.2mm, calc(4mm * var(--paper-scale)));
   color: var(--color-ink-soft);
@@ -60,8 +60,12 @@
   padding: 0 0 calc(1mm * var(--paper-scale)) calc(3mm * var(--paper-scale));
 }
 
-/* Month names (the row label in landscape, the column label in portrait): the preset sets how big. */
+/* Month names (the row label in landscape, the column label in portrait): the style sets their weight, slant, case and size. */
 .year-grid__label--month {
+  font-weight: var(--month-weight);
+  font-style: var(--month-style);
+  letter-spacing: var(--month-tracking);
+  text-transform: var(--month-case);
   color: var(--color-ink);
 }
 
@@ -82,17 +86,17 @@
   padding: calc(0.8mm * var(--paper-scale)) calc(1.2mm * var(--paper-scale));
   overflow: hidden;
   background: var(--cell-ground);
-  border-right: var(--line-width) solid var(--color-line);
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-right: var(--line-width) var(--line-style) var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
 }
 
 /* Beside a non-existent day (30 Feb) the cell draws its own top/left line. */
 .year-grid__cell--outer-top {
-  border-top: var(--line-width) solid var(--color-line);
+  border-top: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .year-grid__cell--outer-left {
-  border-left: var(--line-width) solid var(--color-line);
+  border-left: var(--line-width) var(--line-style) var(--color-line);
 }
 
 /* The weekday of the day (Mo ... Su), top left: the header gives the date. Header type at header size, in the soft ink. */
@@ -101,7 +105,6 @@
   font-family: var(--font-label);
   font-weight: var(--label-weight);
   letter-spacing: var(--label-tracking);
-  font-stretch: var(--label-stretch);
   font-size: max(2.2mm, calc(4mm * var(--paper-scale) * var(--day-scale)));
   line-height: 1;
   color: var(--color-ink-soft);
@@ -142,17 +145,17 @@
    The corner is a cell like the others: closed on all four sides, so the date header and the month labels meet it. */
 .year-grid__corner,
 .year-grid__label--column {
-  border-top: var(--line-width) solid var(--color-line);
+  border-top: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .year-grid__corner {
-  border-right: var(--line-width) solid var(--color-line);
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-right: var(--line-width) var(--line-style) var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .year-grid__corner,
 .year-grid__label--row {
-  border-left: var(--line-width) solid var(--color-line);
+  border-left: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .sheet-stage .year-grid__cell[data-date] {

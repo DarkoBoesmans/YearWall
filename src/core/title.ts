@@ -3,7 +3,7 @@ import type { PeriodKind } from './period';
 const SIZES_MM = [20, 14, 10];
 /** Smallest title we allow on small papers. */
 const MIN_TITLE_MM = 8;
-/** Conservative average glyph width in em; covers all-caps text in the display font. Title styles pass their own (TITLE_STYLES). */
+/** Conservative average glyph width in em; covers all-caps text in the display font. Sheet styles pass their own (STYLES in themes/styles.ts). */
 const CHAR_EM = 0.72;
 /** Share of two full lines we allow ourselves to fill (word wrap wastes space). */
 const FILL = 0.9;

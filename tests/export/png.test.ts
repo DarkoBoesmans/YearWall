@@ -121,7 +121,11 @@ describe('exportPng', () => {
     } finally {
       Reflect.deleteProperty(document, 'fonts');
     }
-    expect(fonts.load).toHaveBeenCalledWith(expect.stringContaining('Fraunces'));
-    expect(order).toEqual(['load', 'ready', 'capture']);
+    // Every face of the Serif style (title 600, labels 400, italic month names) is requested before the capture.
+    expect(fonts.load).toHaveBeenCalledWith(expect.stringContaining('600 16px'));
+    expect(fonts.load).toHaveBeenCalledWith(expect.stringMatching(/^italic 400 16px 'Fraunces'/));
+    expect(order.slice(-2)).toEqual(['ready', 'capture']);
+    expect(order.slice(0, -2).length).toBeGreaterThan(1);
+    expect(order.slice(0, -2).every((step) => step === 'load')).toBe(true);
   });
 });

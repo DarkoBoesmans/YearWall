@@ -32,8 +32,8 @@
   align-items: center;
   overflow: hidden;
   background: var(--ground);
-  border-right: var(--line-width) solid var(--color-line);
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-right: var(--line-width) var(--line-style) var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
 }
 
 /* Weekday initials: header row (portrait) or left column (landscape). */
@@ -41,7 +41,6 @@
   justify-content: center;
   font-family: var(--font-label);
   font-weight: var(--label-weight);
-  font-stretch: var(--label-stretch);
   text-transform: var(--label-case);
   font-size: max(2.2mm, calc(4.2mm * var(--paper-scale)));
   letter-spacing: var(--label-tracking);
@@ -56,10 +55,10 @@
 /* Month name sits on the week its 1st falls in. */
 .week-grid__rail-label {
   font-family: var(--font-label);
-  font-weight: var(--label-weight);
-  letter-spacing: var(--label-tracking);
-  font-stretch: var(--label-stretch);
-  text-transform: var(--label-case);
+  font-weight: var(--month-weight);
+  font-style: var(--month-style);
+  letter-spacing: var(--month-tracking);
+  text-transform: var(--month-case);
   font-size: calc(max(2.4mm, calc(5.6mm * var(--paper-scale))) * var(--month-label-scale));
   line-height: 1;
   white-space: nowrap;
@@ -82,8 +81,8 @@
   padding: calc(var(--line-month) + 0.4mm) calc(1.2mm * var(--paper-scale)) 0 calc(var(--line-month) + 0.4mm);
   overflow: hidden;
   background: var(--cell-ground);
-  border-right: var(--line-width) solid var(--color-line);
-  border-bottom: var(--line-width) solid var(--color-line);
+  border-right: var(--line-width) var(--line-style) var(--color-line);
+  border-bottom: var(--line-width) var(--line-style) var(--color-line);
   /* Month step line: only top/left edges are drawn, so a boundary is never doubled. */
   box-shadow:
     inset 0 var(--edge-top, 0) 0 0 var(--color-ink),
@@ -101,7 +100,10 @@
 
 .week-grid__day {
   z-index: 1;
-  font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * 0.28 * var(--day-scale)), calc(14mm * var(--day-scale)));
+  font-family: var(--font-numeral);
+  font-weight: var(--numeral-weight);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * var(--numeral-size) * var(--day-scale)), calc(14mm * var(--day-scale)));
   line-height: 1;
   color: var(--color-ink);
 }
@@ -112,7 +114,6 @@
   line-height: 1;
   font-family: var(--font-label);
   font-weight: var(--label-weight);
-  font-stretch: var(--label-stretch);
   letter-spacing: var(--label-tracking);
   text-transform: var(--label-case);
   color: var(--color-ink-soft);
@@ -145,24 +146,24 @@
 
 /* An in-range day with a blank neighbour above/left: a normal line, so no day lacks a top or left border. */
 .week-grid__cell--outer-top {
-  border-top: var(--line-width) solid var(--color-line);
+  border-top: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .week-grid__cell--outer-left {
-  border-left: var(--line-width) solid var(--color-line);
+  border-left: var(--line-width) var(--line-style) var(--color-line);
 }
 
 /* Outer top/left lines live on the labels, so they do not add to the grid size fitCells computed. */
 .week-grid__corner,
 .week-grid--portrait .week-grid__label,
 .week-grid--landscape .week-grid__rail {
-  border-top: var(--line-width) solid var(--color-line);
+  border-top: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .week-grid__corner,
 .week-grid--landscape .week-grid__label,
 .week-grid--portrait .week-grid__rail {
-  border-left: var(--line-width) solid var(--color-line);
+  border-left: var(--line-width) var(--line-style) var(--color-line);
 }
 
 /* Later segments share the line of the one before them, so the rail never doubles it. */
@@ -178,11 +179,11 @@
 
 /* ... except where the segment before is shorter: nothing there draws the line, so the rail does. */
 .week-grid--portrait .week-grid__segment--next .week-grid__rail--open {
-  border-left: var(--line-width) solid var(--color-line);
+  border-left: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .week-grid--landscape .week-grid__segment--next .week-grid__rail--open {
-  border-top: var(--line-width) solid var(--color-line);
+  border-top: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .sheet-stage .week-grid__cell[data-date] {
@@ -239,7 +240,7 @@
 
 .week-grid--month .week-grid__segment > .week-grid__label:first-child {
   /* No rail on a month sheet: Monday's label closes the grid's left side (the Monday cells draw theirs, render/week-grid.ts). */
-  border-left: var(--line-width) solid var(--color-line);
+  border-left: var(--line-width) var(--line-style) var(--color-line);
 }
 
 .week-grid--month .week-grid__label {

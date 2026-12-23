@@ -5,8 +5,8 @@ import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodTitle } from '../core/period';
 import { blockArea, blockMetrics } from '../core/blocks';
-import { dayScaleOf, PRESETS, themeVars, titleScaleOf } from '../themes/theme';
-import { titleCharEm, titleStyleVars } from '../themes/title-styles';
+import { dayScaleOf, themeVars, titleScaleOf } from '../themes/theme';
+import { monthLabelScaleOf, styleData, styleVars, titleCharEm } from '../themes/styles';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
 import { monthsGridLabels, railNeedMm, weekGridLabels } from './labels';
@@ -30,7 +30,7 @@ export type MonthAxis = 'column' | 'row' | 'both';
 
 /**
  * Label rail and label row (mm) plus the given header height: A1 sizes scaled to the paper, with floors for A4.
- * `monthLabelScale` is the preset's month name size; the track that holds the names (`axis`) grows with it so big names fit without clipping.
+ * `monthLabelScale` is the style's month name size; the track that holds the names (`axis`) grows with it so big names fit without clipping.
  */
 export function chromeMm(scale: number, headerMm: number, monthLabelScale = 1, axis: MonthAxis = 'both'): { headerMm: number; labelColumnMm: number; labelRowMm: number } {
   const column = axis === 'row' ? 1 : monthLabelScale;
@@ -51,7 +51,7 @@ function monthAxisOf(doc: CalendarDocument): MonthAxis {
 function chromeOf(doc: CalendarDocument, headerMm: number) {
   const { paper, orientation } = doc.poster;
   const scale = paperScale(paper, orientation);
-  const chrome = chromeMm(scale, headerMm, PRESETS[doc.theme.preset].monthLabelScale, monthAxisOf(doc));
+  const chrome = chromeMm(scale, headerMm, monthLabelScaleOf(doc.theme.title.style), monthAxisOf(doc));
   // A month sheet has no month rail (its header names the month) and a larger weekday row.
   if (doc.poster.period.kind !== 'month') {
     // Long month (or landscape-weeks weekday) names widen the rail so they fit; short names keep the rail as it was.
@@ -207,11 +207,12 @@ export function renderPoster(
     '--grid-cols': String(columns),
     '--grid-rows': String(rows),
   };
-  Object.assign(vars, themeVars(doc.theme), titleStyleVars(doc.theme.title.style));
+  Object.assign(vars, themeVars(doc.theme), styleVars(doc.theme.title.style));
   for (const [name, value] of Object.entries(vars)) poster.style.setProperty(name, value);
   poster.lang = doc.locale.lang;
   poster.dataset['theme'] = doc.theme.preset;
-  poster.dataset['titleStyle'] = doc.theme.title.style;
+  // The sheet style (themes/styles.ts): data-style, data-head and data-block-head for components/_sheet-style.css.
+  Object.assign(poster.dataset, styleData(doc.theme.title.style));
   if (doc.theme.title.align === 'center') poster.classList.add('poster--title-center');
   // Colour per month on a month sheet: the sheet itself is the month colour, so the cells don't repeat it.
   const month = sheetMonth(doc);

@@ -1,4 +1,4 @@
-import { defaultTitle, parseTitle, type TitleSettings } from './title-styles';
+import { defaultTitle, parseTitle, type TitleSettings } from './styles';
 
 export const THEME_IDS = ['paper', 'wine', 'forest', 'navy', 'ochre', 'blush', 'spectrum', 'sand'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -85,18 +85,8 @@ export function parseTheme(value: unknown): Theme {
   return { preset, overrides, monthColors: input['monthColors'] === true, title: parseTitle(input['title']) };
 }
 
-export type ThemeVarName =
-  | '--color-paper'
-  | '--color-ink'
-  | '--color-accent'
-  | '--font-title'
-  | '--title-weight'
-  | '--font-label'
-  | '--label-case'
-  | '--label-weight'
-  | '--label-tracking'
-  | '--label-stretch'
-  | '--month-label-scale';
+/** A preset is colour only: type, lines and blocks come from the sheet style (themes/styles.ts). */
+export type ThemeVarName = '--color-paper' | '--color-ink' | '--color-accent';
 export type ThemeVars = Record<ThemeVarName, string>;
 
 export interface Preset {
@@ -108,16 +98,9 @@ export interface Preset {
   months: readonly string[];
   /** Ink and lines on a month colour. */
   monthInk: string;
-  /** Size of the month names; 1 is the quiet default, the big styles use 1.6. */
-  monthLabelScale: number;
   /** Colour per month is on when this preset is picked. */
   monthColorsByDefault?: boolean;
 }
-
-const SERIF = "Georgia, 'Iowan Old Style', 'Times New Roman', serif";
-const GROTESQUE = "'Helvetica Neue', Helvetica, 'Liberation Sans', Arial, sans-serif";
-const CONDENSED = "'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Helvetica Neue', Arial, sans-serif";
-const LIGHT = "'Helvetica Neue', 'Segoe UI', Arial, sans-serif";
 
 const SPECTRUM_MONTHS = ['#C0365E', '#B22A63', '#AF4918', '#885D0C', '#5E6B19', '#2B723F', '#1D7170', '#2A6B96', '#2D5FA0', '#4A48A8', '#7A3A8C', '#8A2A3F'];
 const EARTH_MONTHS = ['#B0243F', '#B64156', '#AD4B1D', '#8C5C07', '#5E6A18', '#2E6B3E', '#1D6F74', '#336994', '#2A5B8C', '#7A3A82', '#5F2D6B', '#9A2F48'];
@@ -127,18 +110,6 @@ const FOREST_MONTHS = ['#2F5A40', '#345F44', '#415E2F', '#345E4D', '#2B5A5A', '#
 const NAVY_MONTHS = ['#2C4A72', '#35577F', '#2A5A78', '#395B89', '#2F4F86', '#485786', '#2B5E81', '#3E5280', '#335A94', '#2A4D6E', '#46568F', '#345E7D'];
 const SAND_MONTHS = ['#8E4A3A', '#955738', '#75632B', '#64682E', '#4B6D3D', '#3E6E56', '#386A6A', '#3F6788', '#4B5F8A', '#62588A', '#7A4F7A', '#8A4A5E'];
 
-type Typography = Pick<ThemeVars, '--font-label' | '--label-case' | '--label-weight' | '--label-tracking' | '--label-stretch'>;
-
-/** Reel 1: small spaced caps. */
-const SPACED_CAPS: Typography = { '--font-label': GROTESQUE, '--label-case': 'uppercase', '--label-weight': '500', '--label-tracking': '0.18em', '--label-stretch': 'normal' };
-/** Reel 3: bold grotesque caps. */
-const BOLD_GROTESQUE: Typography = { '--font-label': GROTESQUE, '--label-case': 'uppercase', '--label-weight': '700', '--label-tracking': '0.04em', '--label-stretch': 'normal' };
-/** Reel 2a: bold condensed caps. */
-const BOLD_CONDENSED: Typography = { '--font-label': CONDENSED, '--label-case': 'uppercase', '--label-weight': '700', '--label-tracking': '0.02em', '--label-stretch': 'condensed' };
-/** Reel 2b: light lowercase. */
-const LIGHT_LOWERCASE: Typography = { '--font-label': LIGHT, '--label-case': 'lowercase', '--label-weight': '300', '--label-tracking': '0.01em', '--label-stretch': 'normal' };
-const SERIF_LABELS: Typography = { '--font-label': SERIF, '--label-case': 'none', '--label-weight': '400', '--label-tracking': '0.02em', '--label-stretch': 'normal' };
-
 const WHITE = '#FFFFFF';
 
 function preset(
@@ -146,42 +117,25 @@ function preset(
   paper: string,
   ink: string,
   accent: string,
-  title: { font: string; weight: string; scale?: number },
-  type: Typography,
   months: readonly string[],
   monthInk: string,
-  monthLabelScale: number,
+  titleScale = 1,
   monthColorsByDefault = false,
 ): Preset {
-  const base: Preset = {
-    label,
-    titleScale: title.scale ?? 1,
-    months,
-    monthInk,
-    monthLabelScale,
-    vars: {
-      '--color-paper': paper,
-      '--color-ink': ink,
-      '--color-accent': accent,
-      '--font-title': title.font,
-      '--title-weight': title.weight,
-      '--month-label-scale': String(monthLabelScale),
-      ...type,
-    },
-  };
+  const base: Preset = { label, titleScale, months, monthInk, vars: { '--color-paper': paper, '--color-ink': ink, '--color-accent': accent } };
   return monthColorsByDefault ? { ...base, monthColorsByDefault } : base;
 }
 
 /** One colour per sheet: header, grid and blocks all sit on the paper. */
 export const PRESETS: Record<ThemeId, Preset> = {
-  paper: preset('Paper', '#FFFFFF', '#111111', '#D4452B', { font: GROTESQUE, weight: '700' }, BOLD_GROTESQUE, SPECTRUM_MONTHS, WHITE, 1),
-  wine: preset('Wine', '#5E1F2E', '#F3E4D7', '#C8553D', { font: SERIF, weight: '400' }, SPACED_CAPS, WINE_MONTHS, '#F3E4D7', 1),
-  forest: preset('Forest', '#24402F', '#EFE9DA', '#C8553D', { font: SERIF, weight: '400' }, SPACED_CAPS, FOREST_MONTHS, '#EFE9DA', 1),
-  navy: preset('Navy', '#1D2F4A', '#E8EEF5', '#C8553D', { font: SERIF, weight: '400' }, SPACED_CAPS, NAVY_MONTHS, '#E8EEF5', 1),
-  ochre: preset('Ochre', '#D4A444', '#140D02', '#8A2A1A', { font: LIGHT, weight: '300', scale: 1.1 }, LIGHT_LOWERCASE, EARTH_MONTHS, WHITE, 1.6),
-  blush: preset('Blush', '#E7A9AE', '#2A0D16', '#8E1F45', { font: LIGHT, weight: '300', scale: 1.1 }, LIGHT_LOWERCASE, BERRY_MONTHS, WHITE, 1.6),
-  spectrum: preset('Spectrum', '#F4F1EA', '#1E1E1E', '#D4452B', { font: CONDENSED, weight: '700', scale: 1.1 }, BOLD_CONDENSED, SPECTRUM_MONTHS, WHITE, 1.6, true),
-  sand: preset('Sand', '#EDE4D3', '#2A2520', '#B5532F', { font: SERIF, weight: '400' }, SERIF_LABELS, SAND_MONTHS, WHITE, 1),
+  paper: preset('Paper', '#FFFFFF', '#111111', '#D4452B', SPECTRUM_MONTHS, WHITE),
+  wine: preset('Wine', '#5E1F2E', '#F3E4D7', '#C8553D', WINE_MONTHS, '#F3E4D7'),
+  forest: preset('Forest', '#24402F', '#EFE9DA', '#C8553D', FOREST_MONTHS, '#EFE9DA'),
+  navy: preset('Navy', '#1D2F4A', '#E8EEF5', '#C8553D', NAVY_MONTHS, '#E8EEF5'),
+  ochre: preset('Ochre', '#D4A444', '#140D02', '#8A2A1A', EARTH_MONTHS, WHITE, 1.1),
+  blush: preset('Blush', '#E7A9AE', '#2A0D16', '#8E1F45', BERRY_MONTHS, WHITE, 1.1),
+  spectrum: preset('Spectrum', '#F4F1EA', '#1E1E1E', '#D4452B', SPECTRUM_MONTHS, WHITE, 1.1, true),
+  sand: preset('Sand', '#EDE4D3', '#2A2520', '#B5532F', SAND_MONTHS, WHITE),
 };
 
 const OVERRIDE_VARS = {

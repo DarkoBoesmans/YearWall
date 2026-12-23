@@ -303,7 +303,7 @@ try {
   await page.screenshot({ path: `${OUT}/yearwall-layout-1400.png` });
 
   // tabs: each tab shows only its own panel, with its first control visible; the tablist stays on top while the editor scrolls
-  for (const [label, first] of [['Poster', '[name=year]'], ['Content', '[name=type]'], ['Style', '[name=theme-preset]'], ['Export', '[name=bleed]']]) {
+  for (const [label, first] of [['Poster', '[name=year]'], ['Content', '[name=type]'], ['Style', '[name=style]'], ['Export', '[name=bleed]']]) {
     await openTab(page, label);
     const panels = page.locator('[role=tabpanel]:not([hidden])');
     const control = panels.locator('input, select, textarea, button, summary').first();
@@ -957,7 +957,7 @@ try {
     }
     if (id !== 'spectrum') await shoot(themeDoc(id, {}, true), `theme-${id}-months.png`);
   }
-  // month names follow the preset's size and are never clipped (label column / row grow with it)
+  // month names follow the sheet style's size and are never clipped (label column / row grow with it)
   const monthLabels = () =>
     shotPage.evaluate(() => {
       const labels = [...document.querySelectorAll('.year-grid__label--month, .week-grid__rail-label')];
@@ -968,12 +968,17 @@ try {
       return { size: parseFloat(getComputedStyle(labels[0]).fontSize), clipped, count: labels.length };
     });
   const labelSizes = {};
-  for (const [id, extra] of [['paper', {}], ['ochre', {}], ['blush', {}], ['spectrum', {}], ['spectrum', { grid: 'weeks' }], ['ochre', { poster: { paper: 'A4', orientation: 'portrait' } }], ['blush', { poster: { paper: 'A4', orientation: 'portrait' } }]]) {
-    await shoot(themeDoc(id, extra), `theme-label-probe.png`);
-    labelSizes[`${id}${extra.grid ?? ''}${extra.poster ? '-a4' : ''}`] = await monthLabels();
+  const styledDoc = (style, extra = {}, lang = 'en') => ({ ...themeDoc('spectrum', extra), locale: { lang, weekdays: 'long', months: 'long' }, theme: { preset: 'spectrum', overrides: {}, monthColors: true, title: { style, align: 'left' } } });
+  for (const style of ['classic', 'condensed', 'light', 'serif', 'rounded']) {
+    for (const [tag, extra] of [['', {}], ['weeks', { grid: 'weeks' }], ['-a4', { poster: { paper: 'A4', orientation: 'portrait' } }], ['weeks-a4', { grid: 'weeks', poster: { paper: 'A4', orientation: 'landscape' } }]]) {
+      for (const lang of tag === '' ? ['en', 'nl', 'fr', 'de'] : ['de']) {
+        await shoot(styledDoc(style, extra, lang), `theme-label-probe.png`);
+        labelSizes[`${style}${tag}-${lang}`] = await monthLabels();
+      }
+    }
   }
-  check('month labels: Ochre/Blush/Spectrum render 1.6x the Paper size on A1', ['ochre', 'blush', 'spectrum'].every((id) => Math.abs(labelSizes[id].size / labelSizes.paper.size - 1.6) < 0.05), JSON.stringify(labelSizes));
-  check('month labels: none clipped in any big-label preset (months, weeks, A1 and A4)', Object.values(labelSizes).every((l) => l.count > 0 && l.clipped === 0), JSON.stringify(labelSizes));
+  check('month labels: Condensed and Light render 1.6x the Classic size on A1', ['condensed', 'light'].every((id) => Math.abs(labelSizes[`${id}-en`].size / labelSizes['classic-en'].size - 1.6) < 0.05), JSON.stringify(labelSizes));
+  check('month labels: none clipped in any style (long names in en/nl/fr/de; months, weeks, A1 and A4)', Object.values(labelSizes).every((l) => l.count > 0 && l.clipped === 0), JSON.stringify(Object.entries(labelSizes).filter(([, l]) => l.clipped > 0)));
   const gridPage = await browser.newPage({ viewport: { width: 1600, height: 640 }, deviceScaleFactor: 2 });
   await gridPage.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;background:#888">${tiles.map((t) => `<img style="width:100%" src="data:image/png;base64,${t.toString('base64')}">`).join('')}</body>`);
   await gridPage.screenshot({ path: `${OUT}/theme-grid.png` });
@@ -1581,7 +1586,9 @@ try {
             && getComputedStyle(day).backgroundColor === month
             && getComputedStyle(poster.querySelector('.poster__title')).color === rgb(v('--month-ink'))
             && getComputedStyle(poster.querySelector('.poster__period-number')).color === rgb(v('--month-ink'))
-            && getComputedStyle(poster.querySelector('.block__title')).color === rgb(v('--month-ink')),
+            // block titles read in the month ink, or (a banded style) knocked out of a month-ink band in the month colour
+            && (getComputedStyle(poster.querySelector('.block__title')).color === rgb(v('--month-ink'))
+              || (getComputedStyle(poster.querySelector('.block__title')).backgroundColor === rgb(v('--month-ink')) && getComputedStyle(poster.querySelector('.block__title')).color === month)),
           banded: poster.querySelectorAll('.month-ground').length,
           month, trim: getComputedStyle(trim).backgroundColor,
         };
@@ -1746,20 +1753,20 @@ try {
     await seed(titled('classic', 'left'));
     await openTab(page, 'Style');
     await page.locator('#choice-title-align-center').check({ force: true });
-    await page.locator('#choice-title-style-serif').check({ force: true });
+    await page.locator('#choice-style-serif').check({ force: true });
     await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) ?? '{}').theme?.title?.style === 'serif', key);
     const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).theme, key);
     check('Style tab: Title choices store theme.title, the rest of the theme unchanged', JSON.stringify(stored.title) === JSON.stringify({ style: 'serif', align: 'center' }) && stored.preset === 'paper' && stored.monthColors === false && Object.keys(stored.overrides).length === 0, JSON.stringify(stored));
     check('Style tab: the poster follows (serif, centred)', await page.evaluate(() => {
       const poster = document.querySelector('.poster');
-      return poster.dataset.titleStyle === 'serif' && poster.classList.contains('poster--title-center');
+      return poster.dataset.style === 'serif' && poster.classList.contains('poster--title-center');
     }));
     const panel = await page.evaluate(() => {
-      const labels = [...document.querySelectorAll('.title-style-panel .choice__label')];
+      const labels = [...document.querySelectorAll('.style-panel .choice__label, .style-panel__title .choice__label')];
       return { count: labels.length, overflow: labels.filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent) };
     });
-    check('Style tab: the 7 title choice labels fit their boxes', panel.count === 7 && panel.overflow.length === 0, JSON.stringify(panel));
-    await page.locator('.title-style-panel').screenshot({ path: `${OUT}/p5c-title-panel.png` });
+    check('Style tab: the 5 style cards and the 2 title positions fit their boxes', panel.count === 7 && panel.overflow.length === 0, JSON.stringify(panel));
+    await page.locator('.style-panel').screenshot({ path: `${OUT}/p5c-title-panel.png` });
     // print waits for the title face: at window.print() the font is in
     await page.evaluate(() => {
       window.__titleFontAtPrint = null;
@@ -1816,6 +1823,16 @@ try {
             check(`borders ${paper} ${orientation} ${grid} ${period.kind}: every cell, label and corner closed on four sides, no doubled line`, m.items > 0 && m.gapCount === 0 && m.doubleCount === 0, JSON.stringify(m));
           }
         }
+      }
+    }
+    // r6t6: every sheet style keeps every cell closed (dotted, hairline, banded, ruled, framed or rounded)
+    for (const style of ['classic', 'condensed', 'light', 'serif', 'rounded']) {
+      for (const [paper, orientation, grid, period] of [['A4', 'landscape', 'months', { kind: 'year' }], ['A1', 'portrait', 'weeks', { kind: 'quarter', index: 1 }], ['A3', 'portrait', 'weeks', { kind: 'month', index: 2 }], ['A2', 'landscape', 'weeks', { kind: 'half', index: 2 }]]) {
+        const d = v4({ grid, poster: { paper, orientation, period } });
+        d.theme = { preset: 'paper', overrides: {}, monthColors: paper === 'A1', title: { style, align: 'left' } };
+        await seed(d);
+        const m = await edges();
+        check(`borders ${style} ${paper} ${orientation} ${grid} ${period.kind}: every cell, label and corner closed on four sides, no doubled line`, m.items > 0 && m.gapCount === 0 && m.doubleCount === 0, JSON.stringify(m));
       }
     }
     // the corner of the months grid draws its right and bottom lines (the "Date" corner the owner saw open)
@@ -1906,6 +1923,119 @@ try {
       }
     }
     check(`title ${style}: title and period label never clipped (all papers, orientations, periods, alignments; "Février", "Å", descenders)`, bad.length === 0, bad.slice(0, 4).join('; '));
+  }
+
+  // r6t6: each sheet style designs the whole sheet. Its distinguishing properties are applied (type, lines, frame, header,
+  // block titles, swatches), the holiday hatch and the Weekend legend stay, marker cells stay empty paper, nothing is below
+  // 2.2 mm, and print shows what the screen shows.
+  {
+    const STYLE_IDS = ['classic', 'condensed', 'light', 'serif', 'rounded'];
+    const FACE = { classic: 'Helvetica Neue', condensed: 'Oswald', light: 'Jost', serif: 'Fraunces', rounded: 'Fredoka' };
+    const looks = {};
+    const probeLook = () =>
+      page.evaluate(async () => {
+        await document.fonts.ready;
+        const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+        const cs = (sel, pseudo) => {
+          const e = poster.querySelector(sel);
+          return e ? getComputedStyle(e, pseudo) : null;
+        };
+        const family = (sel) => cs(sel)?.fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+        const grid = poster.querySelector('.year-grid, .week-grid');
+        const frame = getComputedStyle(grid, '::after');
+        const date = cs('.year-grid__label--date');
+        const month = cs('.year-grid__label--month');
+        const cell = cs('.year-grid__cell:not(.year-grid__cell--empty)');
+        const title = cs('.block__title');
+        const swatch = poster.querySelector('.legend__swatch:not(.legend__swatch--weekend)');
+        const sw = swatch.getBoundingClientRect();
+        const trim = getComputedStyle(poster.querySelector('.poster__trim')).backgroundColor;
+        // A plain weekday with no mark, not today: empty paper for the marker.
+        const plain = [...poster.querySelectorAll('.year-grid__cell[data-date]:not(.year-grid__cell--weekend):not(.year-grid__cell--today)')].find((c) => !c.querySelector('.day-fill'));
+        const small = [...poster.querySelectorAll('.year-grid__label, .year-grid__weekday, .year-grid__corner, .legend__item, .block__title, .day-marks__label--holiday')]
+          .filter((e) => e.textContent.trim() !== '' && getComputedStyle(e).display !== 'none')
+          .filter((e) => parseFloat(getComputedStyle(e).fontSize) < (2.2 * 96) / 25.4 - 0.05)
+          .map((e) => `${e.className.split(' ')[0]} ${getComputedStyle(e).fontSize}`);
+        const items = [...poster.querySelectorAll('.legend__item')];
+        const weekend = items.find((i) => i.querySelector('.legend__swatch--weekend'));
+        const holiday = items.find((i) => i.querySelector('.legend__swatch--holiday'));
+        const weekendCell = poster.querySelector('.year-grid__cell--weekend:not(:has(.day-fill))');
+        return {
+          style: poster.dataset.style,
+          titleFace: family('.poster__title'),
+          monthFace: family('.year-grid__label--month'),
+          dateFace: family('.year-grid__label--date'),
+          legendFace: family('.legend__item'),
+          monthItalic: month.fontStyle,
+          lineStyle: cell.borderRightStyle,
+          lineWidth: parseFloat(cell.borderRightWidth),
+          frameWidth: parseFloat(frame.borderTopWidth),
+          frameStyle: frame.borderTopStyle,
+          radius: parseFloat(getComputedStyle(grid).borderTopLeftRadius),
+          dateBg: date.backgroundColor,
+          dateRule: parseFloat(date.borderBottomWidth),
+          ink: getComputedStyle(poster).color,
+          blockBg: title.backgroundColor,
+          blockRadius: parseFloat(title.borderTopLeftRadius),
+          blockCase: title.textTransform,
+          // a heavy rule is a border or an inset shadow along the bottom (the box keeps its height)
+          blockRule: Math.max(parseFloat(title.borderBottomWidth), Math.abs(parseFloat((title.boxShadow.match(/-?[\d.]+px/g) ?? [])[1] ?? '0'))),
+          swatchRadius: getComputedStyle(swatch).borderTopLeftRadius,
+          swatchRatio: sw.width / sw.height,
+          plainCell: plain ? { bg: getComputedStyle(plain).backgroundColor, text: plain.textContent.trim().length } : null,
+          trim,
+          small,
+          hatch: !!poster.querySelector('.day-fill__stripe--holiday') && getComputedStyle(poster.querySelector('.day-fill__stripe--holiday')).backgroundImage.includes('repeating-linear-gradient'),
+          legendWeekend: weekend ? getComputedStyle(weekend.querySelector('.legend__swatch')).backgroundColor === (weekendCell ? getComputedStyle(weekendCell).backgroundColor : '') : false,
+          legendHatch: holiday ? getComputedStyle(holiday.querySelector('.legend__swatch')).backgroundImage.includes('repeating-linear-gradient') : false,
+        };
+      });
+    for (const style of STYLE_IDS) {
+      for (const [paper, orientation] of [['A1', 'landscape'], ['A4', 'portrait']]) {
+        const d = v4({ poster: { paper, orientation } });
+        d.theme = { preset: 'paper', overrides: {}, monthColors: false, title: { style, align: 'left' } };
+        await seed(d);
+        const m = await probeLook();
+        if (paper === 'A1') looks[style] = m;
+        check(`style ${style} ${paper}: data-style set, title, month names, dates and legend in ${FACE[style]}`, m.style === style && [m.titleFace, m.monthFace, m.dateFace, m.legendFace].every((f) => f === FACE[style]), JSON.stringify(m));
+        check(`style ${style} ${paper}: holiday hatch on the grid, Weekend and hatched public-holiday swatch in the legend`, m.hatch && m.legendWeekend && m.legendHatch, JSON.stringify(m));
+        check(`style ${style} ${paper}: no grid, legend or block-title text below 2.2 mm`, m.small.length === 0, m.small.slice(0, 5).join('; '));
+        check(`style ${style} ${paper}: a plain weekday cell is empty paper (light enough to write on)`, m.plainCell !== null && m.plainCell.bg === m.trim && m.plainCell.text <= 2, JSON.stringify(m.plainCell));
+        // print shows exactly what the screen shows
+        await page.emulateMedia({ media: 'print' });
+        const printed = await probeLook();
+        await page.emulateMedia({ media: 'screen' });
+        const keys = ['monthFace', 'dateFace', 'monthItalic', 'lineStyle', 'lineWidth', 'frameWidth', 'frameStyle', 'radius', 'dateBg', 'dateRule', 'blockBg', 'blockRadius', 'swatchRadius'];
+        check(`style ${style} ${paper}: print matches the screen (type, lines, frame, header, block titles, swatches)`, keys.every((k) => printed[k] === m[k]), JSON.stringify(keys.filter((k) => printed[k] !== m[k]).map((k) => [k, m[k], printed[k]])));
+      }
+    }
+    const L = looks;
+    check('styles: the five set month names in five different faces', new Set(STYLE_IDS.map((s) => L[s].monthFace)).size === 5, JSON.stringify(STYLE_IDS.map((s) => L[s].monthFace)));
+    check('style Classic: uniform medium lines, no frame, the date header is a solid ink band, block titles banded, square swatches',
+      L.classic.lineStyle === 'solid' && L.classic.lineWidth >= L.condensed.lineWidth && L.classic.frameWidth === 0 && L.classic.dateBg === L.classic.ink && L.classic.blockBg === L.classic.ink && L.classic.swatchRadius === '0px', JSON.stringify(L.classic));
+    check('style Condensed: hairline inner lines under a heavy frame, a rule under the header and under block titles',
+      L.condensed.lineStyle === 'solid' && L.condensed.frameWidth >= 3 * L.condensed.lineWidth && L.condensed.dateRule >= 2 * L.condensed.lineWidth && L.condensed.blockRule >= 2 * L.condensed.lineWidth && L.condensed.dateBg !== L.condensed.ink, JSON.stringify(L.condensed));
+    check('style Light: dotted inner lines, no frame, no header band, circle swatches',
+      L.light.lineStyle === 'dotted' && L.light.frameWidth === 0 && L.light.dateBg !== L.light.ink && L.light.swatchRadius === '50%', JSON.stringify(L.light));
+    check('style Serif: italic month names, a double frame, small spaced caps block titles',
+      L.serif.monthItalic === 'italic' && L.serif.frameStyle === 'double' && L.serif.frameWidth > 0 && L.serif.blockCase === 'uppercase', JSON.stringify(L.serif));
+    check('style Rounded: a rounded frame, pill block titles, bar swatches',
+      L.rounded.radius > 0 && L.rounded.frameWidth > 0 && L.rounded.blockRadius > 0 && L.rounded.blockBg === L.rounded.ink && L.rounded.swatchRatio >= 2, JSON.stringify(L.rounded));
+    // the Style tab picker: five radio cards, each a miniature in its own type and lines
+    await openTab(page, 'Style');
+    const picker = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.style-panel input[name=style] + .choice__label')];
+      return {
+        radios: document.querySelectorAll('.style-panel input[type=radio][name=style]').length,
+        selects: document.querySelectorAll('.style-panel select').length,
+        faces: cards.map((c) => getComputedStyle(c.querySelector('.style-swatch__title')).fontFamily.split(',')[0].replace(/['"]/g, '')),
+        lines: cards.map((c) => getComputedStyle(c.querySelector('.style-swatch__cell')).borderRightStyle),
+        overflow: cards.filter((c) => c.scrollWidth > c.clientWidth + 1).length,
+      };
+    });
+    check('Style picker: five radio cards (no select), each "2027" in its own face, Light dotted, nothing overflows',
+      picker.radios === 5 && picker.selects === 0 && new Set(picker.faces).size === 5 && picker.lines[2] === 'dotted' && picker.overflow === 0, JSON.stringify(picker));
+    await page.locator('.style-panel').screenshot({ path: `${OUT}/r6t6-check-picker.png` });
   }
 
   // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)

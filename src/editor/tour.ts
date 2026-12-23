@@ -43,7 +43,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     title: 'Click a day',
     body: 'Or click any day on the poster to add something to it.',
   },
-  { target: '[role=tab][id$=style]', tab: 'style', title: 'Style', body: 'Pick a theme, colours per month and a title style.' },
+  { target: '[role=tab][id$=style]', tab: 'style', title: 'Style', body: 'Pick a style for the whole sheet, then its colours.' },
   {
     target: '[role=tab][id$=export]',
     tab: 'export',

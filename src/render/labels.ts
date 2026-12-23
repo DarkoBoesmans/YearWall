@@ -1,7 +1,8 @@
 import { longestMm, monthNames, namesFit, weekdayNames, WORDS, type Lang } from '../core/locale';
 import type { SizeMm } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
-import { dayScaleOf, PRESETS } from '../themes/theme';
+import { dayScaleOf } from '../themes/theme';
+import { labelCharEm as styleLabelEm, monthCharEm, monthLabelScaleOf } from '../themes/styles';
 
 /** The names a grid prints, already in the poster language and at the length that fits. */
 export interface GridLabels {
@@ -29,15 +30,11 @@ export function defaultLabels(lang: Lang = 'en'): GridLabels {
 }
 
 /**
- * Average glyph width (em, tracking included) of the preset's label type: capitals are wider, condensed type narrower.
- * `cased` false is for text that ignores the preset's text-transform (the months grid cell weekday).
+ * Average glyph width (em, tracking included) of the style's label type: capitals are wider, condensed type narrower.
+ * `cased` false is for text that ignores the label case (the months grid cell weekday).
  */
 export function labelCharEm(doc: CalendarDocument, cased = true): number {
-  const vars = PRESETS[doc.theme.preset].vars;
-  const upper = cased && vars['--label-case'] === 'uppercase';
-  const tracking = Number.parseFloat(vars['--label-tracking']) || 0;
-  const stretch = vars['--label-stretch'] === 'condensed' ? 0.82 : 1;
-  return (upper ? 0.72 : 0.6) * stretch + tracking;
+  return styleLabelEm(doc.theme.title.style, cased);
 }
 
 /** Type sizes (mm) the grid CSS uses; keep in step with components/_year-grid.css and _week-grid.css. */
@@ -60,13 +57,14 @@ export const typeMm = {
  */
 export function railNeedMm(doc: CalendarDocument, scale: number, weeks: boolean, weeksPortrait: boolean): number {
   const { lang, months, weekdays } = doc.locale;
-  const monthScale = PRESETS[doc.theme.preset].monthLabelScale;
+  const monthScale = monthLabelScaleOf(doc.theme.title.style);
   const em = labelCharEm(doc);
+  const monthEm = monthCharEm(doc.theme.title.style);
   let need = 0;
   if (months === 'long' && (!weeks || weeksPortrait)) {
     const font = weeks ? typeMm.railMonth(scale, monthScale) : typeMm.yearRowMonth(scale, monthScale);
     // The year-grid row pads 3 mm on the left; the rail 2 mm each side (both at A1 scale).
-    need = longestMm(monthNames(lang, 'long'), font, em) + (weeks ? 4 : 3) * scale + 1;
+    need = longestMm(monthNames(lang, 'long'), font, monthEm) + (weeks ? 4 : 3) * scale + 1;
   }
   if (weekdays === 'long' && weeks && !weeksPortrait) {
     need = Math.max(need, longestMm(weekdayNames(lang, 'long'), typeMm.weekday(scale, false), em) + 1);
@@ -78,16 +76,16 @@ export function railNeedMm(doc: CalendarDocument, scale: number, weeks: boolean,
 export function monthsGridLabels(doc: CalendarDocument, cell: SizeMm, labelColumnMm: number, scale: number): GridLabels {
   const { lang, months, weekdays } = doc.locale;
   const base = defaultLabels(lang);
-  const monthScale = PRESETS[doc.theme.preset].monthLabelScale;
-  const em = labelCharEm(doc);
+  const monthScale = monthLabelScaleOf(doc.theme.title.style);
+  const monthEm = monthCharEm(doc.theme.title.style);
   const cellBoxMm = cell.widthMm - 2 * 1.2 * scale;
   const longDays = weekdayNames(lang, 'long');
   const daysFit = namesFit(longDays, typeMm.cellWeekday(scale, dayScaleOf(doc.theme)), cellBoxMm, labelCharEm(doc, false));
   const longMonths = monthNames(lang, 'long');
   const landscape = doc.poster.orientation === 'landscape';
   const monthsFit = landscape
-    ? namesFit(longMonths, typeMm.yearRowMonth(scale, monthScale), labelColumnMm - 3 * scale, em)
-    : namesFit(longMonths, typeMm.yearColumnMonth(scale, monthScale), cell.widthMm - 1, em);
+    ? namesFit(longMonths, typeMm.yearRowMonth(scale, monthScale), labelColumnMm - 3 * scale, monthEm)
+    : namesFit(longMonths, typeMm.yearColumnMonth(scale, monthScale), cell.widthMm - 1, monthEm);
   return {
     ...base,
     weekdays: weekdays === 'long' && daysFit ? longDays : base.weekdays,
@@ -109,8 +107,9 @@ export function weekGridLabels(
 ): GridLabels {
   const { lang, months, weekdays } = doc.locale;
   const base = defaultLabels(lang);
-  const monthScale = PRESETS[doc.theme.preset].monthLabelScale;
+  const monthScale = monthLabelScaleOf(doc.theme.title.style);
   const em = labelCharEm(doc);
+  const monthEm = monthCharEm(doc.theme.title.style);
   const dayFont = typeMm.weekday(scale, monthSheet);
   const dayBox = (portrait ? cell.widthMm : chrome.labelColumnMm) - 1;
   let days = base.weekdays;
@@ -124,6 +123,6 @@ export function weekGridLabels(
   return {
     ...base,
     weekdays: days,
-    months: months === 'long' && namesFit(longMonths, railFont, railBox, em) ? longMonths : base.months,
+    months: months === 'long' && namesFit(longMonths, railFont, railBox, monthEm) ? longMonths : base.months,
   };
 }

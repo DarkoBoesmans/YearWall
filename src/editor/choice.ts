@@ -5,17 +5,8 @@ export interface ChoiceOption<T extends string> {
   swatch?: readonly string[];
   /** Optional mini sheet shown above the label (preset cards): a month name on its colour, beside two hairlines. */
   sample?: ChoiceSample;
-  /** Optional specimen shown above the label (title styles): a short text in the option's own type. */
-  preview?: ChoicePreview;
-}
-
-export interface ChoicePreview {
-  text: string;
-  /** CSS font-family, font-weight, text-transform and letter-spacing; empty values keep the control's own. */
-  font: string;
-  weight: string;
-  textCase: string;
-  tracking: string;
+  /** Optional figure shown above the label (sheet styles): a ready-made, decorative node. */
+  figure?: HTMLElement;
 }
 
 export interface ChoiceSample {
@@ -25,12 +16,6 @@ export interface ChoiceSample {
   month: string;
   monthInk: string;
   text: string;
-  /** CSS font-family, text-transform, font-weight, letter-spacing and font-stretch of the preset's labels. */
-  font: string;
-  textCase: string;
-  weight: string;
-  tracking: string;
-  stretch: string;
 }
 
 export interface ChoiceGroup<T extends string> {
@@ -50,26 +35,9 @@ function sampleNode(sample: ChoiceSample): HTMLElement {
   month.textContent = sample.text;
   month.style.backgroundColor = sample.month;
   month.style.color = sample.monthInk;
-  month.style.setProperty('font-family', sample.font);
-  month.style.setProperty('text-transform', sample.textCase);
-  month.style.setProperty('font-weight', sample.weight);
-  month.style.setProperty('letter-spacing', sample.tracking);
-  month.style.setProperty('font-stretch', sample.stretch);
   const lines = document.createElement('span');
   lines.className = 'choice__sample-lines';
   node.append(month, lines);
-  return node;
-}
-
-function previewNode(preview: ChoicePreview): HTMLElement {
-  const node = document.createElement('span');
-  node.className = 'choice__preview';
-  node.setAttribute('aria-hidden', 'true');
-  node.textContent = preview.text;
-  if (preview.font !== '') node.style.setProperty('font-family', preview.font);
-  if (preview.weight !== '') node.style.setProperty('font-weight', preview.weight);
-  if (preview.textCase !== '') node.style.setProperty('text-transform', preview.textCase);
-  if (preview.tracking !== '') node.style.setProperty('letter-spacing', preview.tracking);
   return node;
 }
 
@@ -107,7 +75,7 @@ export function choiceGroup<T extends string>(
     });
     const label = document.createElement('label');
     label.className = 'choice__label';
-    if (option.sample || option.preview) label.classList.add('choice__label--swatch');
+    if (option.sample || option.figure) label.classList.add('choice__label--swatch');
     if (option.swatch) {
       label.classList.add('choice__label--swatch');
       const chips = document.createElement('span');
@@ -122,7 +90,10 @@ export function choiceGroup<T extends string>(
       label.append(chips);
     }
     if (option.sample) label.append(sampleNode(option.sample));
-    if (option.preview) label.append(previewNode(option.preview));
+    if (option.figure) {
+      option.figure.setAttribute('aria-hidden', 'true');
+      label.append(option.figure);
+    }
     label.append(option.label);
     input.id = `choice-${name}-${option.value}`;
     label.htmlFor = input.id;
