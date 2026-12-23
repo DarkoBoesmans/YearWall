@@ -28,6 +28,12 @@ describe('locale panel', () => {
     expect(values('months')).toEqual(['short', 'long']);
     expect([...panel.querySelectorAll('label')].map((l) => l.textContent).slice(0, 4)).toEqual(['English', 'Nederlands', 'Français', 'Deutsch']);
     expect(panel.textContent).toContain('Long names show where they fit.');
+    // The hint describes both name groups.
+    const [, days, months] = [...panel.querySelectorAll('fieldset')];
+    const hintId = days?.getAttribute('aria-describedby');
+    expect(hintId).toBeTruthy();
+    expect(months?.getAttribute('aria-describedby')).toBe(hintId);
+    expect(panel.querySelector(`#${hintId}`)?.textContent).toBe('Long names show where they fit.');
     expect(panel.querySelector('select')).toBeNull();
   });
 

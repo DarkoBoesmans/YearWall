@@ -161,7 +161,7 @@ export function measurePoster(poster: HTMLElement): PosterMetrics {
     capRatio: capRatioOf(style),
     dateFontMm: font('.year-grid__label--date, .week-grid__day'),
     monthFontMm: font('.year-grid__label--month, .week-grid__rail-label'),
-    weekdayFontMm: font('.year-grid__weekday, .week-grid__label'),
+    weekdayFontMm: font('.year-grid__weekday, .week-grid__label, .year-grid__corner'),
     blockTitleFontMm: font('.block__title'),
     legendFontMm: font('.legend__item'),
     pitchMm: Number.isFinite(pitch) && pitch > 0 ? pitch : undefined,

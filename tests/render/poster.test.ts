@@ -36,10 +36,11 @@ describe('label column and row follow the style\'s month label scale', () => {
     expect(ochre.row).toBe(paper.row);
   });
 
-  it('months portrait: the row grows, the column does not', () => {
+  it('months portrait: the row grows, the column does not (only the corner word sizes it)', () => {
     const [paper, ochre] = [track('classic', { orientation: 'portrait' }), track('light', { orientation: 'portrait' })];
     expect(ochre.row / paper.row).toBeCloseTo(1.6, 1);
-    expect(ochre.col).toBe(paper.col);
+    expect(ochre.col).toBeLessThanOrEqual(paper.col);
+    expect(paper.col).toBeLessThan(23);
   });
 
   it('weeks: landscape grows the label row (month names above the columns), portrait the rail', () => {
@@ -162,7 +163,8 @@ describe('renderPoster', () => {
         columns: 12,
         rows: 31,
         gutterMm: 0,
-        labelColumnMm: 20,
+        // The date column holds the "DATE" corner at the A1 reading floor (5.82 mm Classic caps): 22.4 mm, not 20.
+        labelColumnMm: 22.4,
         labelRowMm: 8,
         reservedWidthMm: 156.6, // default blocks: right, medium: (594 - 30) x 0.26 + 10 gap
       });
@@ -490,7 +492,7 @@ describe('title styles and placement', () => {
     expect(poster.style.getPropertyValue('--frame-base')).toBe('1.2mm');
     const left = renderPoster(styled('classic', 'left'), '2027-03-04');
     expect(left.dataset['style']).toBe('classic');
-    expect(left.dataset['head']).toBe('band');
+    expect(left.dataset['head']).toBe('tint');
     expect(left.classList.contains('poster--title-center')).toBe(false);
     expect(left.style.getPropertyValue('--font-title')).toMatch(/Helvetica/);
     expect(left.style.getPropertyValue('--frame-base')).toBe('0mm');

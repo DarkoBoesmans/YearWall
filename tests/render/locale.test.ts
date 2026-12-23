@@ -54,6 +54,16 @@ describe('months grid in the poster language', () => {
     expect(portrait('condensed').querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Vrijdag');
   });
 
+  it('portrait months: the date column never widens for month names (A1, nl, long months)', () => {
+    const portrait = (locale: Partial<PosterLocale>) => renderPoster(docWith(locale, (d) => { d.poster.orientation = 'portrait'; }), TODAY);
+    // Only the corner word ("Datum", at the reading floor) sizes it; month names, long or short, never do.
+    for (const lang of ['en', 'nl', 'fr', 'de'] as const) {
+      expect(colW(portrait({ lang, months: 'long' }))).toBe(colW(portrait({ lang })));
+    }
+    expect(colW(portrait({ lang: 'nl', months: 'long' }))).toBeLessThan(28);
+    expect(colW(portrait({ lang: 'fr', months: 'long' }))).toBe(colW(portrait({ lang: 'en' })));
+  });
+
   it('portrait months: long month names only where the column is wide enough', () => {
     // A1 portrait columns are 31 mm: "September" at 4 mm capitals needs 41 mm, so the short names print.
     const a1 = renderPoster(docWith({ lang: 'de', months: 'long' }, (d) => { d.poster.orientation = 'portrait'; }), TODAY);

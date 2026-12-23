@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { belgianPublicHolidays } from '../../src/core/be-holidays';
-import { weekdayInitial, weekdayShort } from '../../src/core/dates';
 import { buildYearGrid } from '../../src/core/grid';
 import {
   DEFAULT_LOCALE,
@@ -74,13 +73,11 @@ describe('parseLocale', () => {
 });
 
 describe('names in use', () => {
-  it('dates and the months grid name weekdays in the given language, English by default', () => {
-    expect(weekdayShort('2027-01-01')).toBe('Fr');
-    expect(weekdayShort('2027-01-01', 'nl')).toBe('Vr');
-    expect(weekdayInitial('2027-01-03', 'fr')).toBe('D');
+  it('weekday names and the months grid labels come in the given language, English by default', () => {
+    expect(weekdayName(4)).toBe('Fr');
+    expect(weekdayName(4, 'nl')).toBe('Vr');
     const nl = buildYearGrid(2027, 'landscape', 'nl');
     expect(nl.rowLabels.slice(0, 3)).toEqual(['Jan', 'Feb', 'Mrt']);
-    expect(nl.rows[0]?.[0]?.weekdayShort).toBe('Vr');
     expect(buildYearGrid(2027, 'portrait', 'de').columnLabels[2]).toBe('Mär');
   });
 

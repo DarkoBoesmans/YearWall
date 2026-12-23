@@ -56,11 +56,6 @@ export function weekdayName(index: number, lang: Lang = 'en', length: NameLength
   return (length === 'long' ? WEEKDAY_LONG : WEEKDAY_SHORT)[lang][index] ?? '';
 }
 
-/** One letter (M T W ...), from the long name so it always matches it. */
-export function weekdayInitialOf(index: number, lang: Lang = 'en'): string {
-  return weekdayName(index, lang, 'long').charAt(0);
-}
-
 /** `month` 1 = January ... 12 = December. */
 export function monthName(month: number, lang: Lang = 'en', length: NameLength = 'short'): string {
   return (length === 'long' ? MONTH_LONG : MONTH_SHORT)[lang][month - 1] ?? '';

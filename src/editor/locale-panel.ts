@@ -41,7 +41,10 @@ export function mountLocalePanel(doc: CalendarDocument, onChange: (update: DocUp
   const hint = document.createElement('p');
   hint.className = 'editor__note';
   hint.textContent = DAYS_HINT;
+  hint.id = 'locale-names-hint';
   const months = choiceGroup<NameLength>('months', 'Month names', LENGTHS, locale.months, (value) => emit({ months: value }));
+  // The hint sits between the two groups and holds for both.
+  for (const group of [weekdays.root, months.root]) group.setAttribute('aria-describedby', hint.id);
 
   root.append(heading, lang.root, weekdays.root, hint, months.root);
   return {

@@ -59,6 +59,20 @@ describe('wall mockup dialog', () => {
     expect(onUseSize).toHaveBeenCalledWith('A3');
   });
 
+  it('Use this size keeps the keyboard in place: focus moves to the checked paper, not the page', () => {
+    const doc = createDefaultDocument(2027, new Date('2026-12-10T00:00:00Z'));
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    const dialog = openWallMockup(opener, { doc: () => doc, onUseSize: (paper) => { doc.poster.paper = paper; } });
+    pick(dialog, '#choice-wall-paper-A3');
+    const use = dialog.querySelector<HTMLButtonElement>('.wall__use');
+    use?.focus();
+    use?.click();
+    expect(use?.disabled).toBe(true);
+    expect(document.activeElement).toBe(dialog.querySelector('#choice-wall-paper-A3'));
+    expect(dialog.querySelector('.wall__status')?.textContent).toBe('The poster is now A3.');
+  });
+
   it('closes on Close and hands focus back to the opener', () => {
     const { dialog, opener } = setup();
     dialog.querySelector<HTMLButtonElement>('.wall__close')?.click();

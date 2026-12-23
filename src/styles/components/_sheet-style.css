@@ -25,19 +25,19 @@
 
 /* The axis header: the date row of the months grid and the weekday initials of the week grid, plus their corner. */
 
-/* Band (Classic): a solid ink strip with the names knocked out in the paper colour; the weekend keeps a lighter strip. */
-[data-head='band'] .year-grid__label--date,
-[data-head='band'] .year-grid__corner,
-[data-head='band'] .week-grid__label,
-[data-head='band'] .week-grid__corner {
-  --color-line: color-mix(in srgb, var(--ground) 30%, transparent);
-  background: var(--color-ink);
-  color: var(--ground);
+/* Tint (Classic): no solid band, the names in the ink on a light tint of the ink over the paper (the ink keeps well over
+   4.5:1 on it); the weekend a little deeper. */
+[data-head='tint'] .year-grid__label--date,
+[data-head='tint'] .year-grid__corner,
+[data-head='tint'] .week-grid__label,
+[data-head='tint'] .week-grid__corner {
+  background: color-mix(in srgb, var(--color-ink) 10%, var(--ground));
+  color: var(--color-ink);
   font-weight: 700;
 }
 
-[data-head='band'] .week-grid__label--weekend {
-  background: color-mix(in srgb, var(--color-ink) 78%, var(--ground));
+[data-head='tint'] .week-grid__label--weekend {
+  background: color-mix(in srgb, var(--color-ink) 18%, var(--ground));
 }
 
 /* Rule (Condensed, Serif): the names in the ink over a strong line in the ink, the header's edge towards the days. */

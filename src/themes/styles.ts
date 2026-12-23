@@ -50,8 +50,8 @@ export interface StyleSpec {
   text: { family: string; weight: number };
   /** mm at A1 (scaled with the paper). Inner lines, their style and ink share; the outer frame, its style and corner radius (0: none). */
   lines: { inner: number; style: 'solid' | 'dotted'; ink: number; frame: number; frameStyle: 'solid' | 'double'; radius: number };
-  /** The weekday / date header: a solid ink band, a heavy rule under it, or plain. */
-  header: 'band' | 'rule' | 'none';
+  /** The weekday / date header: a light ink tint on the paper, a heavy rule under it, or plain. */
+  header: 'tint' | 'rule' | 'none';
   /** Block titles: an ink band, a heavy rule, spaced small caps over a fine rule, plain over a dotted line, or a pill. */
   blockHeading: 'band' | 'rule' | 'caps' | 'plain' | 'pill';
   /** Legend swatches. */
@@ -75,7 +75,7 @@ export const STYLES: Record<TitleStyle, StyleSpec> = {
     numerals: { family: GROTESK, weight: 500, size: 0.28 },
     text: { family: GROTESK, weight: 400 },
     lines: { inner: 0.35, style: 'solid', ink: 0.45, frame: 0, frameStyle: 'solid', radius: 0 },
-    header: 'band',
+    header: 'tint',
     blockHeading: 'band',
     swatch: 'square',
   },

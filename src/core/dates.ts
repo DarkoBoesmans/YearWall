@@ -1,4 +1,3 @@
-import { weekdayInitialOf, weekdayName, type Lang } from './locale';
 
 export type IsoDate = string;
 
@@ -23,15 +22,6 @@ export function weekdayIndex(date: IsoDate): number {
   const day = Number(date.slice(8, 10));
   const sundayBased = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
   return (sundayBased + 6) % 7;
-}
-
-export function weekdayInitial(date: IsoDate, lang: Lang = 'en'): string {
-  return weekdayInitialOf(weekdayIndex(date), lang);
-}
-
-/** Two-letter weekday (Mo ... Su; Ma ... Zo in Dutch), so a day cell says plainly which day it is. */
-export function weekdayShort(date: IsoDate, lang: Lang = 'en'): string {
-  return weekdayName(weekdayIndex(date), lang, 'short');
 }
 
 export function isWeekend(date: IsoDate): boolean {

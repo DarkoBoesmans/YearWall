@@ -38,7 +38,7 @@ function renderCell(
   if (weekdayIndex(cell.date) === 6) node.classList.add('year-grid__cell--week-end');
   if (cell.date === today) node.classList.add('year-grid__cell--today');
   // The header gives the date; the cell names its weekday.
-  node.append(el('span', 'year-grid__weekday', weekdays[weekdayIndex(cell.date)] ?? cell.weekdayShort));
+  node.append(el('span', 'year-grid__weekday', weekdays[weekdayIndex(cell.date)] ?? ''));
   if (marks && marks.length > 0) {
     node.title = marks.map((m) => m.label).join(', ');
     node.append(renderMarks(marks, edges));

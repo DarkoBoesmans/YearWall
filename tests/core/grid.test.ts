@@ -30,15 +30,14 @@ describe('buildYearGrid', () => {
 
   it('fills missing days with placeholder positions', () => {
     const cell = cellAt(buildYearGrid(2027, 'landscape'), 1, 28);
-    expect(cell).toEqual({ date: null, day: 29, month: 2, weekdayShort: '', isWeekend: false });
+    expect(cell).toEqual({ date: null, day: 29, month: 2, isWeekend: false });
   });
 
-  it('heads the columns with the dates 1 ... 31 and names each real day by its two-letter weekday', () => {
+  it('heads the columns with the dates 1 ... 31 and puts each real day under its date', () => {
     const l = buildYearGrid(2026, 'landscape');
     expect(l.columnLabels).toEqual(Array.from({ length: 31 }, (_, i) => String(i + 1)));
-    expect(cellAt(l, 0, 0)).toMatchObject({ date: '2026-01-01', day: 1, weekdayShort: 'Th' });
-    expect(cellAt(l, 0, 3).weekdayShort).toBe('Su');
-    expect(cellAt(l, 0, 4).weekdayShort).toBe('Mo');
+    expect(cellAt(l, 0, 0)).toMatchObject({ date: '2026-01-01', day: 1 });
+    expect(cellAt(l, 0, 3)).toMatchObject({ date: '2026-01-04', isWeekend: true });
     for (const row of l.rows) row.forEach((c, j) => c.date !== null && expect(c.day).toBe(j + 1));
   });
 

@@ -10,7 +10,6 @@ const PAPERS: Paper[] = ['A4', 'A3', 'A2', 'A1'];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Where the floor-to-centre dimension stands (cm from the wall's left edge): between the sofa and the person. */
 const CENTRE_MARK_X = 283;
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 export interface WallOptions {
   /** The latest document (paper and orientation are read from it). */
@@ -117,6 +116,8 @@ export function openWallMockup(opener: HTMLElement, options: WallOptions): HTMLD
   const status = el('p', 'editor__note wall__status');
   status.setAttribute('aria-live', 'polite');
   use.addEventListener('click', () => {
+    // update() disables this button, which would drop focus to the page: hand it to the checked paper first.
+    paperGroup.root.querySelector<HTMLInputElement>('input:checked')?.focus();
     options.onUseSize(paper);
     update();
     status.textContent = `The poster is now ${paper}.`;
@@ -215,21 +216,7 @@ export function openWallMockup(opener: HTMLElement, options: WallOptions): HTMLD
     status.textContent = current ? `The poster is ${paper}.` : `Trying ${paper}: the poster stays ${doc.poster.paper} until you use this size.`;
   }
 
-  const trap = (e: KeyboardEvent) => {
-    if (e.key !== 'Tab') return;
-    const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => !n.closest('[inert]'));
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (!first || !last) return;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-  dialog.addEventListener('keydown', trap);
+  // showModal() keeps focus inside the dialog (the page behind is inert): no focus trap of its own.
   close.addEventListener('click', () => dialog.close());
   // Escape fires cancel and then close; a click on the backdrop (the dialog box itself, outside the content) closes too.
   dialog.addEventListener('click', (e) => {

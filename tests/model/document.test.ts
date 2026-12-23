@@ -143,7 +143,7 @@ describe('migration', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.doc.version).toBe(DOCUMENT_VERSION);
-    expect(r.doc.theme).toEqual({ preset: 'navy', overrides: { accent: '#112233' }, monthColors: true, title: { style: 'classic', align: 'left' } });
+    expect(r.doc.theme).toEqual({ preset: 'navy', overrides: { accent: '#112233' }, monthColors: true, title: { style: 'serif', align: 'left' } });
     expect('surfaces' in r.doc.theme).toBe(false);
   });
   it('gives a document without theme.title the Classic, left title, and keeps a saved one', () => {
@@ -199,6 +199,45 @@ describe('migration', () => {
     expect(r.doc).toEqual(createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')));
     expect(r.doc.locale).toEqual({ lang: 'en', weekdays: 'short', months: 'short' });
   });
+  describe('v7 → v8 keeps the preset\'s former type', () => {
+    const v7With = (theme: Record<string, unknown>) => {
+      const doc = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')) as unknown as Record<string, unknown>;
+      doc['version'] = 7;
+      delete doc['locale'];
+      doc['theme'] = { title: { style: 'classic', align: 'left' }, ...theme };
+      const r = parseDocument(doc);
+      if (!r.ok) throw new Error(r.error);
+      return r.doc.theme;
+    };
+    it.each([
+      ['paper', 'classic'],
+      ['ochre', 'light'],
+      ['blush', 'light'],
+      ['spectrum', 'condensed'],
+      ['wine', 'serif'],
+      ['forest', 'serif'],
+      ['navy', 'serif'],
+      ['sand', 'serif'],
+    ])('a Classic %s poster becomes %s', (preset, style) => {
+      const theme = v7With({ preset });
+      expect(theme.preset).toBe(preset);
+      expect(theme.title).toEqual({ style, align: 'left' });
+    });
+    it('a v7 Classic poster with no title settings migrates too', () => {
+      expect(v7With({ preset: 'ochre', title: undefined }).title.style).toBe('light');
+    });
+    it('a style the user picked in v7 wins', () => {
+      expect(v7With({ preset: 'ochre', title: { style: 'rounded', align: 'center' } }).title).toEqual({ style: 'rounded', align: 'center' });
+      expect(v7With({ preset: 'wine', title: { style: 'condensed' } }).title.style).toBe('condensed');
+    });
+    it('a v8 document keeps Classic on any preset', () => {
+      const doc = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z'));
+      doc.theme.preset = 'ochre';
+      const r = parseDocument(structuredClone(doc));
+      expect(r.ok && r.doc.theme.title.style).toBe('classic');
+    });
+  });
+
   it('keeps a saved locale and repairs junk fields one by one', () => {
     const saved = parseDocument({ year: 2027, locale: { lang: 'fr', weekdays: 'long', months: 'long' } });
     expect(saved.ok && saved.doc.locale).toEqual({ lang: 'fr', weekdays: 'long', months: 'long' });
@@ -526,7 +565,7 @@ describe('migration v3 -> v4', () => {
       version: DOCUMENT_VERSION,
       layout: { ...v3.layout, blocks: DEFAULT_BLOCKS },
       locale: { lang: 'en', weekdays: 'short', months: 'short' },
-      theme: { preset: 'sand', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } },
+      theme: { preset: 'sand', overrides: {}, monthColors: false, title: { style: 'serif', align: 'left' } },
       sources: { ...v3.sources, ical: [] },
       plan: defaultPlan(),
       habitLog: { q1: [], q2: [], q3: [], q4: [] },

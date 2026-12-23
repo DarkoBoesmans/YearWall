@@ -100,9 +100,9 @@
   padding-left: calc(3px + var(--sw-frame));
 }
 
-.style-swatch[data-head='band'] .style-swatch__head {
-  color: var(--color-paper);
-  background: var(--color-ink);
+.style-swatch[data-head='tint'] .style-swatch__head {
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-ink) 10%, var(--color-paper));
   font-weight: 700;
 }
 

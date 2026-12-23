@@ -46,7 +46,7 @@ describe('style panel', () => {
       expect(swatch.querySelectorAll('.style-swatch__cell')).toHaveLength(6);
     }
     expect(swatches.map((s) => s.dataset['style'])).toEqual(['classic', 'condensed', 'light', 'serif', 'rounded']);
-    expect(swatches.map((s) => s.dataset['head'])).toEqual(['band', 'rule', 'none', 'rule', 'none']);
+    expect(swatches.map((s) => s.dataset['head'])).toEqual(['tint', 'rule', 'none', 'rule', 'none']);
     expect(swatches[1]?.style.getPropertyValue('--font-title')).toBe(STYLES.condensed.title.family);
     expect(swatches[2]?.style.getPropertyValue('--line-style')).toBe('dotted');
     expect(swatches[4]?.style.getPropertyValue('--frame-radius-base')).toBe('4mm');

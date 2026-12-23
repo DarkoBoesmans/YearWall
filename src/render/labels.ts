@@ -2,7 +2,7 @@ import { longestMm, monthNames, namesFit, weekdayNames, WORDS, type Lang } from 
 import type { SizeMm } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
 import { dayScaleOf } from '../themes/theme';
-import { capRatioOf, labelCharEm as styleLabelEm, monthCharEm, monthLabelScaleOf } from '../themes/styles';
+import { capRatioOf, labelCharEm, monthCharEm, monthLabelScaleOf } from '../themes/styles';
 import { readFloorMm } from '../core/legibility';
 
 /** The names a grid prints, already in the poster language and at the length that fits. */
@@ -19,7 +19,7 @@ export interface GridLabels {
   date: string;
 }
 
-/** English, short: what the renderers print when they are not told otherwise. */
+/** Short names in `lang` (English by default): what the renderers print when they are not told otherwise. */
 export function defaultLabels(lang: Lang = 'en'): GridLabels {
   return {
     weekdays: weekdayNames(lang, 'short'),
@@ -28,14 +28,6 @@ export function defaultLabels(lang: Lang = 'en'): GridLabels {
     monthTags: monthNames(lang, 'short'),
     date: WORDS[lang].date,
   };
-}
-
-/**
- * Average glyph width (em, tracking included) of the style's label type: capitals are wider, condensed type narrower.
- * `cased` false is for text that ignores the label case (the months grid cell weekday).
- */
-export function labelCharEm(doc: CalendarDocument, cased = true): number {
-  return styleLabelEm(doc.theme.title.style, cased);
 }
 
 /** The smallest reading type (mm) on this document's paper: 2.2 mm, or 4 mm capitals in the style's face on A2/A1 (`--read-floor`). */
@@ -48,6 +40,8 @@ export function readFloorOf(doc: CalendarDocument, scale: number): number {
  * `floor` is the paper's reading floor (readFloorOf): the A1 design scaled to the paper never goes under it.
  */
 export const typeMm = {
+  /** `.year-grid__corner` ("Date" / "Datum") */
+  corner: (scale: number, floor = 2.2) => Math.max(2.2, floor, 4 * scale),
   /** `.year-grid__weekday` */
   cellWeekday: (scale: number, dayScale: number, floor = 2.2) => Math.max(2.2, floor, 4 * scale * dayScale),
   /** `.year-grid__label--month.year-grid__label--row` */
@@ -62,22 +56,28 @@ export const typeMm = {
 
 /**
  * Width (mm) the label rail needs for long names, or 0 when it does not have to grow: long month names on the rail
- * (landscape months grid, portrait weeks) and long weekday names in the landscape weeks' label column.
+ * (landscape months grid, portrait weeks), long weekday names in the landscape weeks' label column, and the portrait months grid's
+ * "Date" corner at the reading floor.
  */
 export function railNeedMm(doc: CalendarDocument, scale: number, weeks: boolean, weeksPortrait: boolean): number {
   const { lang, months, weekdays } = doc.locale;
   const monthScale = monthLabelScaleOf(doc.theme.title.style);
-  const em = labelCharEm(doc);
+  const em = labelCharEm(doc.theme.title.style);
   const monthEm = monthCharEm(doc.theme.title.style);
   const floor = readFloorOf(doc, scale);
   let need = 0;
-  // Month names on the rail (landscape months grid, portrait weeks). Long names widen it; on the wall papers the reading
-  // floor makes even the short names big, so they may widen it too.
-  if ((months === 'long' || floor > 2.2) && (!weeks || weeksPortrait)) {
+  // Month names on the rail (landscape months grid, portrait weeks; the axis rule of poster.ts `monthAxisOf`). Long names
+  // widen it; on the wall papers the reading floor makes even the short names big, so they may widen it too. The portrait
+  // months grid's label column holds the dates 1 to 31, its month names sit in the column headers: it never widens.
+  const monthRail = weeks ? weeksPortrait : doc.poster.orientation === 'landscape';
+  if ((months === 'long' || floor > 2.2) && monthRail) {
     const font = weeks ? typeMm.railMonth(scale, monthScale, floor) : typeMm.yearRowMonth(scale, monthScale, floor);
     // The year-grid row pads 3 mm on the left; the rail 2 mm each side (both at A1 scale).
     need = longestMm(monthNames(lang, months), font, monthEm) + (weeks ? 4 : 3) * scale + 1;
   }
+  // Portrait months grid: the corner word ("Datum", at the reading floor) heads the narrow date column, which holds it
+  // (3 mm pad at A1 scale, 0.5 mm slack). In landscape the month rail is wider than the word on every paper.
+  if (!weeks && !monthRail) need = Math.max(need, longestMm([WORDS[lang].date], typeMm.corner(scale, floor), em) + 3 * scale + 0.5);
   if (weekdays === 'long' && weeks && !weeksPortrait) {
     need = Math.max(need, longestMm(weekdayNames(lang, 'long'), typeMm.weekday(scale, false, floor), em) + 1);
   }
@@ -93,7 +93,7 @@ export function monthsGridLabels(doc: CalendarDocument, cell: SizeMm, labelColum
   const floor = readFloorOf(doc, scale);
   const cellBoxMm = cell.widthMm - 2 * 1.2 * scale;
   const longDays = weekdayNames(lang, 'long');
-  const daysFit = namesFit(longDays, typeMm.cellWeekday(scale, dayScaleOf(doc.theme), floor), cellBoxMm, labelCharEm(doc, false));
+  const daysFit = namesFit(longDays, typeMm.cellWeekday(scale, dayScaleOf(doc.theme), floor), cellBoxMm, labelCharEm(doc.theme.title.style, false));
   const longMonths = monthNames(lang, 'long');
   const landscape = doc.poster.orientation === 'landscape';
   const monthsFit = landscape
@@ -121,7 +121,7 @@ export function weekGridLabels(
   const { lang, months, weekdays } = doc.locale;
   const base = defaultLabels(lang);
   const monthScale = monthLabelScaleOf(doc.theme.title.style);
-  const em = labelCharEm(doc);
+  const em = labelCharEm(doc.theme.title.style);
   const monthEm = monthCharEm(doc.theme.title.style);
   const floor = readFloorOf(doc, scale);
   const dayFont = typeMm.weekday(scale, monthSheet, floor);

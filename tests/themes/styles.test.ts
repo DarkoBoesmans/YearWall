@@ -45,7 +45,7 @@ describe('STYLES', () => {
     };
     expect(new Set(TITLE_STYLE_IDS.map(shape)).size).toBe(5);
     expect(new Set(TITLE_STYLE_IDS.map((id) => STYLES[id].blockHeading)).size).toBe(5);
-    expect(STYLES.classic).toMatchObject({ header: 'band', blockHeading: 'band', swatch: 'square', lines: { frame: 0, style: 'solid' } });
+    expect(STYLES.classic).toMatchObject({ header: 'tint', blockHeading: 'band', swatch: 'square', lines: { frame: 0, style: 'solid' } });
     expect(STYLES.condensed).toMatchObject({ header: 'rule', blockHeading: 'rule', numerals: { weight: 700 } });
     expect(STYLES.condensed.lines.frame).toBeGreaterThan(STYLES.condensed.lines.inner * 4);
     expect(STYLES.light).toMatchObject({ header: 'none', swatch: 'circle', labels: { case: 'lowercase' }, lines: { style: 'dotted', frame: 0 } });
@@ -92,7 +92,7 @@ describe('styleVars and styleData', () => {
     expect(styleVars('rounded')['--swatch-w']).not.toBe(styleVars('rounded')['--swatch-h']);
   });
   it('names the style and its header and block-title treatments as data attributes', () => {
-    expect(styleData('classic')).toEqual({ style: 'classic', head: 'band', blockHead: 'band' });
+    expect(styleData('classic')).toEqual({ style: 'classic', head: 'tint', blockHead: 'band' });
     expect(styleData('serif')).toEqual({ style: 'serif', head: 'rule', blockHead: 'caps' });
   });
   it('loads every self-hosted face a style uses; Classic uses the system grotesk', () => {
