@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, periodLineMm, titleLines, titleSizeMm } from '../../src/core/title';
+import { accentCapMm, headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, periodLineMm, titleLines, titleSizeMm } from '../../src/core/title';
 
 describe('titleSizeMm with a title scale', () => {
   const fits = (length: number, width: number, size: number) => length * size * 0.72 <= 2 * width * 0.9 + 1e-6;
@@ -127,5 +127,21 @@ describe('headerHeightMm with a period line', () => {
     expect(periodLineMm('quarter', 8, 0.2)).toBe(9);
     expect(periodLineMm('month', 20, 1)).toBe(20);
     expect(periodLineMm('year', 20, 1)).toBe(0);
+  });
+});
+
+describe('style boost', () => {
+  it('sets a short title on the boosted steps and falls back to the standard steps when it does not fit', () => {
+    expect(titleSizeMm(4, 800, 1, 1, 0.62, 4)).toBe(80);
+    expect(titleSizeMm(4, 800, 1, 1, 0.62)).toBe(20);
+    // 60 characters do not fit two lines at 80, 56 or 40 mm: the standard 20 mm step
+    expect(titleSizeMm(60, 800, 1, 1, 0.72, 4)).toBe(20);
+  });
+  it('caps the boosted steps, never the standard ones, for titles with accents', () => {
+    expect(accentCapMm('2027', 15)).toBe(Infinity);
+    expect(accentCapMm('Février', 15)).toBe(37.5);
+    expect(accentCapMm('ÅGJY', 15)).toBe(37.5);
+    expect(titleSizeMm(4, 800, 1, 1, 0.62, 4, 37.5)).toBe(37.5);
+    expect(titleSizeMm(4, 800, 1, 1, 0.62, 4, 5)).toBe(20);
   });
 });

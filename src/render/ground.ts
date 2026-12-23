@@ -28,3 +28,14 @@ export function sheetPaper(doc: CalendarDocument): string {
   const colour = month === undefined ? undefined : vars[`--month-${month}`];
   return colour ?? vars['--color-paper'] ?? '#ffffff';
 }
+
+/**
+ * Names the month a label stands for, whatever the colour setting: `data-month` (01 ... 12) and `--label-month`, its
+ * month colour. Sheet styles may use them (Pop sets each month name on its colour block, Graph prints the number).
+ */
+export function markMonth<T extends HTMLElement>(node: T, month: number): T {
+  if (month < 1 || month > 12) return node;
+  node.dataset['month'] = String(month).padStart(2, '0');
+  node.style.setProperty('--label-month', `var(--month-${month})`);
+  return node;
+}

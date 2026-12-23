@@ -18,23 +18,35 @@ import { parseTodos, type Todo } from './todos';
  */
 export const DOCUMENT_VERSION = 8;
 
-/** The sheet style closest to a v7 preset's own typography (light lowercase, bold condensed caps, serif title). */
+/**
+ * The sheet style closest to a v7 preset's own typography (light lowercase, bold condensed caps, serif title), as the
+ * bold concept that replaced it (LEGACY_STYLES in themes/styles.ts): serif → Editorial, light → Graph, condensed → Pop.
+ */
 const V7_PRESET_STYLE: Record<ThemeId, TitleStyle> = {
-  paper: 'classic',
-  wine: 'serif',
-  forest: 'serif',
-  navy: 'serif',
-  sand: 'serif',
-  ochre: 'light',
-  blush: 'light',
-  spectrum: 'condensed',
+  paper: 'swiss',
+  wine: 'editorial',
+  forest: 'editorial',
+  navy: 'editorial',
+  sand: 'editorial',
+  ochre: 'graph',
+  blush: 'graph',
+  spectrum: 'pop',
 };
 
-/** v7 → v8: Classic kept the preset's own type, so map it to the nearest style; a style the user picked wins. */
-function migrateTheme(theme: Theme, version: unknown): Theme {
+/**
+ * v7 → v8: Classic kept the preset's own type, so map it to the nearest style; a style the user picked wins. `stored`
+ * is the style id as stored (before parseTitle mapped the first-generation ids), so a v7 Classic is told apart.
+ */
+function migrateTheme(theme: Theme, version: unknown, stored: unknown): Theme {
   const old = !isFiniteNumber(version) || version < 8;
-  if (!old || theme.title.style !== 'classic') return theme;
+  if (!old || (stored !== undefined && stored !== 'classic')) return theme;
   return { ...theme, title: { ...theme.title, style: V7_PRESET_STYLE[theme.preset] } };
+}
+
+/** The style id as stored in a raw document (`theme.title.style`), or undefined. */
+function storedStyle(theme: unknown): unknown {
+  if (!isObject(theme) || !isObject(theme['title'])) return undefined;
+  return theme['title']['style'];
 }
 
 export type GridKind = 'months' | 'weeks';
@@ -375,7 +387,7 @@ export function parseDocument(input: unknown): ParseResult {
         blocks: parseBlocks(layout.blocks),
       },
       locale: parseLocale(input.locale),
-      theme: migrateTheme(parseTheme(input.theme), input.version),
+      theme: migrateTheme(parseTheme(input.theme), input.version, storedStyle(input.theme)),
       categories,
       events: parseEvents(input.events, categories),
       sources: parseSources(input, d.sources, categories),

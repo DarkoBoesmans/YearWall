@@ -71,6 +71,7 @@
 .poster__period {
   font-family: var(--font-title);
   font-weight: var(--title-weight);
+  font-style: var(--title-style, normal);
   text-transform: var(--title-transform, none);
 }
 

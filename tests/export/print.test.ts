@@ -82,7 +82,7 @@ describe('waiting for fonts', () => {
     const { fonts, release } = fakeFonts();
     const print = vi.fn();
     const doc = docWith('landscape');
-    const styled = { ...doc, theme: { ...doc.theme, title: { style: 'condensed' as const, align: 'center' as const } } };
+    const styled = { ...doc, theme: { ...doc.theme, title: { style: 'pop' as const, align: 'center' as const } } };
     const done = printPoster(styled, { document, print } as unknown as Window);
     await Promise.resolve();
     expect(fonts.load).toHaveBeenCalledWith(expect.stringContaining('Oswald'));

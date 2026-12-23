@@ -30,7 +30,7 @@ describe('createDefaultDocument', () => {
       },
       layout: { cell: {}, gutterMm: 0, grid: 'months', blocks: DEFAULT_BLOCKS },
       locale: { lang: 'en', weekdays: 'short', months: 'short' },
-      theme: { preset: 'paper', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } },
+      theme: { preset: 'paper', overrides: {}, monthColors: false, title: { style: 'swiss', align: 'left' } },
       categories: DEFAULT_CATEGORIES,
       events: [],
       sources: { publicHolidays: true, schoolHolidays: { enabled: false, community: 'BE-NL' }, ical: [] },
@@ -143,21 +143,21 @@ describe('migration', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.doc.version).toBe(DOCUMENT_VERSION);
-    expect(r.doc.theme).toEqual({ preset: 'navy', overrides: { accent: '#112233' }, monthColors: true, title: { style: 'serif', align: 'left' } });
+    expect(r.doc.theme).toEqual({ preset: 'navy', overrides: { accent: '#112233' }, monthColors: true, title: { style: 'editorial', align: 'left' } });
     expect('surfaces' in r.doc.theme).toBe(false);
   });
-  it('gives a document without theme.title the Classic, left title, and keeps a saved one', () => {
+  it('gives a document without theme.title the Swiss, left title, and keeps a saved one', () => {
     const old = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')) as unknown as { theme: Record<string, unknown>; version: number };
     old.version = 6;
     delete old.theme['title'];
     const r = parseDocument(old);
     if (!r.ok) throw new Error(r.error);
-    expect(r.doc.theme.title).toEqual({ style: 'classic', align: 'left' });
+    expect(r.doc.theme.title).toEqual({ style: 'swiss', align: 'left' });
     const saved = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z'));
-    saved.theme = { ...saved.theme, title: { style: 'condensed', align: 'center' } };
+    saved.theme = { ...saved.theme, title: { style: 'pop', align: 'center' } };
     const again = parseDocument(JSON.parse(JSON.stringify(saved)));
     if (!again.ok) throw new Error(again.error);
-    expect(again.doc.theme.title).toEqual({ style: 'condensed', align: 'center' });
+    expect(again.doc.theme.title).toEqual({ style: 'pop', align: 'center' });
   });
   it('migrates a v4 document with lines normal, otherwise deep-equal', () => {
     const v4 = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z')) as unknown as { layout: { blocks: Record<string, unknown> }; theme: Record<string, unknown>; version: number };
@@ -210,31 +210,38 @@ describe('migration', () => {
       return r.doc.theme;
     };
     it.each([
-      ['paper', 'classic'],
-      ['ochre', 'light'],
-      ['blush', 'light'],
-      ['spectrum', 'condensed'],
-      ['wine', 'serif'],
-      ['forest', 'serif'],
-      ['navy', 'serif'],
-      ['sand', 'serif'],
+      ['paper', 'swiss'],
+      ['ochre', 'graph'],
+      ['blush', 'graph'],
+      ['spectrum', 'pop'],
+      ['wine', 'editorial'],
+      ['forest', 'editorial'],
+      ['navy', 'editorial'],
+      ['sand', 'editorial'],
     ])('a Classic %s poster becomes %s', (preset, style) => {
       const theme = v7With({ preset });
       expect(theme.preset).toBe(preset);
       expect(theme.title).toEqual({ style, align: 'left' });
     });
     it('a v7 Classic poster with no title settings migrates too', () => {
-      expect(v7With({ preset: 'ochre', title: undefined }).title.style).toBe('light');
+      expect(v7With({ preset: 'ochre', title: undefined }).title.style).toBe('graph');
     });
     it('a style the user picked in v7 wins', () => {
-      expect(v7With({ preset: 'ochre', title: { style: 'rounded', align: 'center' } }).title).toEqual({ style: 'rounded', align: 'center' });
-      expect(v7With({ preset: 'wine', title: { style: 'condensed' } }).title.style).toBe('condensed');
+      expect(v7With({ preset: 'ochre', title: { style: 'rounded', align: 'center' } }).title).toEqual({ style: 'tiles', align: 'center' });
+      expect(v7With({ preset: 'wine', title: { style: 'condensed' } }).title.style).toBe('pop');
     });
-    it('a v8 document keeps Classic on any preset', () => {
+    it('a v8 document keeps its style on any preset; a stored first-generation id becomes its bold concept', () => {
       const doc = createDefaultDocument(2027, new Date('2026-12-10T10:00:00Z'));
       doc.theme.preset = 'ochre';
       const r = parseDocument(structuredClone(doc));
-      expect(r.ok && r.doc.theme.title.style).toBe('classic');
+      expect(r.ok && r.doc.theme.title.style).toBe('swiss');
+      const stored = (style: string) => {
+        const raw = JSON.parse(JSON.stringify(doc)) as { theme: { title: { style: string } } };
+        raw.theme.title.style = style;
+        const parsed = parseDocument(raw);
+        return parsed.ok ? parsed.doc.theme.title.style : undefined;
+      };
+      expect(['classic', 'condensed', 'light', 'serif', 'rounded'].map(stored)).toEqual(['swiss', 'pop', 'graph', 'editorial', 'tiles']);
     });
   });
 
@@ -565,7 +572,7 @@ describe('migration v3 -> v4', () => {
       version: DOCUMENT_VERSION,
       layout: { ...v3.layout, blocks: DEFAULT_BLOCKS },
       locale: { lang: 'en', weekdays: 'short', months: 'short' },
-      theme: { preset: 'sand', overrides: {}, monthColors: false, title: { style: 'serif', align: 'left' } },
+      theme: { preset: 'sand', overrides: {}, monthColors: false, title: { style: 'editorial', align: 'left' } },
       sources: { ...v3.sources, ical: [] },
       plan: defaultPlan(),
       habitLog: { q1: [], q2: [], q3: [], q4: [] },
@@ -577,7 +584,7 @@ describe('migration v3 -> v4', () => {
   it('round-trips a full v4 document', () => {
     const doc = createDefaultDocument(2027, NOW);
     doc.layout.blocks = { items: ['todo', 'legend'], position: 'bottom', size: 'l', lines: 'wide' };
-    doc.theme = { preset: 'navy', overrides: { paper: '#ffffff', titleScale: 1.2 }, monthColors: true, title: { style: 'classic', align: 'left' } };
+    doc.theme = { preset: 'navy', overrides: { paper: '#ffffff', titleScale: 1.2 }, monthColors: true, title: { style: 'swiss', align: 'left' } };
     doc.plan.goal.text = 'Run';
     doc.plan.adventures.items = [{ id: 'a1', title: 'Trip', start: '2027-05-01', end: '2027-05-09' }];
     doc.plan.habits.items.q2 = 'Walk';
@@ -594,7 +601,7 @@ describe('migration v3 -> v4', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.doc.layout.blocks).toEqual(DEFAULT_BLOCKS);
-    expect(r.doc.theme).toEqual({ preset: 'paper', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } });
+    expect(r.doc.theme).toEqual({ preset: 'paper', overrides: {}, monthColors: false, title: { style: 'swiss', align: 'left' } });
     expect(r.doc.plan).toEqual(defaultPlan());
     expect(r.doc.todos).toEqual([]);
     expect(r.doc.notes).toBe('');

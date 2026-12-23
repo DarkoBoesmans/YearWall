@@ -29,19 +29,23 @@ function capRatioOfFile(path: string): number {
   return os2.readInt16BE(88) / unitsPerEm;
 }
 
-const BUNDLED: Record<Exclude<TitleStyle, 'classic'>, string> = { condensed: 'oswald', light: 'jost', serif: 'fraunces', rounded: 'fredoka' };
+type Bundled = Exclude<TitleStyle, 'swiss' | 'brutal'>;
+const BUNDLED: Record<Bundled, string> = { tiles: 'fredoka', editorial: 'fraunces', graph: 'jost', pop: 'oswald' };
 
 describe('cap height per style face', () => {
-  it.each(Object.entries(BUNDLED) as [Exclude<TitleStyle, 'classic'>, string][])('%s (%s) matches the font file at its label and numeral weights', (style, family) => {
+  it.each(Object.entries(BUNDLED) as [Bundled, string][])('%s (%s) matches the font file at its label and numeral weights', (style, family) => {
     const { labels, numerals, months } = STYLES[style];
-    const faces = [`${labels.weight}-normal`, `${numerals.weight}-normal`, `${months.weight}-${months.italic ? 'italic' : 'normal'}`];
+    const faces = [`${labels.weight}-normal`, `${numerals.weight}-${numerals.italic ? 'italic' : 'normal'}`, `${months.weight}-${months.italic ? 'italic' : 'normal'}`];
     for (const face of faces) {
       expect(capRatioOfFile(`node_modules/@fontsource/${family}/files/${family}-latin-${face}.woff`)).toBeCloseTo(capRatioOf(style), 3);
     }
   });
-  it('Classic (system grotesk) takes Liberation Sans, the shortest capitals of its stack', () => {
-    expect(capRatioOf('classic')).toBe(0.688);
-    expect(capRatioOf('classic')).toBeLessThanOrEqual(Math.min(0.717, 0.716)); // Helvetica, Arial
+  it('Swiss (system grotesk) takes Liberation Sans, the shortest capitals of its stack', () => {
+    expect(capRatioOf('swiss')).toBe(0.688);
+    expect(capRatioOf('swiss')).toBeLessThanOrEqual(Math.min(0.717, 0.716)); // Helvetica, Arial
+  });
+  it('Brutal (system monospace) takes JetBrains Mono, first in its stack (OS/2 sCapHeight 730 of 1000)', () => {
+    expect(capRatioOf('brutal')).toBe(0.73);
   });
 });
 

@@ -67,6 +67,49 @@
   border-right: var(--head-rule) solid var(--color-ink);
 }
 
+/* Accent (Swiss): one heavy bar in the theme accent under the header, the only colour on the sheet's frame. */
+[data-head='accent'] {
+  --head-rule: max(1mm, calc(3mm * var(--paper-scale)));
+}
+
+[data-head='accent'] .week-grid__label,
+[data-head='accent'] .year-grid__label--date {
+  color: var(--color-ink);
+}
+
+[data-head='accent'] .year-grid--landscape .year-grid__label--date,
+[data-head='accent'] .year-grid--landscape .year-grid__corner,
+[data-head='accent'] .week-grid--portrait .week-grid__label,
+[data-head='accent'] .week-grid--portrait .week-grid__corner {
+  border-bottom: var(--head-rule) solid var(--color-accent);
+}
+
+[data-head='accent'] .year-grid--portrait .year-grid__label--date,
+[data-head='accent'] .year-grid--portrait .year-grid__corner,
+[data-head='accent'] .week-grid--landscape .week-grid__label,
+[data-head='accent'] .week-grid--landscape .week-grid__corner {
+  border-right: var(--head-rule) solid var(--color-accent);
+}
+
+/* Invert (Brutal): the header, its corner and the month names are solid ink with the names knocked out in the paper. */
+[data-head='invert'] .year-grid__label,
+[data-head='invert'] .year-grid__corner,
+[data-head='invert'] .week-grid__label,
+[data-head='invert'] .week-grid__corner,
+[data-head='invert'] .week-grid__rail {
+  background: var(--color-ink);
+  color: var(--ground);
+  border-color: var(--ground);
+}
+
+[data-head='invert'] .week-grid__label--weekend {
+  background: color-mix(in srgb, var(--color-ink) 72%, var(--ground));
+}
+
+[data-head='invert'] .week-grid__rail-label {
+  color: var(--ground);
+}
+
 /* Block titles. Their height stays exactly as blockMetrics sized it (font, line height, 1 mm padding, a line-width
    border), so the ruled lines below still fill their block: only paint changes. */
 
@@ -114,4 +157,13 @@
 [data-head='none'] .week-grid__label,
 [data-head='none'] .year-grid__corner {
   color: var(--color-ink);
+}
+
+/* Accent (Pop): a solid accent band with the name knocked out, like the month blocks. */
+[data-block-head='accent'] .block__title {
+  padding: calc(0.5mm * var(--paper-scale)) calc(2mm * var(--paper-scale));
+  border-bottom-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-paper);
+  font-weight: 700;
 }

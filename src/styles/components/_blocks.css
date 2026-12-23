@@ -150,12 +150,13 @@
   border: max(0.3mm, calc(0.6mm * var(--paper-scale))) solid var(--adventure-line);
 }
 
-/* Public holidays: the same hatch as on the grid (components/_marks.css), at the swatch's scale. */
+/* Public holidays: the style's holiday mark at the swatch's scale (components/_marks.css and the style files): the
+   base is the dot the cells carry. */
 .legend__swatch--holiday {
-  --hatch-line: color-mix(in srgb, var(--swatch) var(--mark-keep), var(--mark-lift));
-  --hatch-width: max(0.25mm, calc(0.35mm * var(--paper-scale)));
-  background-color: color-mix(in srgb, color-mix(in srgb, var(--swatch) var(--mark-keep), var(--mark-lift)) var(--mark-tint), var(--ground));
-  background-image: repeating-linear-gradient(-45deg, var(--hatch-line) 0 var(--hatch-width), transparent var(--hatch-width) calc(var(--block-pitch) * 0.1));
+  --holiday-color: var(--swatch);
+  border: 0;
+  border-radius: 50%;
+  background: var(--holiday-ink);
 }
 
 /* The weekend: the shade the weekend cells have (components/_year-grid.css), with a plain line around it. */

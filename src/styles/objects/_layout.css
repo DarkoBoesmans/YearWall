@@ -19,6 +19,11 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
+  /* Drag moves, wheel zooms, fingers pan and pinch: the stage handles them all (editor-app.ts), so no text gets
+     selected on a drag and the browser neither scrolls nor zooms the page here. The popover selects text again. */
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
 
 /* The stage takes focus back when the popover closes; show it only for keyboard users. */
@@ -35,13 +40,21 @@
   flex: none;
 }
 
+/* Grab on the stage when there is something to move; day cells and buttons keep their own pointer. */
 .sheet-stage--pannable {
   cursor: grab;
-  user-select: none;
 }
 
-.sheet-stage--panning {
-  cursor: grabbing;
+/* While dragging, or with Space held (the hand), the cursor is the same over everything the stage holds:
+   !important beats the day cells' and sheets' own cursors, which are more specific. */
+.sheet-stage--hand,
+.sheet-stage--hand * {
+  cursor: grab !important;
+}
+
+.sheet-stage--panning,
+.sheet-stage--panning * {
+  cursor: grabbing !important;
 }
 
 /* Phone and narrow screens: the stage comes first as a sticky preview, the editor scrolls under it.

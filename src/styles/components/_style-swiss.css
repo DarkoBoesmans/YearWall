@@ -1,0 +1,72 @@
+/* Swiss (themes/styles.ts): the2027.store and bnfane_. A huge grotesk year set tight, one heavy accent bar under the
+   date header (components/_sheet-style.css, data-head accent), a strict even grid in thin lines, bold caps.
+   Public holidays: a solid accent band at the foot of the day with the name knocked out in the paper; the rest of
+   the day stays paper. The legend swatch is the same solid accent. */
+.poster[data-style='swiss'] {
+  --holiday-hue: var(--color-accent);
+  --holiday-tint: 0%;
+  --holiday-weight: 700;
+}
+
+/* The title sits on the margin like a poster headline; the subtitle a quiet bold line under it. */
+.poster[data-style='swiss'] .poster__subtitle {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+/* Year poster: the title alone on the left, the subtitle set small at the right end of the header, on the title's
+   baseline. Other periods keep the period label there, so the subtitle stays under the title. */
+.poster--title-room[data-style='swiss'] .poster__header:not(:has(.poster__period)) .poster__headline {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.poster--title-room[data-style='swiss'] .poster__header:not(:has(.poster__period)) .poster__subtitle {
+  align-self: flex-start;
+  max-width: 40%;
+  text-align: right;
+}
+
+/* Month rows: the month number set big and bold ("01"), the name small under it, flush left like a Swiss table. */
+.poster[data-style='swiss'] .year-grid--landscape .year-grid__label--month {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: calc(0.5mm * var(--paper-scale));
+  padding: calc(1mm * var(--paper-scale)) 0 0 calc(2mm * var(--paper-scale));
+  font-size: max(2.4mm, var(--read-floor, 2.2mm), calc(5mm * var(--paper-scale)));
+  line-height: 1;
+}
+
+.poster[data-style='swiss'] .year-grid--landscape .year-grid__label--month::before {
+  content: attr(data-month);
+  font-size: 2.2em;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+/* The weekday in a day is a small caps tag, so the grid reads as a table of dates. */
+.poster[data-style='swiss'] .year-grid__weekday {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* The corner word ("Datum", "Date") sits over the narrow numeral column: tight tracking keeps it inside at bold weight. */
+.poster[data-style='swiss'] .year-grid__corner {
+  letter-spacing: -0.02em;
+}
+
+.poster[data-style='swiss'] .day-fill--holiday::before {
+  content: none;
+}
+
+.poster[data-style='swiss'] .day-marks__label--holiday {
+  color: var(--color-paper);
+  background: var(--holiday-ink);
+}
+
+.poster[data-style='swiss'] .legend__swatch--holiday {
+  border-radius: 0;
+}

@@ -115,14 +115,14 @@ describe('exportPng', () => {
       return document.createElement('canvas');
     });
     const doc = createDefaultDocument(2026);
-    doc.theme = { ...doc.theme, title: { style: 'serif', align: 'left' } };
+    doc.theme = { ...doc.theme, title: { style: 'editorial', align: 'left' } };
     try {
       await exportPng(doc, { w: 1920, h: 1080 }, '2026-06-01');
     } finally {
       Reflect.deleteProperty(document, 'fonts');
     }
-    // Every face of the Serif style (title 600, labels 400, italic month names) is requested before the capture.
-    expect(fonts.load).toHaveBeenCalledWith(expect.stringContaining('600 16px'));
+    // Every face of the Editorial style (italic 300 title, labels 400, italic month names) is requested before the capture.
+    expect(fonts.load).toHaveBeenCalledWith(expect.stringContaining('italic 300 16px'));
     expect(fonts.load).toHaveBeenCalledWith(expect.stringMatching(/^italic 400 16px 'Fraunces'/));
     expect(order.slice(-2)).toEqual(['ready', 'capture']);
     expect(order.slice(0, -2).length).toBeGreaterThan(1);

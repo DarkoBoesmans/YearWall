@@ -1,12 +1,12 @@
 import type { IsoDate } from '../core/dates';
 import { clampCells, cropMarkGapMm, fitCells, pageSize, paperScale, sheetSize, type SizeMm } from '../core/paper';
-import { headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, periodLineMm, titleLines, titleSizeMm } from '../core/title';
+import { accentCapMm, headerHeightMm, monthPeriodWidthMm, periodLabelWidthMm, periodLineMm, titleLines, titleSizeMm } from '../core/title';
 import { buildMarks, type DayMark } from '../core/marks';
 import type { CalendarDocument } from '../model/document';
 import { periodMonths, periodTitle } from '../core/period';
 import { blockArea, blockMetrics } from '../core/blocks';
 import { dayScaleOf, themeVars, titleScaleOf } from '../themes/theme';
-import { monthLabelScaleOf, styleData, styleVars, titleCharEm } from '../themes/styles';
+import { monthLabelScaleOf, styleData, styleGutterOf, styleVars, titleBoostOf, titleCharEm } from '../themes/styles';
 import { renderBlocks } from './blocks';
 import { renderCropMarks } from './crop-marks';
 import { monthsGridLabels, railNeedMm, readFloorOf, weekGridLabels } from './labels';
@@ -73,24 +73,45 @@ function chromeOf(doc: CalendarDocument, headerMm: number) {
 /**
  * Title size (mm), the width it is fitted to (mm) and the header height (mm) for a document, all from the title block.
  * Left: the period label or month numeral sits beside the title and keeps its own width. Centred: the title takes the
- * full width and the period moves to its own line under the subtitle.
+ * full width and the period moves to its own line under the subtitle. `boosted` false sizes the title on the standard
+ * steps, without the style's boost (the block area is shared out from that header).
  */
-export function headerOf(doc: CalendarDocument): { titleMm: number; titleWidthMm: number; headerMm: number } {
+export function headerOf(doc: CalendarDocument, boosted = true): { titleMm: number; titleWidthMm: number; headerMm: number } {
   const { paper, orientation, marginMm, period } = doc.poster;
   const scale = paperScale(paper, orientation);
   const titleScale = titleScaleOf(doc.theme);
   const { style } = doc.theme.title;
+  const boost = boosted ? titleBoostOf(style) : 1;
   const charEm = titleCharEm(style, doc.title);
   const centred = doc.theme.title.align === 'center';
   const label = periodTitle(period, doc.locale);
   const labelEm = titleCharEm(style, label);
   const reserved =
-    centred || period.kind === 'year' ? 0 : period.kind === 'month' ? monthPeriodWidthMm(label, scale, titleScale, labelEm) : periodLabelWidthMm(label, scale, labelEm);
+    centred || period.kind === 'year' ? 0 : period.kind === 'month' ? monthPeriodWidthMm(label, scale, titleScale * boost, labelEm) : periodLabelWidthMm(label, scale, labelEm);
   const titleWidthMm = pageSize(paper, orientation).widthMm - 2 * marginMm - reserved;
-  const titleMm = titleSizeMm(doc.title.length, titleWidthMm, scale, titleScale, charEm);
+  const titleMm = titleSizeMm(doc.title.length, titleWidthMm, scale, titleScale, charEm, boost, accentCapMm(doc.title, marginMm));
   const lines = titleLines(doc.title.length, titleMm, titleWidthMm, charEm);
   const periodMm = centred ? periodLineMm(period.kind, titleMm, scale) : 0;
   return { titleMm, titleWidthMm, headerMm: headerHeightMm(titleMm, lines, scale, doc.subtitle !== '', periodMm) };
+}
+
+/** Space between cells (mm): the layout's gutter, or the style's own (a tile wall) when that is wider. */
+export function gutterOf(doc: CalendarDocument): number {
+  const { paper, orientation } = doc.poster;
+  const styleGutter = styleGutterOf(doc.theme.title.style) * paperScale(paper, orientation);
+  return tenth(Math.max(doc.layout.gutterMm, styleGutter));
+}
+
+/** The free width beside a title (title sizes and share of the title width) that counts as room for a style's extras. */
+const TITLE_ROOM_TITLES = 3.6;
+const TITLE_ROOM_SHARE = 0.4;
+
+/** Width (mm) left beside a one-line title in the header, by the same estimate the title fit uses; 0 for two lines. */
+function titleRoomMm(doc: CalendarDocument, titleMm: number): number {
+  const { titleWidthMm } = headerOf(doc);
+  const charEm = titleCharEm(doc.theme.title.style, doc.title);
+  if (titleLines(doc.title.length, titleMm, titleWidthMm, charEm) > 1) return 0;
+  return titleWidthMm - doc.title.length * titleMm * charEm;
 }
 
 function usesWeeks(doc: CalendarDocument): boolean {
@@ -111,7 +132,9 @@ const TARGET_ASPECT = 1.2;
 function reservedMm(doc: CalendarDocument): { reservedWidthMm: number; reservedHeightMm: number } {
   const { paper, orientation, marginMm } = doc.poster;
   const scale = paperScale(paper, orientation);
-  const area = blockArea(doc.layout.blocks, pageSize(paper, orientation), marginMm, headerOf(doc).headerMm, scale, readFloorOf(doc, scale));
+  // Blocks keep the share they had under a standard title: a style's giant title takes its room from the grid, never
+  // from the writing space in the blocks.
+  const area = blockArea(doc.layout.blocks, pageSize(paper, orientation), marginMm, headerOf(doc, false).headerMm, scale, readFloorOf(doc, scale));
   return { reservedWidthMm: area.widthMm, reservedHeightMm: area.heightMm };
 }
 
@@ -126,7 +149,7 @@ function fitWeekCell(doc: CalendarDocument, segments: WeekGrid[]): SizeMm {
     marginMm,
     columns,
     rows,
-    gutterMm: doc.layout.gutterMm,
+    gutterMm: gutterOf(doc),
     ...chrome,
     ...reservedMm(doc),
     labelColumnMm: portrait ? chrome.labelColumnMm * segments.length : chrome.labelColumnMm,
@@ -174,7 +197,7 @@ export function fittedCell(doc: CalendarDocument): SizeMm {
     marginMm,
     columns,
     rows,
-    gutterMm: doc.layout.gutterMm,
+    gutterMm: gutterOf(doc),
     ...chromeOf(doc, headerOf(doc).headerMm),
     ...reservedMm(doc),
   });
@@ -206,7 +229,7 @@ export function renderPoster(
     '--cell-w': `${cell.widthMm}mm`,
     '--cell-h': `${cell.heightMm}mm`,
     '--margin': `${marginMm}mm`,
-    '--gutter': `${doc.layout.gutterMm}mm`,
+    '--gutter': `${gutterOf(doc)}mm`,
     '--paper-scale': String(Math.round(scale * 1000) / 1000),
     '--read-floor': `${readFloorOf(doc, scale)}mm`,
     '--title-size': `${titleMm}mm`,
@@ -224,6 +247,11 @@ export function renderPoster(
   // The sheet style (themes/styles.ts): data-style, data-head and data-block-head for components/_sheet-style.css.
   Object.assign(poster.dataset, styleData(doc.theme.title.style));
   if (doc.theme.title.align === 'center') poster.classList.add('poster--title-center');
+  else if (titleRoomMm(doc, titleMm) >= Math.max(TITLE_ROOM_TITLES * titleMm, TITLE_ROOM_SHARE * headerOf(doc).titleWidthMm)) {
+    // A short title leaves the right of the header free: a sheet style may set something there (Swiss its subtitle,
+    // Pop its shapes) without ever crowding a long title.
+    poster.classList.add('poster--title-room');
+  }
   // Colour per month on a month sheet: the sheet itself is the month colour, so the cells don't repeat it.
   const month = sheetMonth(doc);
   if (month !== undefined) applyMonthSheet(poster, month);
@@ -241,6 +269,7 @@ export function renderPoster(
 
   const { period } = doc.poster;
   if (period.kind === 'month') {
+    poster.style.setProperty('--period-month', `var(--month-${period.index})`);
     const block = el('p', 'poster__period poster__period--month');
     block.append(el('span', 'poster__period-number', String(period.index).padStart(2, '0')), el('span', 'poster__period-name', periodTitle(period, doc.locale)));
     header.append(block);

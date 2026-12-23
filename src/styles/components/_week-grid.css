@@ -102,6 +102,7 @@
   z-index: 1;
   font-family: var(--font-numeral);
   font-weight: var(--numeral-weight);
+  font-style: var(--numeral-style, normal);
   font-variant-numeric: tabular-nums;
   font-size: clamp(var(--read-floor, 2.2mm), calc(min(var(--cell-w), var(--cell-h)) * var(--numeral-size) * var(--day-scale)), max(var(--read-floor, 2.2mm), calc(14mm * var(--day-scale))));
   line-height: 1;

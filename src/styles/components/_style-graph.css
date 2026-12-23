@@ -1,0 +1,129 @@
+/* Graph (themes/styles.ts): an engineering pad. _dshott's strictly aligned grid and the burgundy calendar's little
+   corner triangles. The grid lines are the accent, every day is graph paper (a faint accent square grid that guides
+   the marker), labels are spaced technical caps, each month carries its number as a coordinate, the year is drawn in
+   outline, and two registration marks sit in the margin.
+   Public holidays: a solid ink corner flag (a triangle in the top right) and the name in technical caps on paper.
+   The legend swatch is the same flag. */
+.poster[data-style='graph'] {
+  --color-line: color-mix(in srgb, var(--color-accent) var(--line-ink), transparent);
+  --graph-line: color-mix(in srgb, var(--color-accent) 26%, transparent);
+  --graph-pitch: max(1.5mm, calc(4mm * var(--paper-scale)));
+  --holiday-hue: var(--color-ink);
+  --holiday-tint: 0%;
+  --holiday-weight: 500;
+}
+
+/* The year in outline: the stroke is the ink, the letters the paper. */
+.poster[data-style='graph'] .poster__title {
+  color: transparent;
+  -webkit-text-stroke: max(0.25mm, calc(0.7mm * var(--paper-scale))) var(--color-ink);
+}
+
+.poster[data-style='graph'] .poster__subtitle {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+/* Graph paper in every day: the background colour stays the paper (or the month or weekend ground). */
+.poster[data-style='graph'] :is(.year-grid__cell, .week-grid__cell):not(.year-grid__cell--empty, .week-grid__cell--outside) {
+  background-image:
+    linear-gradient(to right, var(--graph-line) 0 max(0.1mm, calc(0.15mm * var(--paper-scale))), transparent 0),
+    linear-gradient(to bottom, var(--graph-line) 0 max(0.1mm, calc(0.15mm * var(--paper-scale))), transparent 0);
+  background-size: var(--graph-pitch) var(--graph-pitch);
+  background-position: calc(var(--graph-pitch) / 2) calc(var(--graph-pitch) / 2);
+}
+
+.poster[data-style='graph'] .year-grid__cell--week-end {
+  --week-line-color: var(--color-accent);
+}
+
+.poster[data-style='graph'] .week-grid {
+  --line-month: max(0.35mm, calc(0.8mm * var(--paper-scale)));
+}
+
+.poster[data-style='graph'] .week-grid__cell {
+  box-shadow:
+    inset 0 var(--edge-top, 0) 0 0 var(--color-accent),
+    inset var(--edge-left, 0) 0 0 0 var(--color-accent);
+}
+
+/* Coordinates: the month's number, small and in the accent, in the month label's top left corner (months grid; the
+   week rails keep their width for the name). */
+.poster[data-style='graph'] .year-grid__label--month {
+  position: relative;
+}
+
+.poster[data-style='graph'] .year-grid__label--month::before {
+  content: attr(data-month);
+  position: absolute;
+  top: calc(1mm * var(--paper-scale));
+  left: calc(1.2mm * var(--paper-scale));
+  font-size: max(2.2mm, 0.5em);
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+}
+
+.poster[data-style='graph'] .week-grid__label {
+  color: var(--color-ink);
+}
+
+/* The date axis reads as the pad's printed scale: numerals in the accent. */
+.poster[data-style='graph'] .year-grid__label--date {
+  color: var(--color-accent);
+}
+
+.poster[data-style='graph'] .year-grid__weekday {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* Registration marks in the margin, top right and bottom left: a ring and a cross, in the ink. */
+.poster[data-style='graph'] .poster__trim::before,
+.poster[data-style='graph'] .poster__trim::after {
+  --reg: min(calc(7mm * var(--paper-scale)), calc(var(--margin) * 0.7));
+  content: '';
+  position: absolute;
+  width: var(--reg);
+  height: var(--reg);
+  background:
+    linear-gradient(var(--color-ink), var(--color-ink)) center / 100% max(0.1mm, calc(0.25mm * var(--paper-scale))) no-repeat,
+    linear-gradient(var(--color-ink), var(--color-ink)) center / max(0.1mm, calc(0.25mm * var(--paper-scale))) 100% no-repeat,
+    radial-gradient(circle, transparent 0 calc(var(--reg) * 0.26), var(--color-ink) calc(var(--reg) * 0.26) calc(var(--reg) * 0.26 + max(0.1mm, calc(0.25mm * var(--paper-scale)))), transparent 0);
+  pointer-events: none;
+}
+
+.poster[data-style='graph'] .poster__trim::before {
+  top: calc((var(--margin) - var(--reg)) / 2);
+  right: calc((var(--margin) - var(--reg)) / 2);
+}
+
+.poster[data-style='graph'] .poster__trim::after {
+  bottom: calc((var(--margin) - var(--reg)) / 2);
+  left: calc((var(--margin) - var(--reg)) / 2);
+}
+
+/* Holidays: the corner flag. */
+.poster[data-style='graph'] .day-fill--holiday::before {
+  top: 0;
+  right: 0;
+  width: calc(var(--holiday-glyph) * 1.5);
+  height: calc(var(--holiday-glyph) * 1.5);
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.poster[data-style='graph'] .day-marks__label--holiday {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.poster[data-style='graph'] .legend__swatch--holiday {
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.poster[data-style='graph'] .block__title {
+  border-bottom-color: var(--color-accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}

@@ -1,6 +1,6 @@
 import { SOFA_CAP_MM, TYPE_FLOOR_MM } from '../core/legibility';
 import type { SizeMm } from '../core/paper';
-import { capRatioOf, TITLE_STYLE_IDS } from '../themes/styles';
+import { capRatioOf, DEFAULT_STYLE, TITLE_STYLE_IDS } from '../themes/styles';
 
 export { SOFA_CAP_MM, TYPE_FLOOR_MM };
 
@@ -152,7 +152,7 @@ export function measurePoster(poster: HTMLElement): PosterMetrics {
   };
   // The pitch the renderer set (exact mm); without blocks there is none.
   const pitch = parseFloat(poster.querySelector<HTMLElement>('.poster__blocks')?.closest<HTMLElement>('.poster__body')?.style.getPropertyValue('--block-pitch') ?? '');
-  const style = TITLE_STYLE_IDS.find((id) => id === poster.dataset['style']) ?? 'classic';
+  const style = TITLE_STYLE_IDS.find((id) => id === poster.dataset['style']) ?? DEFAULT_STYLE;
   return {
     cellMm: {
       widthMm: parseFloat(poster.style.getPropertyValue('--cell-w')) || 0,

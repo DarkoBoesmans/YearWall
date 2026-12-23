@@ -24,30 +24,30 @@ describe('label column and row follow the style\'s month label scale', () => {
     expect(chromeMm(1, 10, 1.6).labelRowMm).toBe(row.labelRowMm);
   });
 
-  const track = (style: 'classic' | 'light' | 'condensed', over: Partial<typeof doc.poster>, grid: 'months' | 'weeks' = 'months') => {
+  const track = (style: 'swiss' | 'graph' | 'pop', over: Partial<typeof doc.poster>, grid: 'months' | 'weeks' = 'months') => {
     const d = { ...doc, poster: { ...doc.poster, ...over }, layout: { ...doc.layout, grid }, theme: { preset: 'paper' as const, overrides: {}, monthColors: false, title: { style, align: 'left' as const } } };
     const poster = renderPoster(d, '2027-03-04');
     return { col: parseFloat(poster.style.getPropertyValue('--label-col-w')), row: parseFloat(poster.style.getPropertyValue('--label-row-h')) };
   };
 
   it('months landscape: the column grows 1.6x, the row does not', () => {
-    const [paper, ochre] = [track('classic', { orientation: 'landscape' }), track('light', { orientation: 'landscape' })];
+    const [paper, ochre] = [track('graph', { orientation: 'landscape' }), track('pop', { orientation: 'landscape' })];
     expect(ochre.col / paper.col).toBeCloseTo(1.6, 1);
     expect(ochre.row).toBe(paper.row);
   });
 
   it('months portrait: the row grows, the column does not (only the corner word sizes it)', () => {
-    const [paper, ochre] = [track('classic', { orientation: 'portrait' }), track('light', { orientation: 'portrait' })];
+    const [paper, ochre] = [track('graph', { orientation: 'portrait' }), track('pop', { orientation: 'portrait' })];
     expect(ochre.row / paper.row).toBeCloseTo(1.6, 1);
     expect(ochre.col).toBeLessThanOrEqual(paper.col);
-    expect(paper.col).toBeLessThan(23);
+    expect(paper.col).toBeLessThan(24); // only "DATE" sizes it (Graph spaced caps)
   });
 
   it('weeks: landscape grows the label row (month names above the columns), portrait the rail', () => {
-    const [pl, ol] = [track('classic', { orientation: 'landscape' }, 'weeks'), track('condensed', { orientation: 'landscape' }, 'weeks')];
+    const [pl, ol] = [track('graph', { orientation: 'landscape' }, 'weeks'), track('pop', { orientation: 'landscape' }, 'weeks')];
     expect(ol.row / pl.row).toBeCloseTo(1.6, 1);
     expect(ol.col).toBe(pl.col);
-    const [pp, op] = [track('classic', { orientation: 'portrait' }, 'weeks'), track('condensed', { orientation: 'portrait' }, 'weeks')];
+    const [pp, op] = [track('graph', { orientation: 'portrait' }, 'weeks'), track('pop', { orientation: 'portrait' }, 'weeks')];
     expect(op.col / pp.col).toBeCloseTo(1.6, 1);
     expect(op.row).toBe(pp.row);
   });
@@ -126,7 +126,7 @@ describe('renderPoster', () => {
     const size = (d: typeof doc) =>
       renderPoster(d, '2027-03-04').style.getPropertyValue('--title-size');
     const long = { ...doc, title: 'W'.repeat(120) };
-    expect(size(doc)).toBe('20mm');
+    expect(size(doc)).toBe('80mm'); // a short title takes the style's boosted step (Swiss: 20 mm x 4)
     expect(size(long)).toBe('14mm');
     expect(size({ ...long, poster: { ...long.poster, orientation: 'portrait' } })).toBe('10mm');
   });
@@ -163,9 +163,9 @@ describe('renderPoster', () => {
         columns: 12,
         rows: 31,
         gutterMm: 0,
-        // The date column holds the "DATE" corner at the A1 reading floor (5.82 mm Classic caps): 22.4 mm, not 20.
-        labelColumnMm: 22.4,
-        labelRowMm: 8,
+        // The date column holds the "DATE" corner at the A1 reading floor (5.82 mm Swiss bold caps): 22.2 mm, not 20.
+        labelColumnMm: 22.2,
+        labelRowMm: 10, // 8 mm x the Swiss month scale (1.25): the month names sit in the label row
         reservedWidthMm: 156.6, // default blocks: right, medium: (594 - 30) x 0.26 + 10 gap
       });
     };
@@ -301,7 +301,7 @@ describe('renderPoster layouts', () => {
   });
 
   describe('colour per month', () => {
-    const coloured = { ...doc, theme: { ...doc.theme, preset: 'paper' as const, monthColors: true, title: { style: 'classic' as const, align: 'left' as const } } };
+    const coloured = { ...doc, theme: { ...doc.theme, preset: 'paper' as const, monthColors: true, title: { style: 'swiss' as const, align: 'left' as const } } };
     const march = { ...coloured, poster: { ...coloured.poster, period: { kind: 'month' as const, index: 3 } } };
 
     it('a month sheet takes its month colour as the whole sheet ground', () => {
@@ -339,7 +339,7 @@ describe('renderPoster layouts', () => {
       expect(sheetPaper(march)).toBe(PRESETS.paper.months[2]);
       expect(sheetPaper(march)).toBe(themeVars(march.theme)['--month-3']);
       expect(sheetPaper(coloured)).toBe(PRESETS.paper.vars['--color-paper']);
-      expect(sheetPaper({ ...march, theme: { ...march.theme, monthColors: false, title: { style: 'classic' as const, align: 'left' as const } } })).toBe(PRESETS.paper.vars['--color-paper']);
+      expect(sheetPaper({ ...march, theme: { ...march.theme, monthColors: false, title: { style: 'swiss' as const, align: 'left' as const } } })).toBe(PRESETS.paper.vars['--color-paper']);
     });
   });
 
@@ -369,10 +369,11 @@ describe('renderPoster paper scale', () => {
 
   it('derives the header from the title block and floors the chrome on A4', () => {
     const a1 = on('A1');
-    expect([mm(a1, '--header-h'), mm(a1, '--label-col-w'), mm(a1, '--label-row-h')]).toEqual([33.2, 20, 8]); // 20 + 7.2 + 6
+    // 80 (20 mm x the Swiss boost 4) + 7.2 + 6; the month rail 20 mm x the Swiss month scale 1.25
+    expect([mm(a1, '--header-h'), mm(a1, '--label-col-w'), mm(a1, '--label-row-h')]).toEqual([93.2, 25, 8]);
     const a4 = on('A4');
-    expect(mm(a4, '--header-h')).toBe(13.9); // 8 + 2.4 x 1.2 + 3
-    expect(mm(a4, '--label-col-w')).toBe(7.1);
+    expect(mm(a4, '--header-h')).toBe(37.9); // 8 x 4 + 2.4 x 1.2 + 3
+    expect(mm(a4, '--label-col-w')).toBe(8.8);
     expect(mm(a4, '--label-row-h')).toBe(4);
   });
 
@@ -434,8 +435,8 @@ describe('renderPoster theme', () => {
 });
 
 describe('renderPoster month colours', () => {
-  const on = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, theme: { ...doc.theme, monthColors: true, title: { style: 'classic' as const, align: 'left' as const } } };
-  const off = { ...on, theme: { ...on.theme, monthColors: false, title: { style: 'classic' as const, align: 'left' as const } } };
+  const on = { ...doc, layout: { ...doc.layout, grid: 'weeks' as const }, theme: { ...doc.theme, monthColors: true, title: { style: 'swiss' as const, align: 'left' as const } } };
+  const off = { ...on, theme: { ...on.theme, monthColors: false, title: { style: 'swiss' as const, align: 'left' as const } } };
 
   it('has no header band: the header carries no background of its own', () => {
     const poster = renderPoster(on, '2027-03-04');
@@ -455,7 +456,7 @@ describe('renderPoster month colours', () => {
   });
 
   it('month rows: the cells and the month label take the month; the day labels stay on paper', () => {
-    const rows = { ...doc, theme: { ...doc.theme, monthColors: true, title: { style: 'classic' as const, align: 'left' as const } } };
+    const rows = { ...doc, theme: { ...doc.theme, monthColors: true, title: { style: 'swiss' as const, align: 'left' as const } } };
     const poster = renderPoster(rows, '2027-03-04');
     expect(poster.querySelector<HTMLElement>('.year-grid__cell[data-date="2027-02-10"]')?.style.getPropertyValue('--ground')).toBe('var(--month-2)');
     const label = [...poster.querySelectorAll<HTMLElement>('.year-grid__label--row')][1];
@@ -472,7 +473,7 @@ describe('renderPoster month colours', () => {
 });
 
 describe('title styles and placement', () => {
-  const styled = (style: 'classic' | 'condensed' | 'light' | 'serif' | 'rounded', align: 'left' | 'center', poster: Partial<typeof doc.poster> = {}) => ({
+  const styled = (style: 'swiss' | 'pop' | 'graph' | 'editorial' | 'tiles', align: 'left' | 'center', poster: Partial<typeof doc.poster> = {}) => ({
     ...doc,
     poster: { ...doc.poster, ...poster },
     theme: { ...doc.theme, title: { style, align } },
@@ -481,18 +482,18 @@ describe('title styles and placement', () => {
   const march = { period: { kind: 'month' as const, index: 3 } };
 
   it('marks the poster with the style and the centred placement', () => {
-    const poster = renderPoster(styled('condensed', 'center'), '2027-03-04');
-    expect(poster.dataset['style']).toBe('condensed');
-    expect(poster.dataset['head']).toBe('rule');
-    expect(poster.dataset['blockHead']).toBe('rule');
+    const poster = renderPoster(styled('pop', 'center'), '2027-03-04');
+    expect(poster.dataset['style']).toBe('pop');
+    expect(poster.dataset['head']).toBe('none');
+    expect(poster.dataset['blockHead']).toBe('accent');
     expect(poster.classList.contains('poster--title-center')).toBe(true);
     expect(poster.style.getPropertyValue('--font-title')).toMatch(/^'Oswald'/);
     expect(poster.style.getPropertyValue('--font-label')).toMatch(/^'Oswald'/);
     expect(poster.style.getPropertyValue('--title-transform')).toBe('uppercase');
-    expect(poster.style.getPropertyValue('--frame-base')).toBe('1.2mm');
-    const left = renderPoster(styled('classic', 'left'), '2027-03-04');
-    expect(left.dataset['style']).toBe('classic');
-    expect(left.dataset['head']).toBe('tint');
+    expect(poster.style.getPropertyValue('--frame-base')).toBe('0mm');
+    const left = renderPoster(styled('swiss', 'left'), '2027-03-04');
+    expect(left.dataset['style']).toBe('swiss');
+    expect(left.dataset['head']).toBe('accent');
     expect(left.classList.contains('poster--title-center')).toBe(false);
     expect(left.style.getPropertyValue('--font-title')).toMatch(/Helvetica/);
     expect(left.style.getPropertyValue('--frame-base')).toBe('0mm');
@@ -500,43 +501,44 @@ describe('title styles and placement', () => {
 
   it('reserves no side width when centred: the title gets the full width', () => {
     const full = pageSize(doc.poster.paper, doc.poster.orientation).widthMm - 2 * doc.poster.marginMm;
-    expect(headerOf(styled('classic', 'center', quarter)).titleWidthMm).toBe(full);
-    expect(headerOf(styled('classic', 'center', march)).titleWidthMm).toBe(full);
-    expect(headerOf(styled('classic', 'left', quarter)).titleWidthMm).toBeLessThan(full);
-    expect(headerOf(styled('classic', 'left', march)).titleWidthMm).toBeLessThan(full);
+    expect(headerOf(styled('swiss', 'center', quarter)).titleWidthMm).toBe(full);
+    expect(headerOf(styled('swiss', 'center', march)).titleWidthMm).toBe(full);
+    expect(headerOf(styled('swiss', 'left', quarter)).titleWidthMm).toBeLessThan(full);
+    expect(headerOf(styled('swiss', 'left', march)).titleWidthMm).toBeLessThan(full);
   });
 
   it('grows the header by one period line when centred with a label, not for a year', () => {
     const scale = paperScale(doc.poster.paper, doc.poster.orientation);
-    const left = headerOf(styled('classic', 'left', quarter));
-    const centred = headerOf(styled('classic', 'center', quarter));
+    const left = headerOf(styled('swiss', 'left', quarter));
+    const centred = headerOf(styled('swiss', 'center', quarter));
     expect(centred.titleMm).toBe(left.titleMm);
     expect(centred.headerMm).toBeCloseTo(left.headerMm + Math.max(9, 26 * scale) + 2 * scale, 1);
-    const month = headerOf(styled('classic', 'center', march));
-    expect(month.headerMm).toBeCloseTo(headerOf(styled('classic', 'left', march)).headerMm + month.titleMm + 2 * scale, 1);
-    expect(headerOf(styled('classic', 'center')).headerMm).toBe(headerOf(styled('classic', 'left')).headerMm);
+    const month = headerOf(styled('swiss', 'center', march));
+    expect(month.headerMm).toBeCloseTo(headerOf(styled('swiss', 'left', march)).headerMm + month.titleMm + 2 * scale, 1);
+    expect(headerOf(styled('swiss', 'center')).headerMm).toBe(headerOf(styled('swiss', 'left')).headerMm);
   });
 
   it('puts the period label after the headline, inside the header', () => {
-    const header = renderPoster(styled('serif', 'center', quarter), '2027-03-04').querySelector('.poster__header');
+    const header = renderPoster(styled('editorial', 'center', quarter), '2027-03-04').querySelector('.poster__header');
     expect([...(header?.children ?? [])].map((n) => n.className)).toEqual(['poster__headline', 'poster__period']);
   });
 
   it('fits the title with the style width factor', () => {
     const title = 'A'.repeat(110);
-    expect(headerOf({ ...styled('condensed', 'left'), title }).titleMm).toBeGreaterThan(headerOf({ ...styled('rounded', 'left'), title }).titleMm);
-    const a4 = { ...styled('rounded', 'left', { paper: 'A4', orientation: 'portrait' }), title: 'A'.repeat(30) };
+    expect(headerOf({ ...styled('pop', 'left'), title }).titleMm).toBeGreaterThan(headerOf({ ...styled('tiles', 'left'), title }).titleMm);
+    const a4 = { ...styled('tiles', 'left', { paper: 'A4', orientation: 'portrait' }), title: 'A'.repeat(30) };
     const { titleMm, titleWidthMm } = headerOf(a4);
     expect(30 * titleMm * 0.75).toBeLessThanOrEqual(2 * titleWidthMm);
   });
 
   it('counts an all-caps Serif title at the capitals width: 60 capitals on an A1 month sheet take two lines', () => {
-    const caps = { ...styled('serif', 'center', march), title: 'A'.repeat(60) };
+    const caps = { ...styled('editorial', 'center', march), title: 'A'.repeat(60) };
     const mixed = { ...caps, title: 'a'.repeat(60) };
     const scale = paperScale(doc.poster.paper, doc.poster.orientation);
     const { titleMm, titleWidthMm, headerMm } = headerOf(caps);
     expect(60 * titleMm * 0.72).toBeGreaterThan(titleWidthMm); // two lines at the capitals width
     expect(headerMm).toBeCloseTo(2 * titleMm + Math.max(2.4, 6 * scale) * 1.2 + titleMm + 2 * scale + Math.max(3, 6 * scale), 1);
-    expect(headerOf(mixed).headerMm).toBeLessThan(headerMm);
+    // Mixed case is narrower, so it fits a bigger (boosted) step.
+    expect(headerOf(mixed).titleMm).toBeGreaterThan(titleMm);
   });
 });

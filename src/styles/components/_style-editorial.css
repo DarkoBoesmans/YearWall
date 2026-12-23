@@ -1,0 +1,110 @@
+/* Editorial (themes/styles.ts): scorpiorisingmedia. A giant light italic serif year, an open grid ruled only across
+   (a hairline under every month row or week) with a hairline at each week's end, italic month names, spaced caps
+   labels, lots of paper. The day lines that are left out are left out on purpose: the weekday in each day and the
+   week line carry the columns (scripts/check-print.mjs checks the open edges).
+   Public holidays: a big serif asterisk in the accent, top right, and the name in italic, on a breath of the accent.
+   The legend swatch is the same asterisk. */
+.poster[data-style='editorial'] {
+  --holiday-hue: var(--color-accent);
+  --holiday-tint: 7%;
+  --holiday-weight: 400;
+}
+
+.poster[data-style='editorial'] .poster__subtitle {
+  font-style: italic;
+}
+
+.poster[data-style='editorial'] .poster__period {
+  font-weight: 300;
+  font-style: italic;
+}
+
+/* Open grid: only the rules across. Months grid (landscape): days drop their side lines; the week line stays as a
+   hairline in full ink. */
+.poster[data-style='editorial'] .year-grid--landscape :is(.year-grid__cell, .year-grid__label--date, .year-grid__corner):not(.year-grid__cell--week-end) {
+  border-right-width: 0;
+}
+
+.poster[data-style='editorial'] .year-grid--landscape .year-grid__cell--outer-left {
+  border-left-width: 0;
+}
+
+.poster[data-style='editorial'] .year-grid--portrait :is(.year-grid__cell, .year-grid__label--date, .year-grid__corner):not(.year-grid__cell--week-end) {
+  border-bottom-width: 0;
+}
+
+.poster[data-style='editorial'] .year-grid--portrait .year-grid__cell--outer-top {
+  border-top-width: 0;
+}
+
+.poster[data-style='editorial'] .year-grid__cell--week-end {
+  --week-line: var(--line-width);
+  --week-line-color: var(--color-ink);
+}
+
+/* Week grids: rules between the weeks only (portrait: under each row; landscape: after each column). */
+.poster[data-style='editorial'] .week-grid--portrait :is(.week-grid__cell, .week-grid__label) {
+  border-right-width: 0;
+}
+
+.poster[data-style='editorial'] .week-grid--portrait .week-grid__cell--outer-left {
+  border-left-width: 0;
+}
+
+.poster[data-style='editorial'] .week-grid--landscape :is(.week-grid__cell, .week-grid__label) {
+  border-bottom-width: 0;
+}
+
+.poster[data-style='editorial'] .week-grid--landscape .week-grid__cell--outer-top {
+  border-top-width: 0;
+}
+
+/* Month names hang left in big italics; the weekday in a day is a spaced small cap. */
+.poster[data-style='editorial'] .year-grid__label--month.year-grid__label--row {
+  align-items: flex-start;
+  padding-top: calc(1.5mm * var(--paper-scale));
+  padding-left: 0;
+}
+
+.poster[data-style='editorial'] .year-grid__weekday {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* Holidays: the asterisk. */
+.poster[data-style='editorial'] .day-fill--holiday::before {
+  content: '*';
+  top: calc(var(--holiday-glyph) * -0.05);
+  right: calc(var(--holiday-glyph) * 0.15);
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: calc(var(--holiday-glyph) * 1.6);
+  line-height: 1;
+  color: var(--holiday-ink);
+  background: none;
+}
+
+.poster[data-style='editorial'] .day-marks__label--holiday {
+  font-family: var(--font-title);
+  font-style: italic;
+  color: var(--holiday-ink);
+}
+
+.poster[data-style='editorial'] .legend__swatch--holiday {
+  display: grid;
+  place-items: center;
+  border-radius: 0;
+  background: none;
+}
+
+.poster[data-style='editorial'] .legend__swatch--holiday::after {
+  content: '*';
+  font-family: var(--font-title);
+  font-size: calc(var(--block-pitch) * 0.7);
+  line-height: 1;
+  transform: translateY(18%);
+  color: var(--holiday-ink);
+}

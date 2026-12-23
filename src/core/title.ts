@@ -10,15 +10,31 @@ const FILL = 0.9;
 
 /**
  * Final title size (mm): the largest step that, times `titleScale`, still fits `length` characters of `charEm` in two
- * lines of `textWidthMm`. Steps scale with `scale`, never below 8 mm before the multiplier.
+ * lines of `textWidthMm`. Steps scale with `scale`, never below 8 mm before the multiplier. A sheet style's `boost`
+ * adds the same steps times the boost on top, so a short title ("2027") is set huge and a long one falls back to the
+ * standard steps. `capMm` caps the boosted steps (never the standard ones), so a title with accented capitals keeps its
+ * accents inside the top margin (see accentCapMm).
  */
-export function titleSizeMm(length: number, textWidthMm: number, scale = 1, titleScale = 1, charEm = CHAR_EM): number {
-  const sizes = SIZES_MM.map((size) => Math.max(MIN_TITLE_MM, Math.round(size * scale * 10) / 10));
+export function titleSizeMm(length: number, textWidthMm: number, scale = 1, titleScale = 1, charEm = CHAR_EM, boost = 1, capMm = Infinity): number {
+  const base = SIZES_MM.map((size) => Math.max(MIN_TITLE_MM, Math.round(size * scale * 10) / 10));
+  const boosted = base.map((size) => Math.round(Math.min(size * boost, Math.max(capMm, size)) * 10) / 10);
+  const sizes = [...new Set([...boosted, ...base])].sort((a, b) => b - a);
   const final = (size: number): number => Math.round(size * titleScale * 100) / 100;
   for (const size of sizes) {
     if (length * final(size) * charEm <= 2 * textWidthMm * FILL) return final(size);
   }
-  return final(sizes[sizes.length - 1] as number);
+  return final(base[base.length - 1] as number);
+}
+
+/** How far accents and rings over capitals (É, Å) reach above the cap height, in em: the bundled faces reach about 0.38. */
+const ACCENT_ROOM_EM = 0.4;
+
+/**
+ * The largest boosted title (mm) whose accents stay inside the top margin: the title's cap top sits on the margin, so a
+ * title with marks above its letters (É, Å, Ö) is boosted at most to margin / 0.4 em. Infinity when it has none.
+ */
+export function accentCapMm(title: string, marginMm: number): number {
+  return /\p{M}/u.test(title.normalize('NFD')) ? Math.round((marginMm / ACCENT_ROOM_EM) * 10) / 10 : Infinity;
 }
 
 /** Period label font size (mm); keep in step with `.poster__period` in components/_poster.css. */
