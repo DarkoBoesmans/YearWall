@@ -9,7 +9,11 @@ export interface ZoomHandlers {
 export interface ZoomControlsHandle {
   /** `active` is the pressed fit mode, if any; the All button shows only in the overview. */
   setPercent(percent: number, active: 'fit' | 'all' | null, overview: boolean): void;
+  /** Hides the mouse hint for good (the caller remembers that it was seen). */
+  hideHint(): void;
 }
+
+export const STAGE_HINT = 'Scroll to zoom · drag to move';
 
 interface ButtonOptions {
   label: string;
@@ -29,8 +33,9 @@ function button({ label, ariaLabel, title, onClick }: ButtonOptions): HTMLButton
   return b;
 }
 
-/** Appends the zoom toolbar as a direct child of the stage; poster re-renders never touch it. */
-export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers): ZoomControlsHandle {
+/** Appends the zoom toolbar as a direct child of the stage; poster re-renders never touch it.
+ *  `showHint` adds a quiet "scroll to zoom" line in front of the buttons until the first wheel or drag. */
+export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers, showHint = false): ZoomControlsHandle {
   const bar = document.createElement('div');
   bar.className = 'zoom-controls';
   bar.setAttribute('role', 'group');
@@ -46,7 +51,13 @@ export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers): Z
   all.setAttribute('aria-pressed', 'false');
   all.hidden = true;
 
+  const hint = document.createElement('span');
+  hint.className = 'zoom-controls__hint';
+  hint.textContent = STAGE_HINT;
+  hint.hidden = !showHint;
+
   bar.append(
+    hint,
     button({ label: '−', ariaLabel: 'Zoom out', onClick: handlers.zoomOut }),
     readout,
     button({ label: '+', ariaLabel: 'Zoom in', onClick: handlers.zoomIn }),
@@ -62,6 +73,9 @@ export function mountZoomControls(stage: HTMLElement, handlers: ZoomHandlers): Z
       fit.setAttribute('aria-pressed', String(active === 'fit'));
       all.hidden = !overview;
       all.setAttribute('aria-pressed', String(active === 'all'));
+    },
+    hideHint() {
+      hint.hidden = true;
     },
   };
 }

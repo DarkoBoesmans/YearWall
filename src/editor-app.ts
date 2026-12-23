@@ -1,5 +1,5 @@
 import { todayIso } from './core/dates';
-import { focalScroll, nextZoom, normalizeWheelDelta, parseZoomSetting, wheelZoom, type ZoomSetting } from './core/zoom';
+import { anchorScrollDelta, isTrackpadScroll, nextZoom, normalizeWheelDelta, panMargin, parseZoomSetting, wheelZoom, zoomBy, type ZoomSetting } from './core/zoom';
 import { mountEditor, type DocUpdate, type EditorHandle } from './editor/editor';
 import { startFirstVisitTour, startTour, TOUR_STEPS, type TourHandle, type TourOptions } from './editor/tour';
 import { applyPageRule, printPoster } from './export/print';
@@ -126,18 +126,44 @@ function stagePadding(): { x: number; y: number } {
  *  The bar sticks inside the stage's content box, so the stage padding is not free space. */
 function toolbarReserve(): number {
   const bar = stage.querySelector<HTMLElement>('.zoom-controls');
-  const buttonH = bar?.firstElementChild?.getBoundingClientRect().height ?? 0;
+  const buttonH = bar?.querySelector('.zoom-controls__button')?.getBoundingClientRect().height ?? 0;
   const offset = bar ? parseFloat(getComputedStyle(bar).bottom) || 0 : 0;
   return buttonH + 2 * offset;
 }
 
-const zoomControls = mountZoomControls(stage, {
-  zoomIn: () => setZoom(nextZoom(scale * 100, 1)),
-  zoomOut: () => setZoom(nextZoom(scale * 100, -1)),
-  fit: () => setZoom('fit'),
-  all: () => setZoom('all'),
-  actual: () => setZoom(100),
-});
+const HINT_KEY = 'yearwall:ui:stagehint';
+function hintSeen(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === 'seen';
+  } catch {
+    return false; // storage blocked: show it this visit
+  }
+}
+let hintShown = !hintSeen();
+
+const zoomControls = mountZoomControls(
+  stage,
+  {
+    zoomIn: () => setZoom(nextZoom(scale * 100, 1)),
+    zoomOut: () => setZoom(nextZoom(scale * 100, -1)),
+    fit: () => setZoom('fit'),
+    all: () => setZoom('all'),
+    actual: () => setZoom(100),
+  },
+  hintShown,
+);
+
+/** The first wheel or drag on the stage: the "scroll to zoom" hint has done its job. */
+function dismissHint(): void {
+  if (!hintShown) return;
+  hintShown = false;
+  zoomControls.hideHint();
+  try {
+    localStorage.setItem(HINT_KEY, 'seen');
+  } catch {
+    // shows again next visit
+  }
+}
 
 const paperReadout = mountPaperReadout(stage);
 
@@ -172,15 +198,25 @@ function applyZoom(keep: { left: number; top: number } = { left: stage.scrollLef
   unit.style.transformOrigin = 'top left';
   unit.style.transform = `scale(${scale})`;
   unit.style.setProperty('--stage-scale', String(scale)); // keeps the click-a-day mark 2px on screen
-  // Centre when smaller than the stage; margin 0 when larger, so the top-left stays reachable.
+  // Fit and All: centre when smaller than the stage; margin 0 when larger, so the top-left stays reachable.
   const spareX = Math.max(0, (availW - w * scale) / 2);
   const spareY = Math.max(0, (fitH - h * scale) / 2);
-  unit.style.marginLeft = `${spareX}px`;
-  unit.style.marginTop = `${spareY}px`;
-  unit.style.marginBottom = `${h * scale - h}px`;
-  unit.style.marginRight = `${w * scale - w}px`;
-  stage.classList.toggle('sheet-stage--pannable', w * scale > availW + 2 || h * scale > availH + 2);
-  if (isSet && mode === 'fit') {
+  // A set percent: free room all round (panMargin), so the sheet can be dragged and zoomed toward any point.
+  const numeric = typeof mode === 'number';
+  const mx = numeric ? panMargin(availW, w * scale) : spareX;
+  const my = numeric ? panMargin(availH, h * scale) : spareY;
+  const shift = { x: mx - unitMargin.x, y: my - unitMargin.y }; // a resize changes the room: the sheet stays put
+  unitMargin = { x: mx, y: my };
+  unit.style.marginLeft = `${mx}px`;
+  unit.style.marginTop = `${my}px`;
+  unit.style.marginBottom = `${h * scale - h + (numeric ? my : 0)}px`;
+  unit.style.marginRight = `${w * scale - w + (numeric ? mx : 0)}px`;
+  stage.classList.toggle('sheet-stage--pannable', numeric || w * scale > availW + 2 || h * scale > availH + 2);
+  if (numeric && centreNext) {
+    // Home: where Fit's centring would put it (top-left when bigger than the stage). setZoom then anchors to the pointer.
+    stage.scrollLeft = mx - spareX;
+    stage.scrollTop = my - spareY;
+  } else if (isSet && mode === 'fit') {
     // Re-centre only after a deliberate change (mode, sheet, first render); an edit or resize keeps the user's pan.
     const m = { sheetW, sheetH, spareX, spareY, clearH, pad };
     if (centreNext) centreCurrentSheet(unit, m);
@@ -190,8 +226,8 @@ function applyZoom(keep: { left: number; top: number } = { left: stage.scrollLef
       if (!currentSheetInView(unit, m)) centreCurrentSheet(unit, m);
     }
   } else {
-    stage.scrollLeft = keep.left;
-    stage.scrollTop = keep.top;
+    stage.scrollLeft = keep.left + shift.x;
+    stage.scrollTop = keep.top + shift.y;
   }
   centreNext = false;
   zoomControls.setPercent(scale * 100, typeof mode === 'number' ? null : mode, isSet);
@@ -199,6 +235,8 @@ function applyZoom(keep: { left: number; top: number } = { left: stage.scrollLef
 
 /** True for the first render and after a zoom-mode change or sheet select: the next Fit overview re-centres. */
 let centreNext = true;
+/** The left and top margin last given to the zoomed unit (the free room around it). */
+let unitMargin = { x: 0, y: 0 };
 
 type CentreGeometry = { sheetW: number; sheetH: number; spareX: number; spareY: number; clearH: number; pad: { x: number; y: number } };
 
@@ -236,26 +274,20 @@ function centreCurrentSheet(set: HTMLElement, m: CentreGeometry): void {
   stage.scrollTop = m.pad.y + m.spareY + (top + m.sheetH / 2) * scale - (m.pad.y + m.clearH / 2);
 }
 
-/** Changes the zoom, keeping the content point under (pointerX, pointerY) fixed; defaults to the stage centre. */
+/** Changes the zoom, keeping the content point under `pointer` (client px) fixed; defaults to the stage centre. */
 function setZoom(next: ZoomSetting, pointer?: { x: number; y: number }): void {
   const oldScale = scale;
+  const before = zoomTarget()?.getBoundingClientRect();
   zoom = next;
   writeZoom();
   centreNext = true;
   applyZoom();
-  if (typeof zoom !== 'number') return popover?.handle.reposition(); // Fit and All place the scroll themselves
+  const after = zoomTarget()?.getBoundingClientRect();
+  if (typeof zoom !== 'number' || !before || !after) return popover?.handle.reposition(); // Fit and All place the scroll themselves
   const box = stage.getBoundingClientRect();
-  const pad = stagePadding();
-  const focal = focalScroll({
-    scrollLeft: stage.scrollLeft,
-    scrollTop: stage.scrollTop,
-    pointerX: (pointer ? pointer.x - box.left : stage.clientWidth / 2) - pad.x,
-    pointerY: (pointer ? pointer.y - box.top : stage.clientHeight / 2) - pad.y,
-    oldScale,
-    newScale: scale,
-  });
-  stage.scrollLeft = focal.scrollLeft;
-  stage.scrollTop = focal.scrollTop;
+  const p = pointer ?? { x: box.left + stage.clientWidth / 2, y: box.top + stage.clientHeight / 2 };
+  stage.scrollLeft += anchorScrollDelta({ pointer: p.x, before: before.left, after: after.left, oldScale, newScale: scale });
+  stage.scrollTop += anchorScrollDelta({ pointer: p.y, before: before.top, after: after.top, oldScale, newScale: scale });
   popover?.handle.reposition();
 }
 
@@ -371,10 +403,13 @@ async function switchYear(year: number, refocus = true): Promise<void> {
 
 // Cells are re-rendered on every change, so listen once on the stage.
 let dragged = false;
+/** Space held over the stage: the pointer is a hand (see the Space listener below). */
+let spaceHeld = false;
 stage.addEventListener(
   'click',
   (e) => {
-    if (!dragged) return;
+    const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls, .day-popover');
+    if (!dragged && !(spaceHeld && !onToolbar)) return; // Space is the hand: it moves, it never clicks
     dragged = false;
     e.stopImmediatePropagation(); // a drag-to-pan must not focus a day
     e.preventDefault();
@@ -460,46 +495,171 @@ stage.addEventListener('click', (e) => {
   popover = entry;
 });
 
+/* ---- Mouse, pen and touch on the stage ----
+ * Drag (left or middle button, Space+drag, one finger) moves the view; two fingers pinch-zoom around their midpoint.
+ * Under DRAG_THRESHOLD_PX a press stays a click, so clicking a day still opens its popover. The pointer is captured
+ * only once it moves: capturing on press would retarget the click to the stage and break click-a-day.
+ */
+type Point = { x: number; y: number };
+const pointers = new Map<number, { start: Point; now: Point }>();
+/** One pointer down: the view follows it from here. Two: the zoom, finger distance and (unscaled) sheet point
+ *  under the midpoint when the pinch began; each move is worked out from these, so rounding never adds up. */
+let panFrom: { x: number; y: number; left: number; top: number } | null = null;
+let pinchFrom: { percent: number; dist: number; local: Point } | null = null;
+let pressMoved = false;
+let pointerOverStage = false;
+
+function pinchNow(): { mid: Point; dist: number } {
+  const [a, b] = [...pointers.values()].map((p) => p.now);
+  if (!a || !b) return { mid: { x: 0, y: 0 }, dist: 0 };
+  return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.hypot(a.x - b.x, a.y - b.y) };
+}
+
+/** A finger came or went: restart from where the pointers are now, so the view never jumps. */
+function regroup(): void {
+  const list = [...pointers.values()];
+  const one = list.length === 1 ? list[0] : undefined;
+  panFrom = one ? { ...one.now, left: stage.scrollLeft, top: stage.scrollTop } : null;
+  pinchFrom = null;
+  const unit = zoomTarget();
+  if (list.length < 2 || !unit) return;
+  const { mid, dist } = pinchNow();
+  const box = unit.getBoundingClientRect();
+  pinchFrom = { percent: scale * 100, dist, local: { x: (mid.x - box.left) / scale, y: (mid.y - box.top) / scale } };
+}
+
+/** Presses that are not a pan: the toolbar, the popover, the stage's own scrollbars and the to-do list (it scrolls itself). */
+function ignoresPan(e: PointerEvent): boolean {
+  const target = e.target instanceof Element ? e.target : null;
+  if (!target || target.closest('.zoom-controls, .day-popover')) return true;
+  if (target === stage && (e.offsetX >= stage.clientWidth || e.offsetY >= stage.clientHeight)) return true;
+  return !spaceHeld && target.closest('.todo__list') !== null;
+}
+
 stage.addEventListener('pointerdown', (e) => {
-  const onToolbar = e.target instanceof Element && e.target.closest('.zoom-controls, .day-popover');
-  const onScrollbar = e.target === stage && (e.offsetX >= stage.clientWidth || e.offsetY >= stage.clientHeight);
-  // The to-do list scrolls on its own: dragging inside it (its scrollbar included) must not pan the stage.
-  const onTodoList = e.target instanceof Element && e.target.closest('.todo__list') !== null;
-  if (e.button !== 0 || e.pointerType === 'touch' || onToolbar || onScrollbar || onTodoList || !stage.classList.contains('sheet-stage--pannable')) return;
-  const start = { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop };
-  let moved = false;
-  const onMove = (m: PointerEvent): void => {
-    const dx = m.clientX - start.x;
-    const dy = m.clientY - start.y;
-    if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
-    moved = true;
-    stage.classList.add('sheet-stage--panning');
-    stage.scrollLeft = start.left - dx;
-    stage.scrollTop = start.top - dy;
-  };
-  const onUp = (): void => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onUp);
-    stage.classList.remove('sheet-stage--panning');
-    if (moved) {
-      dragged = true;
-      setTimeout(() => (dragged = false), 0); // drop the flag if no click follows
-    }
-  };
-  // No pointer capture: it would retarget the click and break click-a-day.
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
+  if (ignoresPan(e)) return;
+  const touch = e.pointerType === 'touch';
+  if (!touch && e.button !== 0 && e.button !== 1) return;
+  // Middle button: no autoscroll. Space: the hand never focuses or selects what it grabs.
+  if (e.button === 1 || spaceHeld) e.preventDefault();
+  if (!touch) pointers.clear(); // a mouse released outside the window never sent its pointerup
+  if (pointers.size === 0) pressMoved = false;
+  pointers.set(e.pointerId, { start: { x: e.clientX, y: e.clientY }, now: { x: e.clientX, y: e.clientY } });
+  regroup();
 });
 
-// Ctrl/Cmd + wheel (a trackpad pinch arrives the same way) zooms around the pointer.
+window.addEventListener('pointermove', (e) => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  p.now = { x: e.clientX, y: e.clientY };
+  if (!pressMoved) {
+    if (pointers.size < 2 && Math.hypot(p.now.x - p.start.x, p.now.y - p.start.y) < DRAG_THRESHOLD_PX) return;
+    pressMoved = true;
+    for (const id of pointers.keys()) {
+      try {
+        stage.setPointerCapture(id);
+      } catch {
+        // the pointer is already gone
+      }
+    }
+    window.getSelection()?.removeAllRanges();
+    stage.classList.add('sheet-stage--panning');
+    dismissHint();
+  }
+  if (panFrom) {
+    stage.scrollLeft = panFrom.left - (p.now.x - panFrom.x);
+    stage.scrollTop = panFrom.top - (p.now.y - panFrom.y);
+  } else if (pinchFrom) {
+    // Zoom by the change in finger distance, then put the sheet point that began under the midpoint back under it.
+    const { mid, dist } = pinchNow();
+    if (pinchFrom.dist > 0 && dist > 0) setZoom(zoomBy(pinchFrom.percent, dist / pinchFrom.dist), mid);
+    const box = zoomTarget()?.getBoundingClientRect();
+    if (box) {
+      stage.scrollLeft += box.left + pinchFrom.local.x * scale - mid.x;
+      stage.scrollTop += box.top + pinchFrom.local.y * scale - mid.y;
+    }
+  }
+});
+
+function endPointer(e: PointerEvent): void {
+  if (!pointers.delete(e.pointerId)) return;
+  if (pointers.size > 0) return regroup();
+  panFrom = null;
+  pinchFrom = null;
+  stage.classList.remove('sheet-stage--panning');
+  if (pressMoved) {
+    dragged = true; // the click that follows a drag is swallowed (capture listener above)
+    setTimeout(() => (dragged = false), 0); // drop the flag if no click follows
+  }
+}
+window.addEventListener('pointerup', endPointer);
+window.addEventListener('pointercancel', endPointer);
+
+stage.addEventListener('pointerenter', () => (pointerOverStage = true));
+stage.addEventListener('pointerleave', () => (pointerOverStage = false));
+
+/** Space held over the stage turns the pointer into a hand (as in drawing apps). Only when nothing else wants Space. */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== ' ' || !pointerOverStage || (e.target !== document.body && e.target !== stage)) return;
+  if (document.querySelector('dialog[open]')) return;
+  e.preventDefault(); // Space would scroll
+  spaceHeld = true;
+  stage.classList.add('sheet-stage--hand');
+});
+function releaseSpace(): void {
+  spaceHeld = false;
+  stage.classList.remove('sheet-stage--hand');
+}
+document.addEventListener('keyup', (e) => {
+  if (e.key === ' ') releaseSpace();
+});
+window.addEventListener('blur', releaseSpace);
+
+/** Elements that keep their own double-click (or have none): days, ticks, buttons, the toolbar, the popover, other sheets. */
+const NOT_EMPTY =
+  '.year-grid__cell[data-date], .week-grid__cell[data-date], [data-action], .zoom-controls, .day-popover, .todo__list, .sheet-set__item:not(.sheet-set__item--current), a, button, input, label, select, textarea';
+/** Double-click on empty stage: Fit <-> 100% at the pointer. */
+stage.addEventListener('dblclick', (e) => {
+  const target = e.target instanceof Element ? e.target : null;
+  if (!target?.isConnected || target.closest(NOT_EMPTY)) return;
+  e.preventDefault();
+  if (typeof zoom === 'number') setZoom('fit');
+  else setZoom(100, { x: e.clientX, y: e.clientY });
+});
+
+/** The popover and a long to-do list scroll themselves under a plain wheel. */
+function scrollsItself(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest('.day-popover')) return true;
+  const list = target.closest<HTMLElement>('.todo__list');
+  return list !== null && list.scrollHeight > list.clientHeight;
+}
+
+/** Until this event time a wheel stays a trackpad pan: one round delta mid-swipe must not zoom. */
+let trackpadUntil = 0;
+const TRACKPAD_GESTURE_MS = 250;
+
+/**
+ * Wheel over the stage: the page never scrolls or browser-zooms.
+ * - Mouse wheel: zooms toward the pointer, about 10% per notch.
+ * - Ctrl/Cmd + wheel (a trackpad pinch arrives this way): zooms toward the pointer; a pinch in finer steps.
+ * - Trackpad two-finger scroll (see isTrackpadScroll): moves the view.
+ */
 stage.addEventListener(
   'wheel',
   (e) => {
-    if (!e.ctrlKey && !e.metaKey) return;
+    const zoomKey = e.ctrlKey || e.metaKey;
+    if (!zoomKey && scrollsItself(e.target)) return;
     e.preventDefault();
-    setZoom(wheelZoom(scale * 100, normalizeWheelDelta(e.deltaY, e.deltaMode)), { x: e.clientX, y: e.clientY });
+    const trackpad = isTrackpadScroll(e) || e.timeStamp < trackpadUntil;
+    if (trackpad) trackpadUntil = e.timeStamp + TRACKPAD_GESTURE_MS;
+    dismissHint();
+    const pointer = { x: e.clientX, y: e.clientY };
+    const dy = normalizeWheelDelta(e.deltaY, e.deltaMode);
+    if (zoomKey) return setZoom(wheelZoom(scale * 100, dy, trackpad), pointer);
+    if (!trackpad) return setZoom(wheelZoom(scale * 100, dy), pointer);
+    stage.scrollLeft += normalizeWheelDelta(e.deltaX, e.deltaMode);
+    stage.scrollTop += dy;
   },
   { passive: false },
 );

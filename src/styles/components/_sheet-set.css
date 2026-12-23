@@ -40,6 +40,6 @@
 /* Outline, not border: marking the current sheet never moves the layout. */
 .sheet-set__item--current {
   opacity: 1;
-  cursor: auto;
+  cursor: inherit; /* the stage's grab when zoomed in */
   outline: calc(3px / var(--stage-scale, 1)) solid var(--color-accent);
 }

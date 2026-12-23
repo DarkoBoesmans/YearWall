@@ -56,6 +56,27 @@
   }
 }
 
+/* First-visit mouse hint: quiet text left of the buttons; gone after the first wheel or drag (editor-app.ts). */
+.zoom-controls > .zoom-controls__hint {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem; /* lines up with the buttons */
+  margin-right: var(--space-xs);
+  padding: 0 var(--space-s);
+  font-size: var(--text-s);
+  color: var(--color-ink-muted);
+  background: color-mix(in srgb, var(--color-paper) 85%, transparent);
+  white-space: nowrap;
+  pointer-events: none; /* never in the way of a drag */
+}
+
+/* Narrow stages have no room for it. */
+@media (max-width: 599.98px) {
+  .zoom-controls > .zoom-controls__hint {
+    display: none;
+  }
+}
+
 .zoom-controls__readout {
   min-width: 3.25rem;
   font-variant-numeric: tabular-nums;
