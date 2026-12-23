@@ -42,7 +42,7 @@
   font-family: var(--font-label);
   font-weight: var(--label-weight);
   text-transform: var(--label-case);
-  font-size: max(2.2mm, calc(4.2mm * var(--paper-scale)));
+  font-size: max(2.2mm, var(--read-floor, 2.2mm), calc(4.2mm * var(--paper-scale)));
   letter-spacing: var(--label-tracking);
   color: var(--color-ink-soft);
 }
@@ -59,7 +59,7 @@
   font-style: var(--month-style);
   letter-spacing: var(--month-tracking);
   text-transform: var(--month-case);
-  font-size: calc(max(2.4mm, calc(5.6mm * var(--paper-scale))) * var(--month-label-scale));
+  font-size: calc(max(2.4mm, var(--read-floor, 2.2mm), calc(5.6mm * var(--paper-scale))) * var(--month-label-scale));
   line-height: 1;
   white-space: nowrap;
   color: var(--color-ink);
@@ -67,7 +67,7 @@
 
 /* Landscape: the rail is a row of columns, as tall as the label row, so the name can not outgrow it. */
 .week-grid--landscape .week-grid__rail-label {
-  font-size: min(calc(max(2.4mm, calc(5.6mm * var(--paper-scale))) * var(--month-label-scale)), calc(var(--label-row-h) * 0.62));
+  font-size: max(var(--read-floor, 2.2mm), min(calc(max(2.4mm, var(--read-floor, 2.2mm), calc(5.6mm * var(--paper-scale))) * var(--month-label-scale)), calc(var(--label-row-h) * 0.62)));
 }
 
 .week-grid__cell {
@@ -103,14 +103,14 @@
   font-family: var(--font-numeral);
   font-weight: var(--numeral-weight);
   font-variant-numeric: tabular-nums;
-  font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * var(--numeral-size) * var(--day-scale)), calc(14mm * var(--day-scale)));
+  font-size: clamp(var(--read-floor, 2.2mm), calc(min(var(--cell-w), var(--cell-h)) * var(--numeral-size) * var(--day-scale)), max(var(--read-floor, 2.2mm), calc(14mm * var(--day-scale))));
   line-height: 1;
   color: var(--color-ink);
 }
 
 .week-grid__month {
   z-index: 1;
-  font-size: clamp(1.8mm, calc(min(var(--cell-w), var(--cell-h)) * 0.09), 5mm);
+  font-size: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * 0.09), 5mm); /* a mark-like tag: small, never under the floor */
   line-height: 1;
   font-family: var(--font-label);
   font-weight: var(--label-weight);
@@ -244,5 +244,5 @@
 }
 
 .week-grid--month .week-grid__label {
-  font-size: calc(max(2.2mm, calc(4.2mm * var(--paper-scale))) * 1.5);
+  font-size: calc(max(2.2mm, var(--read-floor, 2.2mm), calc(4.2mm * var(--paper-scale))) * 1.5);
 }

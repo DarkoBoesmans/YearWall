@@ -44,18 +44,23 @@ describe('verdicts against the benchmarks', () => {
     expect(cellVerdict({ widthMm: 10.2, heightMm: 8 }).text).toBe('Pen only');
     expect(cellVerdict({ widthMm: 5, heightMm: 13 }).text).toBe('Too small to write in');
   });
-  it('text: about 4 mm caps from the sofa, never under the 2.2 mm floor', () => {
-    expect(capMm(10)).toBeCloseTo(7);
-    expect(textVerdict(8).text).toBe('Readable from 1.5\u00a0m');
-    expect(textVerdict(4).text).toBe('Too small to read from 1.5\u00a0m');
-    expect(textVerdict(4, 'imperial').text).toBe('Too small to read from 5\u00a0ft');
-    expect(textVerdict(2).tone).toBe('poor');
+  it('text: about 4 mm capitals from the sofa, in the face\'s own cap height; never under the 2.2 mm floor', () => {
+    expect(capMm(10, 0.81)).toBeCloseTo(8.1);
+    expect(textVerdict(5, 0.81).text).toBe('Readable from 1.5\u00a0m'); // Oswald: 4.05 mm capitals
+    expect(textVerdict(5, 0.7).text).toBe('Too small to read from 1.5\u00a0m'); // 3.5 mm
+    expect(textVerdict(5.72, 0.7).tone).toBe('good');
+    expect(textVerdict(4, 0.7, 'imperial').text).toBe('Too small to read from 5\u00a0ft');
+    expect(textVerdict(2, 0.7).tone).toBe('poor');
   });
-  it('lists cell, numerals, month names and lines; no blocks says so', () => {
-    const rows = realSizeRows({ cellMm: { widthMm: 18.4, heightMm: 43.6 }, dateFontMm: 4, labelFontMm: 8, pitchMm: 16 }, 'metric');
-    expect(rows.map((r) => r.label)).toEqual(['Day cell', 'Date numerals', 'Month names', 'Writing lines']);
-    expect(rows.map((r) => r.value)).toEqual(['18.4 \u00d7 43.6 mm', '2.8 mm tall', '5.6 mm tall', '16 mm apart']);
-    const bare = realSizeRows({ cellMm: { widthMm: 10, heightMm: 10 } }, 'imperial');
+  it('lists cell, the reading type and lines; no blocks says so', () => {
+    const rows = realSizeRows(
+      { cellMm: { widthMm: 18.4, heightMm: 43.6 }, capRatio: 0.7, dateFontMm: 4, monthFontMm: 8, weekdayFontMm: 6, blockTitleFontMm: 8, legendFontMm: 6, pitchMm: 16 },
+      'metric',
+    );
+    expect(rows.map((r) => r.label)).toEqual(['Day cell', 'Date numerals', 'Month names', 'Weekday names', 'Block titles', 'Legend', 'Writing lines']);
+    expect(rows.map((r) => r.value)).toEqual(['18.4 \u00d7 43.6 mm', '2.8 mm tall', '5.6 mm tall', '4.2 mm tall', '5.6 mm tall', '4.2 mm tall', '16 mm apart']);
+    const bare = realSizeRows({ cellMm: { widthMm: 10, heightMm: 10 }, capRatio: 0.7 }, 'imperial');
+    expect(bare.map((r) => r.label)).toEqual(['Day cell', 'Writing lines']);
     expect(bare.at(-1)).toEqual({ label: 'Writing lines', value: 'No blocks on this sheet' });
     expect(benchmarkNote('imperial')).toContain('0.39 in between lines');
   });

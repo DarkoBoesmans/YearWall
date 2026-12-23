@@ -87,8 +87,8 @@
 
 /* Caps (Serif): small spaced capitals over a fine rule in the ink. */
 [data-block-head='caps'] .block__title {
-  font-size: max(2.8mm, calc(5.5mm * var(--paper-scale)));
-  line-height: calc(max(3.6mm, calc(8mm * var(--paper-scale))) * 1.2);
+  font-size: max(2.8mm, var(--read-floor, 2.2mm), calc(5.5mm * var(--paper-scale)));
+  line-height: calc(max(3.6mm, var(--read-floor, 2.2mm), calc(8mm * var(--paper-scale))) * 1.2);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   border-bottom-color: var(--color-ink);

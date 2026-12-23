@@ -23,6 +23,12 @@ type Case = 'none' | 'uppercase' | 'lowercase';
 
 export interface StyleSpec {
   label: string;
+  /**
+   * Cap height of the label and numeral face, as a share of the font size: the OS/2 sCapHeight / unitsPerEm of the
+   * bundled @fontsource face (tests/themes/cap-height.test.ts reads them). Classic uses system type: Liberation Sans
+   * (0.688), the smallest in its stack (Helvetica 0.717, Arial 0.716).
+   */
+  capRatio: number;
   title: {
     family: string;
     weight: number;
@@ -62,6 +68,7 @@ const FREDOKA = "'Fredoka', 'Arial Rounded MT Bold', 'Helvetica Neue', Arial, sa
 export const STYLES: Record<TitleStyle, StyleSpec> = {
   classic: {
     label: 'Classic',
+    capRatio: 0.688,
     title: { family: GROTESK, weight: 700, transform: 'none', tracking: '-0.02em', charEm: 0.72 },
     labels: { family: GROTESK, weight: 500, case: 'uppercase', tracking: 0.06, upperEm: 0.75, lowerEm: 0.63 },
     months: { weight: 700, italic: false, case: 'uppercase', tracking: 0.04, scale: 1, upperEm: 0.75, lowerEm: 0.63 },
@@ -74,6 +81,7 @@ export const STYLES: Record<TitleStyle, StyleSpec> = {
   },
   condensed: {
     label: 'Condensed',
+    capRatio: 0.81,
     title: { family: OSWALD, weight: 700, transform: 'uppercase', tracking: '0.01em', charEm: 0.55 },
     labels: { family: OSWALD, weight: 500, case: 'uppercase', tracking: 0.05, upperEm: 0.58, lowerEm: 0.52 },
     months: { weight: 700, italic: false, case: 'uppercase', tracking: 0.02, scale: 1.6, upperEm: 0.6, lowerEm: 0.54 },
@@ -86,6 +94,7 @@ export const STYLES: Record<TitleStyle, StyleSpec> = {
   },
   light: {
     label: 'Light',
+    capRatio: 0.7,
     title: { family: JOST, weight: 200, transform: 'lowercase', tracking: '0', charEm: 0.55 },
     labels: { family: JOST, weight: 300, case: 'lowercase', tracking: 0.03, upperEm: 0.7, lowerEm: 0.54 },
     months: { weight: 200, italic: false, case: 'lowercase', tracking: 0, scale: 1.6, upperEm: 0.7, lowerEm: 0.54 },
@@ -98,6 +107,7 @@ export const STYLES: Record<TitleStyle, StyleSpec> = {
   },
   serif: {
     label: 'Serif',
+    capRatio: 0.7,
     title: { family: FRAUNCES, weight: 600, transform: 'none', tracking: '-0.01em', charEm: 0.62 },
     labels: { family: FRAUNCES, weight: 400, case: 'uppercase', tracking: 0.12, upperEm: 0.77, lowerEm: 0.62 },
     months: { weight: 400, italic: true, case: 'none', tracking: 0, scale: 1.25, upperEm: 0.72, lowerEm: 0.6 },
@@ -110,6 +120,7 @@ export const STYLES: Record<TitleStyle, StyleSpec> = {
   },
   rounded: {
     label: 'Rounded',
+    capRatio: 0.7,
     title: { family: FREDOKA, weight: 700, transform: 'uppercase', tracking: '0.01em', charEm: 0.75 },
     labels: { family: FREDOKA, weight: 600, case: 'uppercase', tracking: 0.04, upperEm: 0.7, lowerEm: 0.6 },
     months: { weight: 700, italic: false, case: 'uppercase', tracking: 0.02, scale: 1.3, upperEm: 0.7, lowerEm: 0.6 },
@@ -154,6 +165,11 @@ export function labelCharEm(style: TitleStyle, cased = true): number {
 export function monthCharEm(style: TitleStyle): number {
   const { months } = STYLES[style];
   return (months.case === 'uppercase' ? months.upperEm : months.lowerEm) + months.tracking;
+}
+
+/** Cap height (share of the font size) of the style's label and numeral face. */
+export function capRatioOf(style: TitleStyle): number {
+  return STYLES[style].capRatio;
 }
 
 /** Size of the month names; the label track that holds them grows with it. */

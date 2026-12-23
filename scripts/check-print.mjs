@@ -977,7 +977,12 @@ try {
       }
     }
   }
-  check('month labels: Condensed and Light render 1.6x the Classic size on A1', ['condensed', 'light'].every((id) => Math.abs(labelSizes[`${id}-en`].size / labelSizes['classic-en'].size - 1.6) < 0.05), JSON.stringify(labelSizes));
+  // r6t4: on A1 the month name is the style's scale x max(5 mm, the size that gives 4 mm capitals in its face). The faces'
+  // cap heights differ (Oswald 0.81, Liberation Sans 0.688, the rest 0.70), so the 1.6x Condensed/Classic ratio of before
+  // is now 8 / 5.82 mm; each style is checked against its own expected size instead.
+  const monthMm = { classic: 1 * 5.82, condensed: 1.6 * 5, light: 1.6 * 5.72, serif: 1.25 * 5.72, rounded: 1.3 * 5.72 };
+  check('month labels: each style renders its month scale x max(5 mm, its 4 mm-capital floor) on A1',
+    Object.entries(monthMm).every(([id, mm]) => Math.abs((labelSizes[`${id}-en`].size * 25.4) / 96 - mm) < 0.05), JSON.stringify(labelSizes));
   check('month labels: none clipped in any style (long names in en/nl/fr/de; months, weeks, A1 and A4)', Object.values(labelSizes).every((l) => l.count > 0 && l.clipped === 0), JSON.stringify(Object.entries(labelSizes).filter(([, l]) => l.clipped > 0)));
   const gridPage = await browser.newPage({ viewport: { width: 1600, height: 640 }, deviceScaleFactor: 2 });
   await gridPage.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;background:#888">${tiles.map((t) => `<img style="width:100%" src="data:image/png;base64,${t.toString('base64')}">`).join('')}</body>`);
@@ -2090,6 +2095,49 @@ try {
     await page.waitForFunction(() => document.querySelector('dialog.wall') === null, null, { timeout: 2000 }).catch(() => {});
     const closed = await page.evaluate(() => ({ open: document.querySelectorAll('dialog.wall').length, focus: document.activeElement?.textContent }));
     check('wall mockup: Escape closes and focus returns to its button', closed.open === 0 && closed.focus === 'See it on your wall', JSON.stringify(closed));
+  }
+
+  // r6t4: grid text read from the sofa. On A2 and A1 every style's date numerals, month and weekday names, block titles and
+  // legend have capitals of 4 mm or more (font size x the face's cap height); on A4 nothing is under 2.2 mm.
+  {
+    const capRatio = { classic: 0.688, condensed: 0.81, light: 0.7, serif: 0.7, rounded: 0.7 };
+    const kinds = {
+      date: '.year-grid__label--date, .week-grid__day',
+      month: '.year-grid__label--month, .week-grid__rail-label',
+      weekday: '.year-grid__weekday, .week-grid__label',
+      blockTitle: '.block__title',
+      legend: '.legend__item',
+    };
+    const cases = [
+      ['A1', 'landscape', 'months', { kind: 'year' }],
+      ['A1', 'portrait', 'weeks', { kind: 'year' }],
+      ['A1', 'portrait', 'months', { kind: 'month', index: 3 }],
+      ['A2', 'portrait', 'months', { kind: 'year' }],
+      ['A2', 'landscape', 'weeks', { kind: 'year' }],
+      ['A4', 'portrait', 'months', { kind: 'year' }],
+    ];
+    for (const style of Object.keys(capRatio)) {
+      for (const [paper, orientation, grid, period] of cases) {
+        const doc = v4({ poster: { paper, orientation, period }, blocks: { position: 'right', size: 'm', lines: 'narrow' } });
+        doc.layout.grid = grid;
+        doc.theme = { preset: 'paper', overrides: {}, monthColors: false, title: { style, align: 'left' } };
+        await seed(doc);
+        const m = await page.evaluate((kinds) => {
+          const poster = document.querySelector('.poster');
+          const out = {};
+          for (const [kind, sel] of Object.entries(kinds)) {
+            const sizes = [...poster.querySelectorAll(sel)].filter((n) => n.textContent.trim() !== '').map((n) => (parseFloat(getComputedStyle(n).fontSize) * 25.4) / 96);
+            if (sizes.length > 0) out[kind] = Math.round(Math.min(...sizes) * 100) / 100;
+          }
+          return out;
+        }, kinds);
+        const wall = paper !== 'A4';
+        const caps = Object.fromEntries(Object.entries(m).map(([k, mm]) => [k, Math.round(mm * capRatio[style] * 100) / 100]));
+        const ok = wall ? Object.values(caps).every((c) => c >= 4 - 0.02) : Object.values(m).every((mm) => mm >= 2.2 - 0.02);
+        check(`reading type ${style} ${paper} ${orientation} ${grid} ${period.kind}: ${wall ? 'capitals 4 mm or more' : 'nothing under 2.2 mm'}`,
+          ok && Object.keys(m).length >= (period.kind === 'month' ? 4 : 5), JSON.stringify(wall ? caps : m));
+      }
+    }
   }
 
   // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)

@@ -16,7 +16,8 @@
   font-weight: var(--label-weight);
   letter-spacing: var(--label-tracking);
   text-transform: var(--label-case);
-  font-size: max(2.2mm, calc(4mm * var(--paper-scale)));
+  /* Reading type: never under --read-floor (2.2 mm; 4 mm capitals on A2/A1, set by the poster from the style's face). */
+  font-size: max(2.2mm, var(--read-floor, 2.2mm), calc(4mm * var(--paper-scale)));
   color: var(--color-ink-soft);
   background: var(--ground);
   border-right: var(--line-width) var(--line-style) var(--color-line);
@@ -26,7 +27,7 @@
 .year-grid__label--row {
   justify-content: flex-start;
   padding-left: calc(3mm * var(--paper-scale));
-  font-size: max(2.4mm, calc(5mm * var(--paper-scale)));
+  font-size: max(2.4mm, var(--read-floor, 2.2mm), calc(5mm * var(--paper-scale)));
   color: var(--color-ink);
 }
 
@@ -70,11 +71,11 @@
 }
 
 .year-grid__label--month.year-grid__label--row {
-  font-size: calc(max(2.4mm, calc(5mm * var(--paper-scale))) * var(--month-label-scale));
+  font-size: calc(max(2.4mm, var(--read-floor, 2.2mm), calc(5mm * var(--paper-scale))) * var(--month-label-scale));
 }
 
 .year-grid__label--month.year-grid__label--column {
-  font-size: calc(max(2.2mm, calc(4mm * var(--paper-scale))) * var(--month-label-scale));
+  font-size: calc(max(2.2mm, var(--read-floor, 2.2mm), calc(4mm * var(--paper-scale))) * var(--month-label-scale));
 }
 
 .year-grid__cell {
@@ -105,7 +106,7 @@
   font-family: var(--font-label);
   font-weight: var(--label-weight);
   letter-spacing: var(--label-tracking);
-  font-size: max(2.2mm, calc(4mm * var(--paper-scale) * var(--day-scale)));
+  font-size: max(2.2mm, var(--read-floor, 2.2mm), calc(4mm * var(--paper-scale) * var(--day-scale)));
   line-height: 1;
   color: var(--color-ink-soft);
 }

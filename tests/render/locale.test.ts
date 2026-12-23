@@ -46,13 +46,21 @@ describe('months grid in the poster language', () => {
   it('long weekdays fall back to short in the narrow landscape cells, and show in the wide portrait ones', () => {
     const landscape = renderPoster(docWith({ lang: 'fr', weekdays: 'long' }), TODAY);
     expect(landscape.querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Ve');
-    const portrait = renderPoster(docWith({ lang: 'nl', weekdays: 'long' }, (d) => { d.poster.orientation = 'portrait'; }), TODAY);
-    expect(portrait.querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Vrijdag');
+    // A1 type is read from the sofa (4 mm capitals): in Classic "Donderdag" no longer fits the 32 mm portrait cell, so all
+    // seven fall back to short; the narrower Condensed face still fits them.
+    const portrait = (style: 'classic' | 'condensed') =>
+      renderPoster(docWith({ lang: 'nl', weekdays: 'long' }, (d) => { d.poster.orientation = 'portrait'; d.theme.title.style = style; }), TODAY);
+    expect(portrait('classic').querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Vr');
+    expect(portrait('condensed').querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Vrijdag');
   });
 
   it('portrait months: long month names only where the column is wide enough', () => {
+    // A1 portrait columns are 31 mm: "September" at 4 mm capitals needs 41 mm, so the short names print.
     const a1 = renderPoster(docWith({ lang: 'de', months: 'long' }, (d) => { d.poster.orientation = 'portrait'; }), TODAY);
-    expect(texts(a1, '.year-grid__label--month')[2]).toBe('März');
+    expect(texts(a1, '.year-grid__label--month')[2]).toBe('Mär');
+    // Landscape: the rail widens, so the long names print.
+    const landscape = renderPoster(docWith({ lang: 'de', months: 'long' }), TODAY);
+    expect(texts(landscape, '.year-grid__label--month')[2]).toBe('März');
   });
 });
 

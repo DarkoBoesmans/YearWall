@@ -33,13 +33,14 @@ const PITCH: Record<BlockLines, { mm: number; floorMm: number }> = {
   wide: { mm: 20, floorMm: 8 },
 };
 
-export function blockMetrics(scale: number, lines: BlockLines): { pitchMm: number; gapMm: number; titleMm: number } {
+/** `readFloorMm`: the paper's reading floor (render/labels.ts readFloorOf); the block title never goes under it. */
+export function blockMetrics(scale: number, lines: BlockLines, readFloorMm = 2.2): { pitchMm: number; gapMm: number; titleMm: number } {
   const pitch = PITCH[lines];
   return {
     pitchMm: Math.max(pitch.floorMm, pitch.mm * scale),
     gapMm: Math.max(4, 10 * scale),
     // Title row: font-size x line-height 1.2 + padding + rule (see .block__title).
-    titleMm: 1.2 * Math.max(3.6, 8 * scale) + scale + 0.4,
+    titleMm: 1.2 * Math.max(3.6, readFloorMm, 8 * scale) + scale + 0.4,
   };
 }
 
@@ -53,9 +54,9 @@ const floorTenth = (value: number): number => Math.floor(value * 10 + 1e-6) / 10
  * Space reserved for the blocks next to (right) or under (bottom) the grid, gap included.
  * A fraction of the content box (page minus margins; for bottom also minus the header). Zero without items.
  */
-export function blockArea(blocks: Blocks, page: SizeMm, marginMm: number, headerMm: number, scale: number): SizeMm {
+export function blockArea(blocks: Blocks, page: SizeMm, marginMm: number, headerMm: number, scale: number, readFloorMm = 2.2): SizeMm {
   if (blocks.items.length === 0) return { widthMm: 0, heightMm: 0 };
-  const { gapMm: gap, pitchMm, titleMm } = blockMetrics(scale, blocks.lines);
+  const { gapMm: gap, pitchMm, titleMm } = blockMetrics(scale, blocks.lines, readFloorMm);
   const fraction = FRACTION[blocks.size];
   if (blocks.position === 'right') {
     return { widthMm: floorTenth((page.widthMm - 2 * marginMm) * fraction + gap), heightMm: 0 };

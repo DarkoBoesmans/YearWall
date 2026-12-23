@@ -181,7 +181,7 @@ describe('fill stylesheet', () => {
   });
   it('prints the label in ink at a reduced size, so it reads on every stripe', () => {
     expect(css).toMatch(/\.day-marks__label\s*\{[^}]*color:\s*var\(--color-ink\)/);
-    expect(css).toMatch(/\.day-marks__label\s*\{[^}]*font-size:\s*calc\(var\(--mark-label\) \* 0\.9\)/);
+    expect(css).toMatch(/\.day-marks__label\s*\{[^}]*font-size:\s*max\(2\.2mm, calc\(var\(--mark-label\) \* 0\.9\)\)/);
   });
   it('gives adventure stripes an inset accent border of at least 0.3 mm', () => {
     expect(css).toMatch(/\.day-fill__stripe--adventure\s*\{[^}]*--adventure-edge:\s*max\(0\.3mm, calc\(0\.6mm \* var\(--paper-scale\)\)\)/);

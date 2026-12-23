@@ -84,7 +84,7 @@
   justify-content: flex-end;
   min-height: 0;
   padding: 0 calc(var(--mark-label) * 0.55);
-  font-size: var(--mark-label);
+  font-size: max(2.2mm, var(--mark-label)); /* a secondary layer: small, never under the type floor */
   line-height: 1;
   color: var(--color-ink-soft);
 }
@@ -98,7 +98,7 @@
   left: 0;
   overflow: hidden;
   padding: calc(var(--mark-label) * 0.1) calc(var(--mark-label) * 0.55) calc(var(--mark-label) * 0.3);
-  font-size: calc(var(--mark-label) * 0.9); /* ink, a touch smaller: readable on every stripe */
+  font-size: max(2.2mm, calc(var(--mark-label) * 0.9)); /* ink, a touch smaller, never under the type floor */
   line-height: 1.25;
   color: var(--color-ink);
   white-space: nowrap;

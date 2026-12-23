@@ -71,7 +71,7 @@
   font-weight: var(--label-weight);
   letter-spacing: var(--label-tracking);
   text-transform: var(--label-case);
-  font-size: max(3.6mm, calc(8mm * var(--paper-scale)));
+  font-size: max(3.6mm, var(--read-floor, 2.2mm), calc(8mm * var(--paper-scale))); /* blockMetrics titleMm */
   line-height: 1.2;
   padding-bottom: calc(1mm * var(--paper-scale));
   border-bottom: var(--line-width) solid var(--color-ink-soft);
@@ -124,7 +124,7 @@
   height: var(--block-pitch);
   box-sizing: border-box;
   border-bottom: var(--line-width) var(--line-style) var(--color-line);
-  font-size: calc(var(--block-pitch) * 0.46);
+  font-size: max(var(--read-floor, 2.2mm), calc(var(--block-pitch) * 0.46));
 }
 
 .legend__name {

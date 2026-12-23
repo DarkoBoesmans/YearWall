@@ -1,4 +1,8 @@
+import { SOFA_CAP_MM, TYPE_FLOOR_MM } from '../core/legibility';
 import type { SizeMm } from '../core/paper';
+import { capRatioOf, TITLE_STYLE_IDS } from '../themes/styles';
+
+export { SOFA_CAP_MM, TYPE_FLOOR_MM };
 
 /** How sizes are shown in the wall mockup. */
 export type Units = 'metric' | 'imperial';
@@ -32,10 +36,6 @@ export function writeUnits(units: Units): void {
 export const MARKER_PITCH_MM = 10;
 export const FINE_MARKER_PITCH_MM = 8;
 export const PEN_PITCH_MM = 6;
-export const SOFA_CAP_MM = 4;
-export const TYPE_FLOOR_MM = 2.2;
-/** Cap (and numeral) height as a share of the font size: about 0.7 for the poster's faces. */
-export const CAP_RATIO = 0.7;
 
 export type Tone = 'good' | 'fair' | 'poor';
 export interface Verdict {
@@ -58,8 +58,9 @@ export function cellVerdict(cell: SizeMm): Verdict {
   return { tone: 'poor', text: 'Too small to write in' };
 }
 
-export function capMm(fontMm: number): number {
-  return fontMm * CAP_RATIO;
+/** Cap (and numeral) height in mm: the font size times the face's cap ratio (STYLES[style].capRatio, from OS/2). */
+export function capMm(fontMm: number, capRatio: number): number {
+  return fontMm * capRatio;
 }
 
 /** The sofa distance, written in the chosen units (no break before the unit). */
@@ -67,8 +68,8 @@ export function sofaDistance(units: Units): string {
   return units === 'metric' ? '1.5\u00a0m' : '5\u00a0ft';
 }
 
-export function textVerdict(fontMm: number, units: Units = 'metric'): Verdict {
-  if (capMm(fontMm) >= SOFA_CAP_MM - 0.05) return { tone: 'good', text: `Readable from ${sofaDistance(units)}` };
+export function textVerdict(fontMm: number, capRatio: number, units: Units = 'metric'): Verdict {
+  if (capMm(fontMm, capRatio) >= SOFA_CAP_MM - 0.02) return { tone: 'good', text: `Readable from ${sofaDistance(units)}` };
   if (fontMm >= TYPE_FLOOR_MM - 0.02) return { tone: 'fair', text: `Too small to read from ${sofaDistance(units)}` };
   return { tone: 'poor', text: 'Below the 2.2 mm print floor' };
 }
@@ -90,11 +91,16 @@ export function formatSize(size: SizeMm, units: Units, format: (mm: number, unit
   return `${format(size.widthMm, units).split(' ')[0]} \u00d7 ${format(size.heightMm, units)}`;
 }
 
-/** What the poster measures, read from a rendered sheet (all mm). Missing parts stay undefined. */
+/** What the poster measures, read from a rendered sheet (mm; fonts are the smallest of their kind). Missing parts stay undefined. */
 export interface PosterMetrics {
   cellMm: SizeMm;
+  /** Cap height share of the sheet style's label and numeral face. */
+  capRatio: number;
   dateFontMm?: number;
-  labelFontMm?: number;
+  monthFontMm?: number;
+  weekdayFontMm?: number;
+  blockTitleFontMm?: number;
+  legendFontMm?: number;
   pitchMm?: number;
 }
 
@@ -104,11 +110,21 @@ export interface RealSizeRow {
   verdict?: Verdict;
 }
 
+const TEXT_ROWS = [
+  ['Date numerals', 'dateFontMm'],
+  ['Month names', 'monthFontMm'],
+  ['Weekday names', 'weekdayFontMm'],
+  ['Block titles', 'blockTitleFontMm'],
+  ['Legend', 'legendFontMm'],
+] as const;
+
 export function realSizeRows(m: PosterMetrics, units: Units): RealSizeRow[] {
-  const tall = (font: number) => `${formatSmall(capMm(font), units)} tall`;
   const rows: RealSizeRow[] = [{ label: 'Day cell', value: formatSize(m.cellMm, units, formatSmall), verdict: cellVerdict(m.cellMm) }];
-  if (m.dateFontMm !== undefined) rows.push({ label: 'Date numerals', value: tall(m.dateFontMm), verdict: textVerdict(m.dateFontMm, units) });
-  if (m.labelFontMm !== undefined) rows.push({ label: 'Month names', value: tall(m.labelFontMm), verdict: textVerdict(m.labelFontMm, units) });
+  for (const [label, key] of TEXT_ROWS) {
+    const font = m[key];
+    if (font === undefined) continue;
+    rows.push({ label, value: `${formatSmall(capMm(font, m.capRatio), units)} tall`, verdict: textVerdict(font, m.capRatio, units) });
+  }
   rows.push(
     m.pitchMm === undefined
       ? { label: 'Writing lines', value: 'No blocks on this sheet' }
@@ -128,21 +144,26 @@ const PX_TO_MM = 25.4 / 96;
 /** Reads the real sizes from a rendered poster that is in the document (CSS mm are exact; any transform is ignored). */
 export function measurePoster(poster: HTMLElement): PosterMetrics {
   const font = (selector: string): number | undefined => {
-    const node = poster.querySelector(selector);
-    if (!node) return undefined;
-    const px = parseFloat(getComputedStyle(node).fontSize);
-    return Number.isFinite(px) && px > 0 ? px * PX_TO_MM : undefined;
+    const sizes = [...poster.querySelectorAll(selector)]
+      .filter((node) => (node.textContent ?? '').trim() !== '')
+      .map((node) => parseFloat(getComputedStyle(node).fontSize))
+      .filter((px) => Number.isFinite(px) && px > 0);
+    return sizes.length === 0 ? undefined : Math.min(...sizes) * PX_TO_MM;
   };
   // The pitch the renderer set (exact mm); without blocks there is none.
   const pitch = parseFloat(poster.querySelector<HTMLElement>('.poster__blocks')?.closest<HTMLElement>('.poster__body')?.style.getPropertyValue('--block-pitch') ?? '');
-  const pitchMm = Number.isFinite(pitch) && pitch > 0 ? pitch : undefined;
+  const style = TITLE_STYLE_IDS.find((id) => id === poster.dataset['style']) ?? 'classic';
   return {
     cellMm: {
       widthMm: parseFloat(poster.style.getPropertyValue('--cell-w')) || 0,
       heightMm: parseFloat(poster.style.getPropertyValue('--cell-h')) || 0,
     },
+    capRatio: capRatioOf(style),
     dateFontMm: font('.year-grid__label--date, .week-grid__day'),
-    labelFontMm: font('.year-grid__label--month, .week-grid__rail-label, .poster__period-name'),
-    pitchMm,
+    monthFontMm: font('.year-grid__label--month, .week-grid__rail-label'),
+    weekdayFontMm: font('.year-grid__weekday, .week-grid__label'),
+    blockTitleFontMm: font('.block__title'),
+    legendFontMm: font('.legend__item'),
+    pitchMm: Number.isFinite(pitch) && pitch > 0 ? pitch : undefined,
   };
 }
