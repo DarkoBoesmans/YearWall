@@ -2060,6 +2060,38 @@ try {
     await page.locator('.style-panel').screenshot({ path: `${OUT}/r6t6-check-picker.png` });
   }
 
+  // r6t4: "See it on your wall" draws the room to scale (person 175 cm, sofa 210 cm, poster centre at 150 cm), keeps the
+  // document's paper while trying another, and Escape closes it with focus back on its button
+  {
+    await seed(v4({ poster: { paper: 'A1', orientation: 'portrait' } }));
+    await openTab(page, 'Export');
+    const opener = page.getByRole('button', { name: 'See it on your wall' });
+    await opener.click();
+    await page.waitForSelector('dialog.wall[open]');
+    await page.waitForTimeout(800); // the camera move (if motion is allowed) has settled
+    const scale = async () => page.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const u = r('.wall__scene').width / 420;
+      const floor = r('.wall__wall').bottom;
+      const sheet = r('.wall__sheet');
+      const poster = document.querySelector('.wall__sheet > .poster').getBoundingClientRect();
+      return { personCm: r('.wall__person').height / u, sofaCm: r('.wall__sofa').width / u, wCm: sheet.width / u, hCm: sheet.height / u,
+        centreCm: (floor - (sheet.top + sheet.bottom) / 2) / u, fill: poster.width / sheet.width };
+    });
+    const a1 = await scale();
+    const near = (a, b) => Math.abs(a - b) <= 0.6;
+    check('wall mockup A1 portrait: person 175 cm, sofa 210 cm, sheet 59.4 x 84.1 cm, centre at 150 cm, live sheet fills the frame',
+      near(a1.personCm, 175) && near(a1.sofaCm, 210) && near(a1.wCm, 59.4) && near(a1.hCm, 84.1) && near(a1.centreCm, 150) && Math.abs(a1.fill - 1) < 0.01, JSON.stringify(a1));
+    await page.check('#choice-wall-paper-A4', { force: true });
+    const a4 = await scale();
+    const paper = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('yearwall:doc:')))).poster.paper);
+    check('wall mockup A4 try: sheet 21 x 29.7 cm, the document stays A1', near(a4.wCm, 21) && near(a4.hCm, 29.7) && paper === 'A1' && Math.abs(a4.fill - 1) < 0.01, JSON.stringify({ ...a4, paper }));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('dialog.wall') === null, null, { timeout: 2000 }).catch(() => {});
+    const closed = await page.evaluate(() => ({ open: document.querySelectorAll('dialog.wall').length, focus: document.activeElement?.textContent }));
+    check('wall mockup: Escape closes and focus returns to its button', closed.open === 0 && closed.focus === 'See it on your wall', JSON.stringify(closed));
+  }
+
   // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)
   {
     const cal = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });

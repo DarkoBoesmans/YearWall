@@ -70,6 +70,7 @@ describe('Print & export section', () => {
     expect(first('cropMarks')).toBeLessThan(first('split'));
     const buttons = [...(section?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
     expect(buttons).toEqual([
+      'See it on your wall',
       'Print poster',
       'Print set (12 pages)',
       'Download PNG',
@@ -97,11 +98,28 @@ describe('Print & export section', () => {
 
   it('prints and prints a set', () => {
     const { section, onPrint, onPrintSet } = setup();
-    section?.querySelectorAll('button')[0]?.click();
+    section?.querySelectorAll('button')[1]?.click();
     expect(onPrint).toHaveBeenCalledTimes(1);
     section?.querySelector<HTMLInputElement>('[name=split][value=quarter]')?.click();
-    section?.querySelectorAll('button')[1]?.click();
+    section?.querySelectorAll('button')[2]?.click();
     expect(onPrintSet).toHaveBeenCalledWith('quarter');
+  });
+
+  it('opens the wall mockup from See it on your wall; Use this size sets the paper', () => {
+    const { section, last } = setup();
+    const opener = [...(section?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'See it on your wall');
+    opener?.click();
+    const dialog = document.querySelector('dialog.wall');
+    expect(dialog).not.toBeNull();
+    const a2 = dialog?.querySelector<HTMLInputElement>('#choice-wall-paper-A2');
+    if (a2) {
+      a2.checked = true;
+      a2.dispatchEvent(new Event('change'));
+    }
+    dialog?.querySelector<HTMLButtonElement>('.wall__use')?.click();
+    expect(last().poster.paper).toBe('A2');
+    dialog?.querySelector<HTMLButtonElement>('.wall__close')?.click();
+    expect(document.activeElement).toBe(opener);
   });
 
   it('has a Backup subsection with the exact hint and file input', () => {

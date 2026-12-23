@@ -27,6 +27,7 @@
 @import './components/_entry-fields.css';
 @import './components/_display.css';
 @import './components/_tour.css';
+@import './components/_wall.css';
 @import './utilities/_month-ground.css';
 @import './utilities/_print.css';
 @import './utilities/_hidden.css';
