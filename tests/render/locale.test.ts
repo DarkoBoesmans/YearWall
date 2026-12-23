@@ -57,10 +57,28 @@ describe('months grid in the poster language', () => {
 });
 
 describe('week grids in the poster language', () => {
-  it('fr year weeks: initials stay the short form, month rail and tags in French', () => {
+  it('short weekdays are the two-letter names in every language, never initials', () => {
+    const head = (lang: PosterLocale['lang'], month: boolean) =>
+      texts(renderPoster(docWith({ lang }, (d) => {
+        d.layout.grid = 'weeks';
+        d.poster.orientation = 'portrait';
+        d.poster.paper = 'A4';
+        if (month) d.poster.period = { kind: 'month', index: 2 };
+      }), TODAY), '.week-grid__segment:first-child > .week-grid__label');
+    for (const month of [false, true]) {
+      expect(head('en', month)).toEqual(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
+      expect(head('nl', month)).toEqual(['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo']);
+      expect(head('fr', month)).toEqual(['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di']);
+      expect(head('de', month)).toEqual(['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
+    }
+    const landscape = renderPoster(docWith({ lang: 'nl' }, (d) => { d.layout.grid = 'weeks'; }), TODAY);
+    expect(texts(landscape, '.week-grid__segment:first-child > .week-grid__label')).toEqual(['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo']);
+  });
+
+  it('fr year weeks: two-letter weekdays, month rail and tags in French', () => {
     const poster = renderPoster(docWith({ lang: 'fr' }, (d) => { d.layout.grid = 'weeks'; d.poster.orientation = 'portrait'; }), TODAY);
     const head = texts(poster, '.week-grid__segment:first-child > .week-grid__label');
-    expect(head).toEqual(['L', 'M', 'M', 'J', 'V', 'S', 'D']);
+    expect(head).toEqual(['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di']);
     expect(poster.querySelector('.week-grid__label')?.getAttribute('title')).toBe('Lundi');
     expect(texts(poster, '.week-grid__rail-label')).toContain('Févr.');
   });
@@ -71,15 +89,14 @@ describe('week grids in the poster language', () => {
     expect(poster.querySelector('.poster__period-name')?.textContent).toBe('Maart');
   });
 
-  it('long weekdays fall back to two letters, then initials, when the column is too narrow', () => {
+  it('long weekdays fall back to the two-letter names when the column is too narrow', () => {
     const narrow = renderPoster(docWith({ lang: 'de', weekdays: 'long' }, (d) => {
       d.layout.grid = 'weeks';
       d.poster.orientation = 'portrait';
       d.poster.paper = 'A4';
     }), TODAY);
     const head = texts(narrow, '.week-grid__segment:first-child > .week-grid__label');
-    expect(head.every((t) => t === null || t.length <= 2)).toBe(true);
-    expect(head[0] === 'Mo' || head[0] === 'M').toBe(true);
+    expect(head).toEqual(['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
   });
 
   it('landscape weeks with long weekdays widen the label column to fit them', () => {
@@ -111,7 +128,7 @@ describe('side blocks in the poster language', () => {
     expect(texts(poster, '.plan__label')).toEqual(['Groot doel', 'Avonturen', 'Mijn ritme']);
     expect(texts(poster, '.plan__habit-key')).toEqual(['K1', 'K2', 'K3', 'K4']);
     expect(poster.querySelector('.plan__slot-date')?.textContent).toBe('12 – 15 Mrt');
-    expect(texts(poster, '.legend__name')).toEqual(['Verjaardag', 'Reizen', 'Feestdagen', 'Avonturen']);
+    expect(texts(poster, '.legend__name')).toEqual(['Verjaardag', 'Reizen', 'Feestdagen', 'Weekend', 'Avonturen']);
   });
 
   it('adventure dates in each language', () => {

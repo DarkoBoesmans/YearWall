@@ -12,7 +12,6 @@ import {
   parseLocale,
   PUBLIC_HOLIDAY_NAMES,
   schoolHolidayName,
-  weekdayInitials,
   weekdayName,
   weekdayNames,
   WORDS,
@@ -35,7 +34,7 @@ describe('locale tables', () => {
   it('capitalises every name and every fixed word (one rule: poster labels start with a capital)', () => {
     const capital = (s: string) => s.charAt(0) === s.charAt(0).toUpperCase() && s.charAt(0) !== s.charAt(0).toLowerCase();
     for (const lang of LANGS) {
-      const names = [...weekdayNames(lang, 'short'), ...weekdayNames(lang, 'long'), ...monthNames(lang, 'short'), ...monthNames(lang, 'long'), ...weekdayInitials(lang)];
+      const names = [...weekdayNames(lang, 'short'), ...weekdayNames(lang, 'long'), ...monthNames(lang, 'short'), ...monthNames(lang, 'long')];
       expect(names.filter((n) => !capital(n))).toEqual([]);
       const w = WORDS[lang];
       const words = [w.date, w.yearPlan, w.bigGoal, w.adventures, w.habits, w.todo, w.notes, w.legend, w.publicHolidays, w.schoolHolidays, w.doneToday, ...Object.values(w.categories)];
@@ -56,9 +55,6 @@ describe('locale tables', () => {
     expect(monthName(2, 'fr', 'long')).toBe('Février');
     expect(monthName(12, 'de', 'long')).toBe('Dezember');
     expect(weekdayName(2, 'de', 'long')).toBe('Mittwoch');
-    expect(weekdayInitials('en')).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
-    expect(weekdayInitials('nl')).toEqual(['M', 'D', 'W', 'D', 'V', 'Z', 'Z']);
-    expect(weekdayInitials('fr')).toEqual(['L', 'M', 'M', 'J', 'V', 'S', 'D']);
   });
 
   it('out of range gives an empty string', () => {

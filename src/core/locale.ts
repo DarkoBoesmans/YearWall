@@ -67,7 +67,6 @@ export function monthName(month: number, lang: Lang = 'en', length: NameLength =
 }
 
 export const weekdayNames = (lang: Lang, length: NameLength): string[] => Array.from({ length: 7 }, (_, i) => weekdayName(i, lang, length));
-export const weekdayInitials = (lang: Lang): string[] => Array.from({ length: 7 }, (_, i) => weekdayInitialOf(i, lang));
 export const monthNames = (lang: Lang, length: NameLength): string[] => Array.from({ length: 12 }, (_, i) => monthName(i + 1, lang, length));
 
 /** The fixed words the poster prints. */
@@ -83,6 +82,8 @@ export interface PosterWords {
   legend: string;
   publicHolidays: string;
   schoolHolidays: string;
+  /** The legend entry for the weekend shade. */
+  weekend: string;
   doneToday: string;
   /** The quarter letter: Q1 (en, de), K1 (nl, kwartaal), T1 (fr, trimestre). */
   quarter: string;
@@ -95,28 +96,28 @@ export interface PosterWords {
 export const WORDS: Record<Lang, PosterWords> = {
   en: {
     date: 'Date', yearPlan: 'Year plan', bigGoal: 'Big goal', adventures: 'Adventures', habits: 'Habits', todo: 'To-do', notes: 'Notes',
-    legend: 'Legend', publicHolidays: 'Public holidays', schoolHolidays: 'School holidays', doneToday: 'Done today', quarter: 'Q',
+    legend: 'Legend', publicHolidays: 'Public holidays', schoolHolidays: 'School holidays', weekend: 'Weekend', doneToday: 'Done today', quarter: 'Q',
     categories: { birthday: 'Birthday', vacation: 'Vacation', event: 'Event' },
     more: (n) => `+${n} more`,
     daysThisQuarter: (n) => `${n} ${n === 1 ? 'day' : 'days'} this quarter`,
   },
   nl: {
     date: 'Datum', yearPlan: 'Jaarplan', bigGoal: 'Groot doel', adventures: 'Avonturen', habits: 'Gewoontes', todo: 'Te doen', notes: 'Notities',
-    legend: 'Legende', publicHolidays: 'Feestdagen', schoolHolidays: 'Schoolvakanties', doneToday: 'Vandaag gedaan', quarter: 'K',
+    legend: 'Legende', publicHolidays: 'Feestdagen', schoolHolidays: 'Schoolvakanties', weekend: 'Weekend', doneToday: 'Vandaag gedaan', quarter: 'K',
     categories: { birthday: 'Verjaardag', vacation: 'Vakantie', event: 'Activiteit' },
     more: (n) => `+${n} meer`,
     daysThisQuarter: (n) => `${n} ${n === 1 ? 'dag' : 'dagen'} dit kwartaal`,
   },
   fr: {
     date: 'Date', yearPlan: "Plan de l'année", bigGoal: 'Grand objectif', adventures: 'Aventures', habits: 'Habitudes', todo: 'À faire', notes: 'Notes',
-    legend: 'Légende', publicHolidays: 'Jours fériés', schoolHolidays: 'Vacances scolaires', doneToday: "Fait aujourd'hui", quarter: 'T',
+    legend: 'Légende', publicHolidays: 'Jours fériés', schoolHolidays: 'Vacances scolaires', weekend: 'Week-end', doneToday: "Fait aujourd'hui", quarter: 'T',
     categories: { birthday: 'Anniversaire', vacation: 'Vacances', event: 'Événement' },
     more: (n) => `+${n} de plus`,
     daysThisQuarter: (n) => `${n} ${n === 1 ? 'jour' : 'jours'} ce trimestre`,
   },
   de: {
     date: 'Datum', yearPlan: 'Jahresplan', bigGoal: 'Großes Ziel', adventures: 'Abenteuer', habits: 'Gewohnheiten', todo: 'Aufgaben', notes: 'Notizen',
-    legend: 'Legende', publicHolidays: 'Feiertage', schoolHolidays: 'Schulferien', doneToday: 'Heute erledigt', quarter: 'Q',
+    legend: 'Legende', publicHolidays: 'Feiertage', schoolHolidays: 'Schulferien', weekend: 'Wochenende', doneToday: 'Heute erledigt', quarter: 'Q',
     categories: { birthday: 'Geburtstag', vacation: 'Urlaub', event: 'Termin' },
     more: (n) => `+${n} weitere`,
     daysThisQuarter: (n) => `${n} ${n === 1 ? 'Tag' : 'Tage'} in diesem Quartal`,

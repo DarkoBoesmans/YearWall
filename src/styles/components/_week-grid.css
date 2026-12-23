@@ -25,6 +25,7 @@
   width: max-content;
 }
 
+.week-grid__corner,
 .week-grid__label,
 .week-grid__rail {
   display: flex;
@@ -173,6 +174,15 @@
 .week-grid--landscape .week-grid__segment--next .week-grid__corner,
 .week-grid--landscape .week-grid__segment--next .week-grid__rail {
   border-top: 0;
+}
+
+/* ... except where the segment before is shorter: nothing there draws the line, so the rail does. */
+.week-grid--portrait .week-grid__segment--next .week-grid__rail--open {
+  border-left: var(--line-width) solid var(--color-line);
+}
+
+.week-grid--landscape .week-grid__segment--next .week-grid__rail--open {
+  border-top: var(--line-width) solid var(--color-line);
 }
 
 .sheet-stage .week-grid__cell[data-date] {

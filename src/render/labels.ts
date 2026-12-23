@@ -1,4 +1,4 @@
-import { longestMm, monthNames, namesFit, weekdayInitials, weekdayNames, WORDS, type Lang } from '../core/locale';
+import { longestMm, monthNames, namesFit, weekdayNames, WORDS, type Lang } from '../core/locale';
 import type { SizeMm } from '../core/paper';
 import type { CalendarDocument } from '../model/document';
 import { dayScaleOf, PRESETS } from '../themes/theme';
@@ -18,9 +18,9 @@ export interface GridLabels {
 }
 
 /** English, short: what the renderers print when they are not told otherwise. */
-export function defaultLabels(lang: Lang = 'en', weekdays: 'short' | 'initial' = 'short'): GridLabels {
+export function defaultLabels(lang: Lang = 'en'): GridLabels {
   return {
-    weekdays: weekdays === 'initial' ? weekdayInitials(lang) : weekdayNames(lang, 'short'),
+    weekdays: weekdayNames(lang, 'short'),
     weekdayTitles: weekdayNames(lang, 'long'),
     months: monthNames(lang, 'short'),
     monthTags: monthNames(lang, 'short'),
@@ -96,8 +96,8 @@ export function monthsGridLabels(doc: CalendarDocument, cell: SizeMm, labelColum
 }
 
 /**
- * The week grid. Short weekdays are initials here (the header is one letter per column, as before); long ones print where
- * all seven fit the column (portrait) or the label column (landscape), else the two-letter names, else initials.
+ * The week grid. Short weekdays are the two-letter names (Mo Tu We, Ma Di Wo, Lu Ma Me, Mo Di Mi); long ones print where
+ * all seven fit the column (portrait) or the label column (landscape), else the short names.
  */
 export function weekGridLabels(
   doc: CalendarDocument,
@@ -108,7 +108,7 @@ export function weekGridLabels(
   monthSheet: boolean,
 ): GridLabels {
   const { lang, months, weekdays } = doc.locale;
-  const base = defaultLabels(lang, 'initial');
+  const base = defaultLabels(lang);
   const monthScale = PRESETS[doc.theme.preset].monthLabelScale;
   const em = labelCharEm(doc);
   const dayFont = typeMm.weekday(scale, monthSheet);
@@ -116,8 +116,7 @@ export function weekGridLabels(
   let days = base.weekdays;
   if (weekdays === 'long') {
     const long = weekdayNames(lang, 'long');
-    const short = weekdayNames(lang, 'short');
-    days = namesFit(long, dayFont, dayBox, em) ? long : namesFit(short, dayFont, dayBox, em) ? short : days;
+    if (namesFit(long, dayFont, dayBox, em)) days = long;
   }
   const longMonths = monthNames(lang, 'long');
   const railFont = portrait ? typeMm.railMonth(scale, monthScale) : Math.min(typeMm.railMonth(scale, monthScale), chrome.labelRowMm * 0.62);

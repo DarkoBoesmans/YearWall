@@ -40,11 +40,12 @@
 }
 
 /* Header height = --header-h, computed from the title block (core/title.ts headerHeightMm): title lines at
-   line-height 1.0, subtitle, and a gap below. Content starts at the top, so the title's cap top sits on the margin. */
+   line-height 1.0, subtitle, and a gap below. Content starts at the top, so the title's cap top sits on the margin.
+   No clip here: accents and ascenders rise above the cap-trimmed boxes into the margin, descenders into the gap below;
+   the trim is the only clip around the header. */
 .poster__header {
   position: relative;
   height: var(--header-h);
-  overflow: hidden;
   display: flex;
   align-items: flex-start;
   gap: calc(4mm * var(--paper-scale));
@@ -69,10 +70,13 @@
 }
 
 .poster__title {
+  /* The glyphs' full height (accents, ascenders, descenders) at most this far outside the cap-to-baseline box; measured
+     for the bundled faces (Oswald and Jost reach furthest, about 0.38 em). */
+  --title-ink-room: 0.45em;
   flex-shrink: 0;
   font-size: var(--title-size, 20mm);
   line-height: 1;
-  /* Box starts at the cap top and ends at the baseline; the padding gives descenders room inside the clip. */
+  /* Box starts at the cap top and ends at the baseline; the padding gives descenders room in the layout. */
   text-box: trim-both cap alphabetic;
   padding-bottom: 0.2em;
   letter-spacing: var(--title-tracking, -0.01em);
@@ -81,7 +85,9 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  overflow: hidden;
+  /* The clamp needs a clip; the clip margin lets accents, ascenders and descenders paint past the trimmed box. */
+  overflow: clip;
+  overflow-clip-margin: var(--title-ink-room);
 }
 
 .poster__subtitle {
@@ -123,23 +129,6 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* Thin (Jost) ascenders rise above its caps, past the cap-trimmed box: header and title open their clip upwards by
-   0.15 em of the title into the margin, without moving the text. */
-.poster[data-title-style='light'] {
-  --ascender-room: calc(var(--title-size, 20mm) * 0.15);
-}
-
-.poster[data-title-style='light'] .poster__header {
-  height: calc(var(--header-h) + var(--ascender-room));
-  margin-top: calc(-1 * var(--ascender-room));
-  padding-top: var(--ascender-room);
-}
-
-.poster[data-title-style='light'] .poster__title {
-  margin-top: calc(-1 * var(--ascender-room));
-  padding-top: var(--ascender-room);
-}
-
 /* Centred title (.poster--title-center): title and subtitle centred over the full width, the period label or month
    numeral on its own centred line under them. The 2 mm x scale gap is in headerHeightMm (core/title.ts). */
 .poster--title-center .poster__header {
@@ -166,9 +155,5 @@
   .poster__period-number,
   .poster__period-name {
     margin-top: -0.18em;
-  }
-
-  .poster[data-title-style='light'] .poster__title {
-    margin-top: calc(-0.18em - var(--ascender-room));
   }
 }

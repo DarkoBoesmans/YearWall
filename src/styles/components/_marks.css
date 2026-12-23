@@ -22,6 +22,15 @@
   );
 }
 
+/* Public holidays: the fill plus thin diagonal lines in the full category colour, so a holiday is told apart from the
+   weekend shade and the other fills at a glance, also on dark paper, over a month colour and in print. */
+.day-fill__stripe--holiday {
+  --hatch-line: color-mix(in srgb, var(--mark-color) var(--mark-keep), var(--mark-lift));
+  --hatch-width: max(0.25mm, calc(0.35mm * var(--paper-scale)));
+  --hatch-pitch: max(1.2mm, calc(1.8mm * var(--paper-scale)));
+  background-image: repeating-linear-gradient(-45deg, var(--hatch-line) 0 var(--hatch-width), transparent var(--hatch-width) var(--hatch-pitch));
+}
+
 /* School holidays: a quiet wash over the whole cell, under the stripes (on dark paper the plain ink, no hue). */
 .day-fill__wash {
   position: absolute;
@@ -80,22 +89,47 @@
   color: var(--color-ink-soft);
 }
 
-/* The label sits at the bottom, inside the 30% text zone, and is cut with an ellipsis. */
+/* The label sits at the bottom, inside the 30% text zone, and is cut with an ellipsis. The line is a little taller than
+   the type and the top padding small, so accents and ascenders are never cut by the clip. */
 .day-marks__label {
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
   overflow: hidden;
-  padding: 0 calc(var(--mark-label) * 0.55) calc(var(--mark-label) * 0.35);
+  padding: calc(var(--mark-label) * 0.1) calc(var(--mark-label) * 0.55) calc(var(--mark-label) * 0.3);
   font-size: calc(var(--mark-label) * 0.9); /* ink, a touch smaller: readable on every stripe */
-  line-height: 1;
+  line-height: 1.25;
   color: var(--color-ink);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-/* Compact cells (< 8 mm): colour only, no text. */
+/* A public holiday is always named: never below the 2.2 mm type floor, up to two lines, then an ellipsis. It sits on a
+   band of the cell ground, so the hatch never runs through the letters. */
+.day-marks__label--holiday {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  /* The bottom space is a transparent border, not padding: the clip ends at the padding box, so a third line never peeks. */
+  padding: calc(var(--mark-label) * 0.12) calc(var(--mark-label) * 0.3) 0;
+  border-bottom: calc(var(--mark-label) * 0.2) solid transparent;
+  font-size: max(2.2mm, calc(2.8mm * var(--paper-scale)), calc(var(--mark-label) * 0.9));
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  background: color-mix(in srgb, var(--cell-ground, var(--color-paper)) 82%, transparent);
+}
+
+/* Compact cells (< 8 mm): colour only, no text; a public holiday keeps its name, on one line. */
 .poster--compact .day-marks__label {
   display: none;
+}
+
+.poster--compact .day-marks__label--holiday {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }

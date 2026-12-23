@@ -44,9 +44,13 @@ function titleOf(kind: BlockKind, doc: CalendarDocument): string {
   }
 }
 
-interface LegendRow { name: string; color: string; adventure?: true }
+/** `kind` picks the swatch: the weekend shade, the hatched holiday fill or the adventure outline; plain is a tinted fill. */
+interface LegendRow { name: string; color: string; kind?: 'weekend' | 'holiday' | 'adventure' }
 
-/** Legend rows in fixed order: used categories, enabled iCal sources, holiday sources, dated adventures. */
+/**
+ * Legend rows in fixed order: used categories, enabled iCal sources, holiday sources, the weekend shade, dated adventures.
+ * The weekend is always listed, so every colour on the sheet is explained.
+ */
 function legendRows(doc: CalendarDocument): LegendRow[] {
   const rows: LegendRow[] = [];
   const lang = doc.locale.lang;
@@ -61,20 +65,20 @@ function legendRows(doc: CalendarDocument): LegendRow[] {
   for (const source of doc.sources.ical) {
     if (source.enabled) rows.push({ name: source.name, color: colors.get(source.categoryId) ?? colors.get(FALLBACK_CATEGORY) ?? EVENT_COLOR });
   }
-  if (doc.sources.publicHolidays) rows.push({ name: words.publicHolidays, color: PUBLIC_HOLIDAY_COLOR });
+  if (doc.sources.publicHolidays) rows.push({ name: words.publicHolidays, color: PUBLIC_HOLIDAY_COLOR, kind: 'holiday' });
   if (doc.sources.schoolHolidays.enabled) rows.push({ name: words.schoolHolidays, color: SCHOOL_HOLIDAY_COLOR });
-  if (doc.plan.adventures.items.some((a) => a.start !== undefined)) rows.push({ name: planText(doc.plan.adventures.label, 'adventures', lang), color: 'var(--color-accent)', adventure: true });
+  rows.push({ name: words.weekend, color: '', kind: 'weekend' });
+  if (doc.plan.adventures.items.some((a) => a.start !== undefined)) rows.push({ name: planText(doc.plan.adventures.label, 'adventures', lang), color: 'var(--color-accent)', kind: 'adventure' });
   return rows;
 }
 
-function legendBody(doc: CalendarDocument): HTMLElement | undefined {
+function legendBody(doc: CalendarDocument): HTMLElement {
   const rows = legendRows(doc);
-  if (rows.length === 0) return undefined;
   const body = el('div', 'block__body legend');
   for (const row of rows) {
     const item = el('div', 'legend__item');
-    const swatch = el('span', row.adventure ? 'legend__swatch legend__swatch--adventure' : 'legend__swatch');
-    swatch.style.setProperty('--swatch', row.color);
+    const swatch = el('span', row.kind ? `legend__swatch legend__swatch--${row.kind}` : 'legend__swatch');
+    if (row.color !== '') swatch.style.setProperty('--swatch', row.color);
     item.append(swatch, el('span', 'legend__name', row.name));
     body.append(item);
   }
@@ -234,9 +238,7 @@ export function renderBlocks(doc: CalendarDocument, lineCount: number, today: Is
   for (const kind of items) {
     const block = el('section', `block block--${kind}`);
     if (kind === 'legend') {
-      const legend = legendBody(doc);
-      block.append(el('h2', 'block__title', titleOf(kind, doc)));
-      if (legend) block.append(legend);
+      block.append(el('h2', 'block__title', titleOf(kind, doc)), legendBody(doc));
       root.append(block);
       continue;
     }

@@ -137,6 +137,36 @@ describe('range labels', () => {
   });
 });
 
+describe('public holidays', () => {
+  it('hatch the holiday stripe and no other', () => {
+    const root = renderMarks([dot('Anna'), holiday('Nieuwjaar')]);
+    const [event, feast] = stripes(root);
+    expect(feast?.classList.contains('day-fill__stripe--holiday')).toBe(true);
+    expect(event?.classList.contains('day-fill__stripe--holiday')).toBe(false);
+  });
+
+  it('name the holiday first, on the holiday label, so it is always printed', () => {
+    const label = renderMarks([dot('Anna'), holiday('Nieuwjaar')]).querySelector('.day-marks__label');
+    expect(label?.textContent).toBe('Nieuwjaar, Anna');
+    expect(label?.classList.contains('day-marks__label--holiday')).toBe(true);
+    expect(renderMarks([dot('Anna')]).querySelector('.day-marks__label--holiday')).toBeNull();
+  });
+
+  it('style: a diagonal hatch in the full category colour; the name at 2.2 mm or more, two lines at most, also in compact cells', () => {
+    const css = readFileSync('src/styles/components/_marks.css', 'utf8');
+    expect(css).toMatch(/\.day-fill__stripe--holiday\s*\{[^}]*--hatch-line:\s*color-mix\(in srgb, var\(--mark-color\) var\(--mark-keep\), var\(--mark-lift\)\)/);
+    expect(css).toMatch(/\.day-fill__stripe--holiday\s*\{[^}]*background-image:\s*repeating-linear-gradient\(-45deg/);
+    expect(css).toMatch(/\.day-marks__label--holiday\s*\{[^}]*font-size:\s*max\(2\.2mm,/);
+    expect(css).toMatch(/\.day-marks__label--holiday\s*\{[^}]*-webkit-line-clamp:\s*2/);
+    expect(css).toMatch(/\.poster--compact \.day-marks__label--holiday\s*\{[^}]*display:\s*-webkit-box/);
+  });
+
+  it('style: mark labels have room above the letters (no clipped tops)', () => {
+    const css = readFileSync('src/styles/components/_marks.css', 'utf8');
+    expect(css).toMatch(/\.day-marks__label\s*\{[^}]*line-height:\s*1\.25/);
+  });
+});
+
 describe('fill stylesheet', () => {
   const css = readFileSync('src/styles/components/_marks.css', 'utf8');
   it('mixes stripes opaquely over the cell ground: the mark colour lifted towards the ink, at a modest share', () => {

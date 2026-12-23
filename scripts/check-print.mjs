@@ -691,9 +691,14 @@ try {
         stripes: stripes.length,
         inside: stripes.every((r) => r.width > 0 && r.height > 0 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5),
         labelShown: getComputedStyle(document.querySelector(`${sel} .day-marks__label`)).display !== 'none',
+        labelInside: (() => {
+          const l = document.querySelector(`${sel} .day-marks__label`).getBoundingClientRect();
+          return l.top >= c.top - 0.5 && l.bottom <= c.bottom + 0.5;
+        })(),
       };
     }, weekCell(iso(m, d)));
-    check(`A4 portrait weeks ${iso(m, d)}: stripes inside the cell, no label`, r.stripes >= 1 && r.inside && !r.labelShown, JSON.stringify(r));
+    // every one of these days is a public holiday: compact cells keep its name (one line)
+    check(`A4 portrait weeks ${iso(m, d)}: stripes inside the cell, the holiday name shown inside it`, r.stripes >= 1 && r.inside && r.labelShown && r.labelInside, JSON.stringify(r));
   }
 
   // week grid: a vacation crossing week lines is filled on every day, on at least two lines
@@ -1764,6 +1769,143 @@ try {
     await page.click('button:has-text("Print poster")');
     await page.waitForFunction(() => window.__titleFontAtPrint !== null);
     check('print: the title face is loaded when window.print() runs', await page.evaluate(() => window.__titleFontAtPrint === true));
+  }
+
+  // r6: every grid cell closed on all four sides, each edge drawn exactly once (by the cell or the visible neighbour across it)
+  {
+    const edges = () => page.evaluate(() => {
+      const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+      const root = poster.querySelector('.year-grid, .week-grid');
+      const items = [...root.querySelectorAll('.year-grid__corner, .year-grid__label, .year-grid__cell, .week-grid__corner, .week-grid__label, .week-grid__rail, .week-grid__cell, .week-grid__blank')];
+      const hidden = (e) => e.matches('.year-grid__cell--empty, .week-grid__cell--outside, .week-grid__blank');
+      const OPP = { top: 'bottom', right: 'left', bottom: 'top', left: 'right' };
+      const drawn = (e, side) => {
+        const cs = getComputedStyle(e);
+        const c = cs[`border-${side}-color`];
+        return parseFloat(cs[`border-${side}-width`]) > 0 && cs[`border-${side}-style`] !== 'none' && c !== 'transparent' && !/,\s*0\)$/.test(c);
+      };
+      const boxes = items.map((e) => ({ e, r: e.getBoundingClientRect() }));
+      const at = (x, y, self) => boxes.find((b) => b.e !== self && x > b.r.left && x < b.r.right && y > b.r.top && y < b.r.bottom);
+      const gaps = [];
+      const doubles = [];
+      for (const { e, r } of boxes) {
+        if (hidden(e)) continue;
+        const cx = (r.left + r.right) / 2;
+        const cy = (r.top + r.bottom) / 2;
+        const probe = { top: [cx, r.top - 0.75], bottom: [cx, r.bottom + 0.75], left: [r.left - 0.75, cy], right: [r.right + 0.75, cy] };
+        for (const side of Object.keys(OPP)) {
+          const n = at(...probe[side], e);
+          const mine = drawn(e, side);
+          const theirs = n && !hidden(n.e) ? drawn(n.e, OPP[side]) : false;
+          const label = `${e.dataset.date ?? e.textContent.trim().slice(0, 6)} ${e.className.split(' ')[0]} ${side}`;
+          if (!mine && !theirs) gaps.push(label);
+          if (mine && theirs) doubles.push(label);
+        }
+      }
+      return { items: boxes.length, gaps: gaps.slice(0, 5), gapCount: gaps.length, doubles: doubles.slice(0, 5), doubleCount: doubles.length };
+    });
+    for (const paper of ['A4', 'A1']) {
+      for (const orientation of ['landscape', 'portrait']) {
+        for (const grid of ['months', 'weeks']) {
+          for (const period of [{ kind: 'year' }, { kind: 'half', index: 1 }, { kind: 'third', index: 2 }, { kind: 'quarter', index: 1 }, { kind: 'month', index: 2 }]) {
+            if (period.kind === 'month' && grid === 'months') continue;
+            const d = v4({ grid, poster: { paper, orientation, period } });
+            d.theme = { preset: 'spectrum', overrides: {}, monthColors: paper === 'A1' };
+            await seed(d);
+            const m = await edges();
+            check(`borders ${paper} ${orientation} ${grid} ${period.kind}: every cell, label and corner closed on four sides, no doubled line`, m.items > 0 && m.gapCount === 0 && m.doubleCount === 0, JSON.stringify(m));
+          }
+        }
+      }
+    }
+    // the corner of the months grid draws its right and bottom lines (the "Date" corner the owner saw open)
+    await seed(v4({ poster: { paper: 'A4', orientation: 'landscape' } }));
+    const corner = await page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector('.sheet-set__item--current .year-grid__corner') ?? document.querySelector('.year-grid__corner'));
+      return ['Top', 'Right', 'Bottom', 'Left'].map((s) => parseFloat(cs[`border${s}Width`]));
+    });
+    check('months grid corner: a line on all four sides', corner.every((w) => w > 0), JSON.stringify(corner));
+  }
+
+  // r6: public holidays are hatched and always named (readable size, two lines at most); the legend explains the weekend and the hatch
+  {
+    for (const [paper, orientation, grid] of [['A4', 'landscape', 'months'], ['A1', 'landscape', 'months'], ['A4', 'portrait', 'weeks']]) {
+      await seed(v4({ grid, poster: { paper, orientation } }));
+      const h = await page.evaluate((date) => {
+        const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+        const c = poster.querySelector(`[data-date="${date}"]`);
+        const stripe = c.querySelector('.day-fill__stripe--holiday');
+        const label = c.querySelector('.day-marks__label');
+        const cs = getComputedStyle(label);
+        const lh = parseFloat(cs.lineHeight);
+        const lr = label.getBoundingClientRect();
+        const cr = c.getBoundingClientRect();
+        return {
+          hatch: !!stripe && getComputedStyle(stripe).backgroundImage.includes('repeating-linear-gradient'),
+          named: label.classList.contains('day-marks__label--holiday') && label.textContent.startsWith('Belgian National Day') && cs.display !== 'none',
+          fontOk: parseFloat(cs.fontSize) >= (2.2 * 96) / 25.4 - 0.05,
+          lines: Math.round(label.clientHeight / lh),
+          inside: lr.top >= cr.top - 0.5 && lr.bottom <= cr.bottom + 0.5 && lr.left >= cr.left - 0.5 && lr.right <= cr.right + 0.5,
+        };
+      }, iso(7, 21));
+      check(`public holiday ${paper} ${orientation} ${grid}: hatched, named first at 2.2 mm or more, at most 2 lines, inside the cell`, h.hatch && h.named && h.fontOk && h.lines <= 2 && h.inside, JSON.stringify(h));
+    }
+    for (const [lang, word] of [['en', 'Weekend'], ['nl', 'Weekend'], ['fr', 'Week-end'], ['de', 'Wochenende']]) {
+      await seed({ ...v4({ poster: { paper: 'A3', orientation: 'landscape' } }), locale: { lang, weekdays: 'short', months: 'short' } });
+      const l = await page.evaluate(() => {
+        const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+        const items = [...poster.querySelectorAll('.legend__item')];
+        const weekend = items.find((i) => i.querySelector('.legend__swatch--weekend'));
+        const holiday = items.find((i) => i.querySelector('.legend__swatch--holiday'));
+        const cell = poster.querySelector('.year-grid__cell--weekend:not(:has(.day-fill))');
+        return {
+          name: weekend?.textContent,
+          swatch: weekend ? getComputedStyle(weekend.querySelector('.legend__swatch')).backgroundColor : null,
+          cell: cell ? getComputedStyle(cell).backgroundColor : null,
+          hatch: holiday ? getComputedStyle(holiday.querySelector('.legend__swatch')).backgroundImage.includes('repeating-linear-gradient') : false,
+        };
+      });
+      check(`legend ${lang}: "${word}" entry in the weekend shade, public-holiday swatch hatched`, l.name === word && l.swatch === l.cell && l.hatch, JSON.stringify(l));
+    }
+    await page.locator('.block--legend').first().screenshot({ path: `${OUT}/r6-legend.png` });
+  }
+
+  // r6: no title style clips its title or period label: the text's line boxes (accents, ascenders, descenders) stay inside the
+  // title's clip (its box plus overflow-clip-margin) and inside the trim, for every style, paper, orientation and period kind
+  for (const style of ['classic', 'condensed', 'light', 'serif', 'rounded']) {
+    const bad = [];
+    for (const paper of ['A4', 'A3', 'A2', 'A1']) {
+      for (const orientation of ['portrait', 'landscape']) {
+        for (const period of [{ kind: 'year' }, { kind: 'quarter', index: 1 }, { kind: 'month', index: 2 }]) {
+          for (const align of ['left', 'center']) {
+            await seed({ ...v4({ poster: { paper, orientation, period } }), title: 'Février 2027 — Famille Ågjy', locale: { lang: 'fr', weekdays: 'short', months: 'long' }, theme: { preset: 'paper', overrides: {}, monthColors: false, title: { style, align } } });
+            const over = await page.evaluate(async () => {
+              await document.fonts.ready;
+              const poster = document.querySelector('.sheet-set__item--current .poster') ?? document.querySelector('.poster');
+              const trim = poster.querySelector('.poster__trim').getBoundingClientRect();
+              const out = [];
+              for (const el of poster.querySelectorAll('.poster__title, .poster__period-number, .poster__period-name, .poster__period:not(.poster__period--month)')) {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                const rects = [...range.getClientRects()];
+                const top = Math.min(...rects.map((r) => r.top));
+                const bottom = Math.max(...rects.map((r) => r.bottom));
+                const box = el.getBoundingClientRect();
+                const title = el.classList.contains('poster__title');
+                const scale = box.width / el.offsetWidth || 1;
+                const margin = title ? (parseFloat(getComputedStyle(el).overflowClipMargin) || 0) * scale : Infinity;
+                const clipTop = Math.max(box.top - margin, trim.top);
+                const clipBottom = Math.min(box.bottom + margin, trim.bottom);
+                if (top < clipTop - 0.5 || bottom > clipBottom + 0.5) out.push(`${el.className} ${Math.round(clipTop - top)}/${Math.round(bottom - clipBottom)}`);
+              }
+              return out;
+            });
+            for (const o of over) bad.push(`${paper} ${orientation} ${period.kind} ${align}: ${o}`);
+          }
+        }
+      }
+    }
+    check(`title ${style}: title and period label never clipped (all papers, orientations, periods, alignments; "Février", "Å", descenders)`, bad.length === 0, bad.slice(0, 4).join('; '));
   }
 
   // iCal upload, CORS failure, JSON round-trip and display mode, on a page at deviceScaleFactor 2 (it also takes the screenshots)

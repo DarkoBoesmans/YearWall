@@ -138,10 +138,16 @@
   outline-offset: calc(-0.6mm * var(--paper-scale));
 }
 
-/* Outer top/left lines live on the labels (inside their tracks), so they do not add to the grid size fitCells computed. */
+/* Outer top/left lines live on the labels (inside their tracks), so they do not add to the grid size fitCells computed.
+   The corner is a cell like the others: closed on all four sides, so the date header and the month labels meet it. */
 .year-grid__corner,
 .year-grid__label--column {
   border-top: var(--line-width) solid var(--color-line);
+}
+
+.year-grid__corner {
+  border-right: var(--line-width) solid var(--color-line);
+  border-bottom: var(--line-width) solid var(--color-line);
 }
 
 .year-grid__corner,

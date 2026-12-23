@@ -56,11 +56,11 @@ describe('notes and legend blocks', () => {
     expect(css).toMatch(/\.block__text\s*\{[^}]*line-height:\s*var\(--block-pitch\)/);
   });
 
-  it('lists used categories, then holidays, then adventures', () => {
+  it('lists used categories, then holidays, the weekend, then adventures', () => {
     const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps', start: '2027-08-01' as const }] } };
     const d = withBlocks(doc, { events: [day, range], plan: adv });
     const on = { ...d, sources: { ...d.sources, schoolHolidays: { ...d.sources.schoolHolidays, enabled: true } } };
-    expect(legend(on)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Adventures']);
+    expect(legend(on)).toEqual([cat.name, 'Public holidays', 'School holidays', 'Weekend', 'Adventures']);
   });
 
   it('has no school holidays entry while they are off (the default)', () => {
@@ -74,7 +74,7 @@ describe('notes and legend blocks', () => {
     });
     const sources = { ...doc.sources, publicHolidays: false, schoolHolidays: { ...doc.sources.schoolHolidays, enabled: false }, ical: [src('a', 'Bins', true), src('b', 'Hidden', false)] };
     const d = withBlocks(doc, { sources });
-    expect(legend(d)).toEqual(['Bins']);
+    expect(legend(d)).toEqual(['Bins', 'Weekend']);
     const swatch = renderPoster(d, '2027-03-04').querySelector<HTMLElement>('.legend__swatch');
     expect(swatch?.style.getPropertyValue('--swatch')).toBe(cat.color);
   });
@@ -91,15 +91,33 @@ describe('notes and legend blocks', () => {
   it('omits unused categories, undated adventures and switched-off sources', () => {
     const off = { ...doc.sources, publicHolidays: false, schoolHolidays: { ...doc.sources.schoolHolidays, enabled: false } };
     const adv = { ...doc.plan, adventures: { ...doc.plan.adventures, items: [{ id: 'a', title: 'Alps' }] } };
-    expect(legend(withBlocks(doc, { sources: off, plan: adv }))).toEqual([]);
-    expect(legend(withBlocks(doc, { sources: off, events: [day] }))).toEqual([cat.name]);
+    expect(legend(withBlocks(doc, { sources: off, plan: adv }))).toEqual(['Weekend']);
+    expect(legend(withBlocks(doc, { sources: off, events: [day] }))).toEqual([cat.name, 'Weekend']);
   });
 
-  it('shows only the title for an empty legend', () => {
+  it('always explains the weekend shade, with a swatch in the weekend colour', () => {
     const off = { ...doc.sources, publicHolidays: false, schoolHolidays: { ...doc.sources.schoolHolidays, enabled: false } };
     const block = renderPoster(withBlocks(doc, { sources: off }), '2027-03-04').querySelector('.block--legend');
-    expect(block?.querySelector('.block__body')).toBeNull();
     expect(block?.querySelector('.block__title')?.textContent).toBe('Legend');
+    expect([...(block?.querySelectorAll('.legend__item') ?? [])].map((n) => n.textContent)).toEqual(['Weekend']);
+    expect(block?.querySelector('.legend__swatch')?.className).toBe('legend__swatch legend__swatch--weekend');
+    expect(readFileSync('src/styles/components/_blocks.css', 'utf8')).toMatch(
+      /\.legend__swatch--weekend\s*\{[^}]*background:\s*var\(--color-weekend, color-mix\(in srgb, var\(--color-ink\) var\(--weekend-mix\), var\(--ground\)\)\)/,
+    );
+  });
+
+  it('names the weekend in the poster language', () => {
+    const names = (lang: 'nl' | 'fr' | 'de') => legend({ ...withBlocks(doc, {}), locale: { lang, weekdays: 'short', months: 'short' } });
+    expect(names('nl')).toContain('Weekend');
+    expect(names('fr')).toContain('Week-end');
+    expect(names('de')).toContain('Wochenende');
+  });
+
+  it('hatches the public-holiday swatch like the holiday cells', () => {
+    const block = renderPoster(withBlocks(doc, {}), '2027-03-04').querySelector('.block--legend');
+    const holiday = [...(block?.querySelectorAll('.legend__item') ?? [])].find((i) => i.textContent === 'Public holidays');
+    expect(holiday?.querySelector('.legend__swatch')?.classList.contains('legend__swatch--holiday')).toBe(true);
+    expect(readFileSync('src/styles/components/_blocks.css', 'utf8')).toMatch(/\.legend__swatch--holiday\s*\{[^}]*repeating-linear-gradient\(-45deg/);
   });
 });
 

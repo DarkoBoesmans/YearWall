@@ -148,6 +148,20 @@
   border: max(0.3mm, calc(0.6mm * var(--paper-scale))) solid var(--adventure-line);
 }
 
+/* Public holidays: the same hatch as on the grid (components/_marks.css), at the swatch's scale. */
+.legend__swatch--holiday {
+  --hatch-line: color-mix(in srgb, var(--swatch) var(--mark-keep), var(--mark-lift));
+  --hatch-width: max(0.25mm, calc(0.35mm * var(--paper-scale)));
+  background-color: color-mix(in srgb, color-mix(in srgb, var(--swatch) var(--mark-keep), var(--mark-lift)) var(--mark-tint), var(--ground));
+  background-image: repeating-linear-gradient(-45deg, var(--hatch-line) 0 var(--hatch-width), transparent var(--hatch-width) calc(var(--block-pitch) * 0.1));
+}
+
+/* The weekend: the shade the weekend cells have (components/_year-grid.css), with a plain line around it. */
+.legend__swatch--weekend {
+  background: var(--color-weekend, color-mix(in srgb, var(--color-ink) var(--weekend-mix), var(--ground)));
+  border-color: var(--color-line);
+}
+
 /* Year plan: rows sit on the same ruled lines as Notes. Every row is exactly one pitch high.
    When rows do not fit, the adventures shrink first (blank slots, then the end of the list); goal and habits keep their rows. */
 .plan {
