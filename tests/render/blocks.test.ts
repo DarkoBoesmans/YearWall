@@ -113,11 +113,16 @@ describe('notes and legend blocks', () => {
     expect(names('de')).toContain('Wochenende');
   });
 
-  it('hatches the public-holiday swatch like the holiday cells', () => {
+  it('draws the public-holiday swatch as the holiday mark the cells carry, in every style', () => {
     const block = renderPoster(withBlocks(doc, {}), '2027-03-04').querySelector('.block--legend');
     const holiday = [...(block?.querySelectorAll('.legend__item') ?? [])].find((i) => i.textContent === 'Public holidays');
     expect(holiday?.querySelector('.legend__swatch')?.classList.contains('legend__swatch--holiday')).toBe(true);
-    expect(readFileSync('src/styles/components/_blocks.css', 'utf8')).toMatch(/\.legend__swatch--holiday\s*\{[^}]*repeating-linear-gradient\(-45deg/);
+    expect(readFileSync('src/styles/components/_blocks.css', 'utf8')).toMatch(/\.legend__swatch--holiday\s*\{[^}]*--holiday-color:\s*var\(--swatch\)[^}]*background:\s*var\(--holiday-ink\)/);
+    // Each style that reshapes the holiday mark reshapes the swatch with it.
+    for (const style of ['swiss', 'brutal', 'tiles', 'editorial', 'graph', 'pop']) {
+      const css = readFileSync(`src/styles/components/_style-${style}.css`, 'utf8');
+      if (/\.day-fill--holiday::before\s*\{/.test(css) && !/content:\s*none/.test(css)) expect(css, style).toMatch(/\.legend__swatch--holiday/);
+    }
   });
 });
 
@@ -241,7 +246,7 @@ describe('year plan layout', () => {
 
   it('pressed Done today text (ink on paper) and the small dates (ink-soft on paper) pass 4.5:1 in every preset', () => {
     for (const id of THEME_IDS) {
-      const v = themeVars({ preset: id, overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } });
+      const v = themeVars({ preset: id, overrides: {}, monthColors: false, title: { style: 'swiss', align: 'left' } });
       expect(contrastRatio(v['--color-ink'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(v['--color-ink-soft'] ?? '', v['--color-paper'] ?? '')).toBeGreaterThanOrEqual(4.5);
     }

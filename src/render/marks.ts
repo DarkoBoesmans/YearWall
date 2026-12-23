@@ -27,7 +27,7 @@ function stripe(mark: DayMark, position: DayMark['position']): HTMLElement {
   const node = document.createElement('div');
   node.className = 'day-fill__stripe';
   if (mark.source === 'adventure') node.classList.add('day-fill__stripe--adventure', `day-fill__stripe--${position}`);
-  // A public holiday is hatched as well as filled, so it never reads as just another tint.
+  // A public holiday gets the style's holiday mark (components/_marks.css and the style files), never a plain tint.
   if (mark.source === 'public-holiday') node.classList.add('day-fill__stripe--holiday');
   node.style.setProperty('--mark-color', mark.color);
   node.dataset['source'] = mark.source;
@@ -69,6 +69,12 @@ export function renderMarks(marks: DayMark[], edges?: LineEdges): HTMLElement {
   const holiday = shown.some((m) => m.source === 'public-holiday');
   const named = holiday ? [...shown.filter((m) => m.source === 'public-holiday'), ...shown.filter((m) => m.source !== 'public-holiday')] : shown;
   const label = text('div', 'day-marks__label', named.map((m) => m.label).join(', '));
+  const holidayMark = ordered.find((m) => m.source === 'public-holiday');
+  if (holidayMark) {
+    // The whole day carries the holiday mark (its glyph sits on the cell, not on a stripe), in the holiday colour.
+    root.classList.add('day-fill--holiday');
+    root.style.setProperty('--holiday-color', holidayMark.color);
+  }
   if (holiday) label.classList.add('day-marks__label--holiday');
   root.append(label);
   return root;

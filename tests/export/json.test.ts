@@ -6,7 +6,7 @@ import type { Storage } from '../../src/storage/storage';
 function richDoc(year: number): CalendarDocument {
   const d = createDefaultDocument(year);
   d.title = 'Our year';
-  d.theme = { preset: 'paper', overrides: { accent: '#112233' }, monthColors: true, title: { style: 'classic', align: 'left' } } as CalendarDocument['theme'];
+  d.theme = { preset: 'paper', overrides: { accent: '#112233' }, monthColors: true, title: { style: 'swiss', align: 'left' } } as CalendarDocument['theme'];
   d.todos = [{ id: 't1', date: `${year}-03-04`, text: 'Call', done: true }];
   d.habitLog = { q1: [`${year}-01-02`], q2: [], q3: [], q4: [] };
   d.notes = 'hello';

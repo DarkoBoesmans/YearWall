@@ -22,13 +22,36 @@
   );
 }
 
-/* Public holidays: the fill plus thin diagonal lines in the full category colour, so a holiday is told apart from the
-   weekend shade and the other fills at a glance, also on dark paper, over a month colour and in print. */
+/* Public holidays: a mark, not a fill. Each sheet style draws it its own way (components/_style-*.css) from the same
+   hooks; this is the shared base. The cell stays the paper (a soft tint at most), so it stays writable:
+   - --holiday-hue: the colour the style draws holidays in (default the holiday category colour; Swiss and Pop take the
+     accent, Brutal the ink). --holiday-ink is that colour lifted for dark paper, like every mark.
+   - .day-fill--holiday::before: the glyph (a dot here; a sticker, corner flag or quarter disc in the styles), top right.
+   - .day-marks__label--holiday: the name, in the style's label face, never under 2.2 mm, two lines at most.
+   The legend swatch (components/_blocks.css) reads the same hooks, so it matches the cells exactly. */
+.day-fill--holiday,
+.legend__swatch--holiday {
+  --holiday-ink: color-mix(in srgb, var(--holiday-hue, var(--holiday-color)) var(--mark-keep), var(--mark-lift));
+}
+
+.day-fill--holiday {
+  --holiday-glyph: clamp(2.2mm, calc(min(var(--cell-w), var(--cell-h)) * 0.34), 11mm);
+}
+
 .day-fill__stripe--holiday {
-  --hatch-line: color-mix(in srgb, var(--mark-color) var(--mark-keep), var(--mark-lift));
-  --hatch-width: max(0.25mm, calc(0.35mm * var(--paper-scale)));
-  --hatch-pitch: max(1.2mm, calc(1.8mm * var(--paper-scale)));
-  background-image: repeating-linear-gradient(-45deg, var(--hatch-line) 0 var(--hatch-width), transparent var(--hatch-width) var(--hatch-pitch));
+  background: color-mix(in srgb, var(--holiday-ink) var(--holiday-tint, 10%), var(--cell-ground, var(--color-paper)));
+}
+
+.day-fill--holiday::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--holiday-glyph) * 0.35);
+  right: calc(var(--holiday-glyph) * 0.35);
+  z-index: 1;
+  width: calc(var(--holiday-glyph) * 0.6);
+  height: calc(var(--holiday-glyph) * 0.6);
+  border-radius: 50%;
+  background: var(--holiday-ink);
 }
 
 /* School holidays: a quiet wash over the whole cell, under the stripes (on dark paper the plain ink, no hue). */
@@ -105,22 +128,23 @@
   text-overflow: ellipsis;
 }
 
-/* A public holiday is always named: never below the 2.2 mm type floor, up to two lines, then an ellipsis. It sits on a
-   band of the cell ground, so the hatch never runs through the letters. */
+/* A public holiday is always named: never below the 2.2 mm type floor, up to two lines, then an ellipsis. */
 .day-marks__label--holiday {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   /* The bottom space is a transparent border, not padding: the clip ends at the padding box, so a third line never peeks. */
-  padding: calc(var(--mark-label) * 0.12) calc(var(--mark-label) * 0.3) 0;
-  border-bottom: calc(var(--mark-label) * 0.2) solid transparent;
+  padding: calc(var(--mark-label) * 0.12) calc(var(--mark-label) * 0.4) 0;
+  border-bottom: calc(var(--mark-label) * 0.25) solid transparent;
+  font-family: var(--font-label);
+  font-weight: var(--holiday-weight, 600);
   font-size: max(2.2mm, calc(2.8mm * var(--paper-scale)), calc(var(--mark-label) * 0.9));
   line-height: 1.2;
   white-space: normal;
   overflow-wrap: anywhere;
   hyphens: auto;
-  background: color-mix(in srgb, var(--cell-ground, var(--color-paper)) 82%, transparent);
+  color: var(--color-ink);
 }
 
 /* Compact cells (< 8 mm): colour only, no text; a public holiday keeps its name, on one line. */

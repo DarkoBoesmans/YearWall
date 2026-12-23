@@ -35,6 +35,7 @@
 .year-grid__label--date {
   font-family: var(--font-numeral);
   font-weight: var(--numeral-weight);
+  font-style: var(--numeral-style, normal);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
 }

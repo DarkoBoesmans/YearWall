@@ -3,7 +3,7 @@ import { buildMonthGrid, type GridCell, type YearGrid } from '../core/grid';
 import type { DayMark } from '../core/marks';
 import { periodMonths } from '../core/period';
 import type { CalendarDocument } from '../model/document';
-import { applyMonthGround } from './ground';
+import { applyMonthGround, markMonth } from './ground';
 import { defaultLabels, type GridLabels } from './labels';
 import { renderMarks, type LineEdges } from './marks';
 
@@ -54,6 +54,7 @@ export function monthRowsGrid(doc: CalendarDocument): YearGrid {
 /** A month name (row in landscape, column in portrait): always marked, so the month label scale applies; coloured when on. */
 function monthLabel(label: HTMLElement, month: number | undefined, monthColors: boolean): HTMLElement {
   label.classList.add('year-grid__label--month');
+  if (month !== undefined) markMonth(label, month);
   if (monthColors && month !== undefined) applyMonthGround(label, month);
   return label;
 }

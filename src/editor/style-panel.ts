@@ -5,7 +5,7 @@ import { themeVars, type Theme } from '../themes/theme';
 import { STYLES, styleData, styleVars, TITLE_STYLE_IDS, type TitleAlign, type TitleSettings, type TitleStyle } from '../themes/styles';
 
 export interface StylePanel {
-  /** The Style section: the five sheet styles. */
+  /** The Style section: the six sheet styles. */
   root: HTMLElement;
   /** The Title section: where the title sits. */
   titleRoot: HTMLElement;
@@ -26,16 +26,21 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return node;
 }
 
-/** The theme's paper and ink on a swatch, so the five cards show the sheet in its current colours. */
+/** The theme colours a swatch uses, so the six cards show the sheet in its current colours. */
+const PAINTED = ['--color-paper', '--color-ink', '--color-accent', '--month-1', '--month-2', '--month-3', '--month-ink'] as const;
+
 function paint(node: HTMLElement, theme: Theme): void {
   const vars = themeVars(theme);
-  node.style.setProperty('--color-paper', vars['--color-paper'] ?? '#ffffff');
-  node.style.setProperty('--color-ink', vars['--color-ink'] ?? '#111111');
+  for (const name of PAINTED) node.style.setProperty(name, vars[name] ?? '');
 }
 
+/** The day the miniature marks as a public holiday, so each card shows its style's holiday mark. */
+const HOLIDAY_DAY = 5;
+
 /**
- * A miniature of the sheet in one style: "2027" in its title face over a weekday header and a 2 x 3 grid with its
- * numerals, lines, frame and header treatment. Pure DOM and the style's own custom properties (components/_style-panel.css).
+ * A miniature of the sheet in one style: "2027" in its title composition over a weekday header and a 2 x 3 grid with its
+ * numerals, lines, cell shape, header treatment and holiday mark (day 5). Pure DOM and the style's own custom
+ * properties and data attributes (components/_style-panel.css draws each style's signature).
  */
 export function styleSwatch(style: TitleStyle, theme: Theme): HTMLElement {
   const node = el('span', 'style-swatch');
@@ -43,8 +48,16 @@ export function styleSwatch(style: TitleStyle, theme: Theme): HTMLElement {
   Object.assign(node.dataset, styleData(style));
   paint(node, theme);
   const grid = el('span', 'style-swatch__grid');
-  for (const day of HEAD) grid.append(el('span', 'style-swatch__head', day));
-  for (let day = 1; day <= 6; day++) grid.append(el('span', 'style-swatch__cell', String(day)));
+  HEAD.forEach((day, i) => {
+    const head = el('span', 'style-swatch__head', day);
+    head.style.setProperty('--label-month', `var(--month-${i + 1})`);
+    grid.append(head);
+  });
+  for (let day = 1; day <= 6; day++) {
+    const cell = el('span', 'style-swatch__cell', String(day));
+    if (day === HOLIDAY_DAY) cell.classList.add('style-swatch__cell--holiday');
+    grid.append(cell);
+  }
   node.append(el('span', 'style-swatch__title', '2027'), grid);
   return node;
 }

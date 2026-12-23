@@ -1,0 +1,107 @@
+/* Tiles (themes/styles.ts): squigglylines.shop. Every day, header and month name is a rounded paper tile on a plate in
+   a light wash of the accent, with open gutters between them (the style's gutter, render/poster.ts gutterOf): no lines
+   at all. Chunky rounded type, big light numerals the marker writes over, the title in the accent.
+   Public holidays: a round sticker in the accent with a star knocked out, top right; the tile stays paper.
+   The legend swatch is the same sticker. */
+.poster[data-style='tiles'] {
+  --plate: color-mix(in srgb, var(--color-accent) 34%, var(--color-paper));
+  --tile-radius: max(0.6mm, calc(2mm * var(--paper-scale)));
+  --holiday-hue: var(--color-accent);
+  --holiday-tint: 0%;
+}
+
+.poster[data-style='tiles'] .poster__title,
+.poster[data-style='tiles'] .poster__period-number {
+  color: var(--color-accent);
+}
+
+/* The plate: the gutters show it; it reaches one gutter past the outer tiles (outside the fitted box). */
+.poster[data-style='tiles'] .year-grid,
+.poster[data-style='tiles'] .week-grid__segment {
+  background: var(--plate);
+  box-shadow: 0 0 0 var(--gutter) var(--plate);
+  border-radius: var(--tile-radius);
+}
+
+.poster[data-style='tiles'] .week-grid {
+  gap: var(--gutter);
+}
+
+.poster[data-style='tiles'] .year-grid::after,
+.poster[data-style='tiles'] .week-grid::after {
+  content: none;
+}
+
+.poster[data-style='tiles'] .year-grid,
+.poster[data-style='tiles'] .week-grid {
+  overflow: visible;
+}
+
+/* Every tile: rounded paper, no lines. */
+.poster[data-style='tiles'] :is(.year-grid__cell, .year-grid__label, .year-grid__corner, .week-grid__cell, .week-grid__label, .week-grid__corner, .week-grid__rail) {
+  border-color: transparent;
+  border-radius: var(--tile-radius);
+  box-shadow: none;
+}
+
+/* A month sheet's Monday label draws the grid's left edge (components/_week-grid.css); tiles have no edges. */
+.poster[data-style='tiles'] .week-grid--month .week-grid__segment > .week-grid__label:first-child {
+  border-left-color: transparent;
+}
+
+/* The week line and the month step are gaps already: no heavier lines. */
+.poster[data-style='tiles'] .year-grid__cell--week-end {
+  --week-line-color: transparent;
+}
+
+/* No tile where there is no day (30 Feb, days outside the period): the plate shows. */
+.poster[data-style='tiles'] .year-grid__cell--empty,
+.poster[data-style='tiles'] .week-grid__cell--outside {
+  background: transparent;
+}
+
+.poster[data-style='tiles'] .week-grid__blank {
+  border-radius: var(--tile-radius);
+}
+
+/* Big, light numerals: they name the day from across the room and a marker writes over them. */
+.poster[data-style='tiles'] .week-grid__day {
+  color: color-mix(in srgb, var(--color-accent) 70%, var(--cell-ground));
+}
+
+.poster[data-style='tiles'] .year-grid__label--month,
+.poster[data-style='tiles'] .week-grid__rail-label {
+  color: var(--color-accent);
+}
+
+.poster[data-style='tiles'] .year-grid__weekday {
+  color: var(--color-ink);
+}
+
+/* Holidays: the sticker. */
+.poster[data-style='tiles'] .day-fill--holiday::before {
+  content: '★';
+  display: grid;
+  place-items: center;
+  top: calc(var(--holiday-glyph) * 0.2);
+  right: calc(var(--holiday-glyph) * 0.2);
+  width: var(--holiday-glyph);
+  height: var(--holiday-glyph);
+  font-size: calc(var(--holiday-glyph) * 0.62);
+  line-height: 1;
+  color: var(--color-paper);
+}
+
+.poster[data-style='tiles'] .legend__swatch--holiday {
+  display: grid;
+  place-items: center;
+  width: calc(var(--block-pitch) * 0.4);
+  height: calc(var(--block-pitch) * 0.4);
+}
+
+.poster[data-style='tiles'] .legend__swatch--holiday::after {
+  content: '★';
+  font-size: calc(var(--block-pitch) * 0.25);
+  line-height: 1;
+  color: var(--color-paper);
+}

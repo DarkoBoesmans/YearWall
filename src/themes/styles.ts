@@ -1,18 +1,33 @@
 /**
- * Sheet styles: each one designs the whole sheet (type, lines, header, blocks, legend); the theme gives the colours.
- * Everything a style sets lives here: the poster gets it as custom properties (styleVars) plus data attributes
- * (styleData) that components/_sheet-style.css reads. The stored id is `theme.title.style` (unchanged since v8).
+ * Sheet styles: each one is a whole design concept for the sheet (title composition, header, numerals, cell shape,
+ * accent use, side blocks and the public-holiday mark); the theme gives the colours. Everything a style sets lives
+ * here: the poster gets it as custom properties (styleVars) plus data attributes (styleData), and
+ * components/_sheet-style.css (shared treatments) and components/_style-<id>.css (the concept's signature) read them.
+ * The stored id is `theme.title.style`; the ids of the first five styles still load (LEGACY_STYLES).
  *
- * Each style is grounded in one of the owner's reference reels (Videos/Inspo/Calender):
- * Classic: the2027.store / bnfane_ (neutral grotesk, even grid, a solid header strip).
- * Condensed: justrachelvthings (big condensed caps month names, bold numerals).
- * Light: kaleidoscope_living (big thin lowercase month names, fine lines, lots of paper).
- * Serif: scorpiorisingmedia (serif headline, spaced caps labels, fine editorial rules).
- * Rounded: squigglylines.shop (chunky rounded numerals and caps, soft corners).
+ * Each concept is grounded in one of the owner's reference reels (Videos/Inspo/Calender):
+ * Swiss: the2027.store + bnfane_ (a huge grotesk year, one red bar, a strict grid).
+ * Brutal: justrachelvthings' heavy blocks pushed to print-shop extremes (thick frame, inverted bars, monospace).
+ * Tiles: squigglylines.shop (rounded tiles with gaps on a coloured plate, chunky numerals).
+ * Editorial: scorpiorisingmedia (a serif headline, spaced caps, fine rules, lots of paper).
+ * Graph: _dshott's aligned grid and the burgundy calendar's little corner triangles (engineering pad, coordinates).
+ * Pop: justrachelvthings (a colour block per month, huge condensed caps), set as Bauhaus shapes.
  */
-export const TITLE_STYLE_IDS = ['classic', 'condensed', 'light', 'serif', 'rounded'] as const;
+export const TITLE_STYLE_IDS = ['swiss', 'brutal', 'tiles', 'editorial', 'graph', 'pop'] as const;
 export type TitleStyle = (typeof TITLE_STYLE_IDS)[number];
 export type TitleAlign = 'left' | 'center';
+
+/** The first five styles (documents up to this change) and the bold concept nearest to each. */
+export const LEGACY_STYLES: Record<string, TitleStyle> = {
+  classic: 'swiss',
+  condensed: 'pop',
+  light: 'graph',
+  serif: 'editorial',
+  rounded: 'tiles',
+};
+
+/** New documents start in this style. */
+export const DEFAULT_STYLE: TitleStyle = 'swiss';
 
 export interface TitleSettings {
   style: TitleStyle;
@@ -23,15 +38,18 @@ type Case = 'none' | 'uppercase' | 'lowercase';
 
 export interface StyleSpec {
   label: string;
+  /** One line for the picker: the concept. */
+  idea: string;
   /**
    * Cap height of the label and numeral face, as a share of the font size: the OS/2 sCapHeight / unitsPerEm of the
-   * bundled @fontsource face (tests/themes/cap-height.test.ts reads them). Classic uses system type: Liberation Sans
-   * (0.688), the smallest in its stack (Helvetica 0.717, Arial 0.716).
+   * bundled @fontsource face (tests/themes/cap-height.test.ts reads them). System faces take the smallest of their
+   * stack: Swiss Liberation Sans (0.688; Helvetica 0.717, Arial 0.716), Brutal JetBrains Mono (0.73).
    */
   capRatio: number;
   title: {
     family: string;
     weight: number;
+    italic: boolean;
     transform: Case;
     tracking: string;
     /**
@@ -39,97 +57,125 @@ export interface StyleSpec {
      * wait for it). Styles that keep the typed case need more for capitals: see titleCharEm.
      */
     charEm: number;
+    /** How much bigger than the standard title steps the style sets a title that fits (core/title.ts titleSizeMm boost). */
+    scale: number;
   };
   /** Weekday and date-axis names, block titles and the legend. `upperEm` / `lowerEm`: widest glyph average measured for month and weekday names. */
   labels: { family: string; weight: number; case: Case; tracking: number; upperEm: number; lowerEm: number };
   /** Month names: their own weight, slant, case and size (the label track grows with `scale`). */
   months: { weight: number; italic: boolean; case: Case; tracking: number; scale: number; upperEm: number; lowerEm: number };
   /** Day numbers and the date header; `size` is the week grid day number as a share of the cell's short side. */
-  numerals: { family: string; weight: number; size: number };
+  numerals: { family: string; weight: number; italic: boolean; size: number };
   /** Running text on the sheet (notes, plan, to-dos, day labels). */
   text: { family: string; weight: number };
-  /** mm at A1 (scaled with the paper). Inner lines, their style and ink share; the outer frame, its style and corner radius (0: none). */
-  lines: { inner: number; style: 'solid' | 'dotted'; ink: number; frame: number; frameStyle: 'solid' | 'double'; radius: number };
-  /** The weekday / date header: a light ink tint on the paper, a heavy rule under it, or plain. */
-  header: 'tint' | 'rule' | 'none';
-  /** Block titles: an ink band, a heavy rule, spaced small caps over a fine rule, plain over a dotted line, or a pill. */
-  blockHeading: 'band' | 'rule' | 'caps' | 'plain' | 'pill';
+  /**
+   * mm at A1 (scaled with the paper). Inner lines, their style and ink share; the outer frame, its style and corner
+   * radius (0: none); `gutter`, the open space between cells (Tiles: a tile wall; 0: a closed grid).
+   */
+  lines: { inner: number; style: 'solid' | 'dotted'; ink: number; frame: number; frameStyle: 'solid' | 'double'; radius: number; gutter: number };
+  /** The weekday / date header: a tint, a rule, an accent bar, inverted solid ink, or plain. */
+  header: 'tint' | 'rule' | 'accent' | 'invert' | 'none';
+  /** Block titles: an ink band, a heavy rule, spaced small caps over a fine rule, plain, a pill or an accent band. */
+  blockHeading: 'band' | 'rule' | 'caps' | 'plain' | 'pill' | 'accent';
   /** Legend swatches. */
   swatch: 'square' | 'circle' | 'bar';
 }
 
 const GROTESK = "'Helvetica Neue', Helvetica, 'Liberation Sans', Arial, sans-serif";
+const MONO = "'JetBrains Mono', 'DejaVu Sans Mono', 'Liberation Mono', Menlo, Consolas, monospace";
 const OSWALD = "'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif";
 const JOST = "'Jost', 'Futura', 'Century Gothic', 'Helvetica Neue', Arial, sans-serif";
 const FRAUNCES = "'Fraunces', Georgia, 'Times New Roman', serif";
 const FREDOKA = "'Fredoka', 'Arial Rounded MT Bold', 'Helvetica Neue', Arial, sans-serif";
 
+/** Faces that are not self-hosted (no document.fonts.load for them). */
+const SYSTEM_FACES = new Set([GROTESK, MONO]);
+
 /** Display fonts are self-hosted (@fontsource, imported in main.ts); each stack falls back to a similar system face. */
 export const STYLES: Record<TitleStyle, StyleSpec> = {
-  classic: {
-    label: 'Classic',
+  swiss: {
+    label: 'Swiss',
+    idea: 'A huge grotesk year, one red bar, a strict grid.',
     capRatio: 0.688,
-    title: { family: GROTESK, weight: 700, transform: 'none', tracking: '-0.02em', charEm: 0.72 },
-    labels: { family: GROTESK, weight: 500, case: 'uppercase', tracking: 0.06, upperEm: 0.75, lowerEm: 0.63 },
-    months: { weight: 700, italic: false, case: 'uppercase', tracking: 0.04, scale: 1, upperEm: 0.75, lowerEm: 0.63 },
-    numerals: { family: GROTESK, weight: 500, size: 0.28 },
+    title: { family: GROTESK, weight: 700, italic: false, transform: 'none', tracking: '-0.05em', charEm: 0.62, scale: 4 },
+    labels: { family: GROTESK, weight: 700, case: 'uppercase', tracking: 0.02, upperEm: 0.78, lowerEm: 0.64 },
+    months: { weight: 700, italic: false, case: 'uppercase', tracking: 0, scale: 1.25, upperEm: 0.78, lowerEm: 0.64 },
+    numerals: { family: GROTESK, weight: 700, italic: false, size: 0.3 },
     text: { family: GROTESK, weight: 400 },
-    lines: { inner: 0.35, style: 'solid', ink: 0.45, frame: 0, frameStyle: 'solid', radius: 0 },
-    header: 'tint',
-    blockHeading: 'band',
-    swatch: 'square',
-  },
-  condensed: {
-    label: 'Condensed',
-    capRatio: 0.81,
-    title: { family: OSWALD, weight: 700, transform: 'uppercase', tracking: '0.01em', charEm: 0.55 },
-    labels: { family: OSWALD, weight: 500, case: 'uppercase', tracking: 0.05, upperEm: 0.58, lowerEm: 0.52 },
-    months: { weight: 700, italic: false, case: 'uppercase', tracking: 0.02, scale: 1.6, upperEm: 0.6, lowerEm: 0.54 },
-    numerals: { family: OSWALD, weight: 700, size: 0.32 },
-    text: { family: OSWALD, weight: 400 },
-    lines: { inner: 0.2, style: 'solid', ink: 0.4, frame: 1.2, frameStyle: 'solid', radius: 0 },
-    header: 'rule',
+    lines: { inner: 0.25, style: 'solid', ink: 0.35, frame: 0, frameStyle: 'solid', radius: 0, gutter: 0 },
+    header: 'accent',
     blockHeading: 'rule',
     swatch: 'square',
   },
-  light: {
-    label: 'Light',
-    capRatio: 0.7,
-    title: { family: JOST, weight: 200, transform: 'lowercase', tracking: '0', charEm: 0.55 },
-    labels: { family: JOST, weight: 300, case: 'lowercase', tracking: 0.03, upperEm: 0.7, lowerEm: 0.54 },
-    months: { weight: 200, italic: false, case: 'lowercase', tracking: 0, scale: 1.6, upperEm: 0.7, lowerEm: 0.54 },
-    numerals: { family: JOST, weight: 300, size: 0.24 },
-    text: { family: JOST, weight: 300 },
-    lines: { inner: 0.35, style: 'dotted', ink: 0.6, frame: 0, frameStyle: 'solid', radius: 0 },
-    header: 'none',
-    blockHeading: 'plain',
-    swatch: 'circle',
-  },
-  serif: {
-    label: 'Serif',
-    capRatio: 0.7,
-    title: { family: FRAUNCES, weight: 600, transform: 'none', tracking: '-0.01em', charEm: 0.62 },
-    labels: { family: FRAUNCES, weight: 400, case: 'uppercase', tracking: 0.12, upperEm: 0.77, lowerEm: 0.62 },
-    months: { weight: 400, italic: true, case: 'none', tracking: 0, scale: 1.25, upperEm: 0.72, lowerEm: 0.6 },
-    numerals: { family: FRAUNCES, weight: 400, size: 0.28 },
-    text: { family: FRAUNCES, weight: 400 },
-    lines: { inner: 0.2, style: 'solid', ink: 0.4, frame: 1, frameStyle: 'double', radius: 0 },
-    header: 'rule',
-    blockHeading: 'caps',
+  brutal: {
+    label: 'Brutal',
+    idea: 'Thick black frames, inverted bars, monospace numerals.',
+    capRatio: 0.73,
+    title: { family: MONO, weight: 800, italic: false, transform: 'uppercase', tracking: '-0.04em', charEm: 0.6, scale: 3 },
+    labels: { family: MONO, weight: 700, case: 'uppercase', tracking: 0, upperEm: 0.6, lowerEm: 0.6 },
+    months: { weight: 800, italic: false, case: 'uppercase', tracking: 0, scale: 1.2, upperEm: 0.6, lowerEm: 0.6 },
+    numerals: { family: MONO, weight: 700, italic: false, size: 0.28 },
+    text: { family: MONO, weight: 400 },
+    lines: { inner: 0.5, style: 'solid', ink: 1, frame: 2.4, frameStyle: 'solid', radius: 0, gutter: 0 },
+    header: 'invert',
+    blockHeading: 'band',
     swatch: 'square',
   },
-  rounded: {
-    label: 'Rounded',
+  tiles: {
+    label: 'Tiles',
+    idea: 'Rounded tiles with gaps on a coloured plate, chunky numerals.',
     capRatio: 0.7,
-    title: { family: FREDOKA, weight: 700, transform: 'uppercase', tracking: '0.01em', charEm: 0.75 },
+    title: { family: FREDOKA, weight: 700, italic: false, transform: 'uppercase', tracking: '0.01em', charEm: 0.75, scale: 2.4 },
     labels: { family: FREDOKA, weight: 600, case: 'uppercase', tracking: 0.04, upperEm: 0.7, lowerEm: 0.6 },
     months: { weight: 700, italic: false, case: 'uppercase', tracking: 0.02, scale: 1.3, upperEm: 0.7, lowerEm: 0.6 },
-    numerals: { family: FREDOKA, weight: 600, size: 0.34 },
+    numerals: { family: FREDOKA, weight: 600, italic: false, size: 0.42 },
     text: { family: FREDOKA, weight: 500 },
-    lines: { inner: 0.35, style: 'solid', ink: 0.4, frame: 0.8, frameStyle: 'solid', radius: 4 },
+    lines: { inner: 0, style: 'solid', ink: 0, frame: 0, frameStyle: 'solid', radius: 3, gutter: 2.2 },
     header: 'none',
     blockHeading: 'pill',
+    swatch: 'circle',
+  },
+  editorial: {
+    label: 'Editorial',
+    idea: 'A giant italic serif year, hairline rules, lots of paper.',
+    capRatio: 0.7,
+    title: { family: FRAUNCES, weight: 300, italic: true, transform: 'none', tracking: '-0.03em', charEm: 0.58, scale: 3.6 },
+    labels: { family: FRAUNCES, weight: 400, case: 'uppercase', tracking: 0.16, upperEm: 0.77, lowerEm: 0.62 },
+    months: { weight: 400, italic: true, case: 'none', tracking: 0, scale: 1.45, upperEm: 0.72, lowerEm: 0.6 },
+    numerals: { family: FRAUNCES, weight: 400, italic: true, size: 0.3 },
+    text: { family: FRAUNCES, weight: 400 },
+    lines: { inner: 0.2, style: 'solid', ink: 0.5, frame: 0, frameStyle: 'solid', radius: 0, gutter: 0 },
+    header: 'rule',
+    blockHeading: 'caps',
     swatch: 'bar',
+  },
+  graph: {
+    label: 'Graph',
+    idea: 'Engineering paper: an outlined year, graph cells, coordinates.',
+    capRatio: 0.7,
+    title: { family: JOST, weight: 500, italic: false, transform: 'uppercase', tracking: '0.02em', charEm: 0.62, scale: 2.8 },
+    labels: { family: JOST, weight: 500, case: 'uppercase', tracking: 0.14, upperEm: 0.72, lowerEm: 0.56 },
+    months: { weight: 500, italic: false, case: 'uppercase', tracking: 0.14, scale: 1, upperEm: 0.72, lowerEm: 0.56 },
+    numerals: { family: JOST, weight: 500, italic: false, size: 0.2 },
+    text: { family: JOST, weight: 400 },
+    lines: { inner: 0.3, style: 'solid', ink: 0.7, frame: 0.8, frameStyle: 'solid', radius: 0, gutter: 0 },
+    header: 'none',
+    blockHeading: 'plain',
+    swatch: 'square',
+  },
+  pop: {
+    label: 'Pop',
+    idea: 'A colour block per month, huge condensed caps, Bauhaus shapes.',
+    capRatio: 0.81,
+    title: { family: OSWALD, weight: 700, italic: false, transform: 'uppercase', tracking: '0', charEm: 0.55, scale: 3.2 },
+    labels: { family: OSWALD, weight: 500, case: 'uppercase', tracking: 0.05, upperEm: 0.58, lowerEm: 0.52 },
+    months: { weight: 700, italic: false, case: 'uppercase', tracking: 0.02, scale: 1.6, upperEm: 0.6, lowerEm: 0.54 },
+    numerals: { family: OSWALD, weight: 700, italic: false, size: 0.36 },
+    text: { family: OSWALD, weight: 400 },
+    lines: { inner: 0.3, style: 'solid', ink: 0.45, frame: 0, frameStyle: 'solid', radius: 0, gutter: 0 },
+    header: 'none',
+    blockHeading: 'accent',
+    swatch: 'circle',
   },
 };
 
@@ -172,19 +218,35 @@ export function capRatioOf(style: TitleStyle): number {
   return STYLES[style].capRatio;
 }
 
+/** How much bigger than the standard steps the style sets the title (core/title.ts). */
+export function titleBoostOf(style: TitleStyle): number {
+  return STYLES[style].title.scale;
+}
+
+/** The style's open space between cells (mm at A1; the poster scales it with the paper). */
+export function styleGutterOf(style: TitleStyle): number {
+  return STYLES[style].lines.gutter;
+}
+
 /** Size of the month names; the label track that holds them grows with it. */
 export function monthLabelScaleOf(style: TitleStyle): number {
   return STYLES[style].months.scale;
 }
 
 export function defaultTitle(): TitleSettings {
-  return { style: 'classic', align: 'left' };
+  return { style: DEFAULT_STYLE, align: 'left' };
 }
 
-/** Missing or unknown values fall back to Classic, left. */
+/** A stored style id: a current one, a first-generation one mapped to its nearest concept (LEGACY_STYLES), else undefined. */
+export function styleIdOf(value: unknown): TitleStyle | undefined {
+  if (typeof value !== 'string') return undefined;
+  return TITLE_STYLE_IDS.find((id) => id === value) ?? LEGACY_STYLES[value];
+}
+
+/** Missing or unknown values fall back to the default style, left; the first five ids map to their nearest concept. */
 export function parseTitle(value: unknown): TitleSettings {
   const input = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-  const style = TITLE_STYLE_IDS.find((id) => id === input['style']) ?? 'classic';
+  const style = styleIdOf(input['style']) ?? DEFAULT_STYLE;
   const align: TitleAlign = input['align'] === 'center' ? 'center' : 'left';
   return { style, align };
 }
@@ -198,6 +260,7 @@ export function styleVars(style: TitleStyle): Record<string, string> {
   return {
     '--font-title': s.title.family,
     '--title-weight': String(s.title.weight),
+    '--title-style': s.title.italic ? 'italic' : 'normal',
     '--title-transform': s.title.transform,
     '--title-tracking': s.title.tracking,
     '--font-label': s.labels.family,
@@ -211,6 +274,7 @@ export function styleVars(style: TitleStyle): Record<string, string> {
     '--month-label-scale': String(s.months.scale),
     '--font-numeral': s.numerals.family,
     '--numeral-weight': String(s.numerals.weight),
+    '--numeral-style': s.numerals.italic ? 'italic' : 'normal',
     '--numeral-size': String(s.numerals.size),
     '--font-text': s.text.family,
     '--text-weight': String(s.text.weight),
@@ -232,16 +296,15 @@ export function styleData(style: TitleStyle): Record<string, string> {
   return { style, head: s.header, blockHead: s.blockHeading };
 }
 
-/** CSS font shorthands that load every self-hosted face a style uses (for document.fonts.load); none for Classic. */
+/** CSS font shorthands that load every self-hosted face a style uses (for document.fonts.load); none for system faces. */
 export function styleFontQueries(style: TitleStyle): string[] {
   const s = STYLES[style];
-  if (s.title.family === GROTESK) return [];
   const faces = [
-    `${s.title.weight} 16px ${s.title.family}`,
-    `${s.labels.weight} 16px ${s.labels.family}`,
-    `${s.months.italic ? 'italic ' : ''}${s.months.weight} 16px ${s.labels.family}`,
-    `${s.numerals.weight} 16px ${s.numerals.family}`,
-    `${s.text.weight} 16px ${s.text.family}`,
-  ];
-  return [...new Set(faces)];
+    [s.title.family, `${s.title.italic ? 'italic ' : ''}${s.title.weight} 16px ${s.title.family}`],
+    [s.labels.family, `${s.labels.weight} 16px ${s.labels.family}`],
+    [s.labels.family, `${s.months.italic ? 'italic ' : ''}${s.months.weight} 16px ${s.labels.family}`],
+    [s.numerals.family, `${s.numerals.italic ? 'italic ' : ''}${s.numerals.weight} 16px ${s.numerals.family}`],
+    [s.text.family, `${s.text.weight} 16px ${s.text.family}`],
+  ] as const;
+  return [...new Set(faces.filter(([family]) => !SYSTEM_FACES.has(family)).map(([, query]) => query))];
 }

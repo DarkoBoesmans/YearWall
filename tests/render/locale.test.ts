@@ -48,10 +48,10 @@ describe('months grid in the poster language', () => {
     expect(landscape.querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Ve');
     // A1 type is read from the sofa (4 mm capitals): in Classic "Donderdag" no longer fits the 32 mm portrait cell, so all
     // seven fall back to short; the narrower Condensed face still fits them.
-    const portrait = (style: 'classic' | 'condensed') =>
+    const portrait = (style: 'swiss' | 'pop') =>
       renderPoster(docWith({ lang: 'nl', weekdays: 'long' }, (d) => { d.poster.orientation = 'portrait'; d.theme.title.style = style; }), TODAY);
-    expect(portrait('classic').querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Vr');
-    expect(portrait('condensed').querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Vrijdag');
+    expect(portrait('swiss').querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Vr');
+    expect(portrait('pop').querySelector('[data-date="2027-01-01"] .year-grid__weekday')?.textContent).toBe('Vrijdag');
   });
 
   it('portrait months: the date column never widens for month names (A1, nl, long months)', () => {

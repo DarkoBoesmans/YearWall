@@ -138,11 +138,14 @@ describe('range labels', () => {
 });
 
 describe('public holidays', () => {
-  it('hatch the holiday stripe and no other', () => {
+  it('mark the holiday stripe and no other, and the whole day with the holiday colour (the glyph sits on the day)', () => {
     const root = renderMarks([dot('Anna'), holiday('Nieuwjaar')]);
     const [event, feast] = stripes(root);
     expect(feast?.classList.contains('day-fill__stripe--holiday')).toBe(true);
     expect(event?.classList.contains('day-fill__stripe--holiday')).toBe(false);
+    expect(root.classList.contains('day-fill--holiday')).toBe(true);
+    expect(root.style.getPropertyValue('--holiday-color')).not.toBe('');
+    expect(renderMarks([dot('Anna')]).classList.contains('day-fill--holiday')).toBe(false);
   });
 
   it('name the holiday first, on the holiday label, so it is always printed', () => {
@@ -152,10 +155,11 @@ describe('public holidays', () => {
     expect(renderMarks([dot('Anna')]).querySelector('.day-marks__label--holiday')).toBeNull();
   });
 
-  it('style: a diagonal hatch in the full category colour; the name at 2.2 mm or more, two lines at most, also in compact cells', () => {
+  it('style: no hatch; a mark in the style holiday colour; the name at 2.2 mm or more, two lines at most, also in compact cells', () => {
     const css = readFileSync('src/styles/components/_marks.css', 'utf8');
-    expect(css).toMatch(/\.day-fill__stripe--holiday\s*\{[^}]*--hatch-line:\s*color-mix\(in srgb, var\(--mark-color\) var\(--mark-keep\), var\(--mark-lift\)\)/);
-    expect(css).toMatch(/\.day-fill__stripe--holiday\s*\{[^}]*background-image:\s*repeating-linear-gradient\(-45deg/);
+    expect(css).not.toMatch(/repeating-linear-gradient/);
+    expect(css).toMatch(/--holiday-ink:\s*color-mix\(in srgb, var\(--holiday-hue, var\(--holiday-color\)\) var\(--mark-keep\), var\(--mark-lift\)\)/);
+    expect(css).toMatch(/\.day-fill--holiday::before\s*\{[^}]*background:\s*var\(--holiday-ink\)/);
     expect(css).toMatch(/\.day-marks__label--holiday\s*\{[^}]*font-size:\s*max\(2\.2mm,/);
     expect(css).toMatch(/\.day-marks__label--holiday\s*\{[^}]*-webkit-line-clamp:\s*2/);
     expect(css).toMatch(/\.poster--compact \.day-marks__label--holiday\s*\{[^}]*display:\s*-webkit-box/);

@@ -1,0 +1,83 @@
+/* Pop (themes/styles.ts): justrachelvthings, set as Bauhaus. Every month name sits on its own solid colour block (the
+   theme's twelve month colours, whatever Colour per month says; the days stay paper), huge condensed caps, bold
+   numerals, and three primary shapes (circle, square, triangle) beside the year.
+   Public holidays: a quarter disc in the accent in the top right corner of the day and the name in bold caps.
+   The legend swatch is the same quarter disc. */
+.poster[data-style='pop'] {
+  --holiday-hue: var(--color-accent);
+  --holiday-tint: 0%;
+  --holiday-weight: 700;
+}
+
+/* Month blocks: the month colour, the name in the month ink. */
+.poster[data-style='pop'] .year-grid__label--month {
+  --ground: var(--label-month);
+  justify-content: flex-start;
+  color: var(--month-ink);
+  border-color: var(--label-month);
+}
+
+.poster[data-style='pop'] .week-grid__rail-label {
+  align-self: flex-start;
+  padding: calc(0.6mm * var(--paper-scale)) calc(1.6mm * var(--paper-scale));
+  color: var(--month-ink);
+  background: var(--label-month);
+}
+
+/* Month sheet: the numeral is the month's colour. */
+.poster[data-style='pop'] .poster__period-number {
+  color: var(--period-month, var(--color-accent));
+}
+
+.poster[data-style='pop'] .year-grid__label--date,
+.poster[data-style='pop'] .week-grid__label {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.poster[data-style='pop'] .year-grid__weekday {
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+/* The shapes: a circle in the accent, a square in the ink and a triangle in a month colour, as tall as the title, at the
+   right end of a year poster's header when a short title leaves room (render/poster.ts poster--title-room); other
+   periods put their label there. */
+.poster--title-room[data-style='pop'] .poster__header:not(:has(.poster__period))::after {
+  --shape: var(--title-size, 20mm);
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(var(--shape) * 3.4);
+  height: var(--shape);
+  background:
+    radial-gradient(circle closest-side, var(--color-accent) 98%, transparent) 0 0 / var(--shape) var(--shape) no-repeat,
+    linear-gradient(var(--color-ink), var(--color-ink)) calc(var(--shape) * 1.2) 0 / var(--shape) var(--shape) no-repeat,
+    linear-gradient(to top right, var(--month-9) 50%, transparent 50.5%) 100% 0 / var(--shape) var(--shape) no-repeat;
+  pointer-events: none;
+}
+
+/* Holidays: the quarter disc. */
+.poster[data-style='pop'] .day-fill--holiday::before {
+  top: 0;
+  right: 0;
+  width: calc(var(--holiday-glyph) * 1.5);
+  height: calc(var(--holiday-glyph) * 1.5);
+  border-radius: 0 0 0 100%;
+}
+
+.poster[data-style='pop'] .day-marks__label--holiday {
+  text-transform: uppercase;
+}
+
+.poster[data-style='pop'] .legend__swatch--holiday {
+  border-radius: 0 0 0 100%;
+}
+
+/* Oswald's tall line box hangs below the trimmed month numeral and would make the header scroll; clip the period to its
+   box plus room for descenders, like the title. */
+.poster[data-style='pop'] .poster__period--month {
+  overflow: clip;
+  overflow-clip-margin: 0.3em;
+}

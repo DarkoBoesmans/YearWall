@@ -3,7 +3,7 @@ import type { DayMark } from '../core/marks';
 import type { Orientation } from '../core/paper';
 import { buildWeekSegments, type WeekCell, type WeekGrid } from '../core/week-grid';
 import type { CalendarDocument } from '../model/document';
-import { applyMonthGround } from './ground';
+import { applyMonthGround, markMonth } from './ground';
 import { defaultLabels, type GridLabels } from './labels';
 import { renderMarks } from './marks';
 
@@ -94,7 +94,7 @@ function renderRail(grid: WeekGrid, line: number, monthColors: boolean, labels: 
   const rail = el('div', 'week-grid__rail');
   if (open) rail.classList.add('week-grid__rail--open');
   const label = grid.monthLabels.find((l) => l.line === line);
-  if (label) rail.append(el('span', 'week-grid__rail-label', labels.months[label.month - 1] ?? ''));
+  if (label) rail.append(markMonth(el('span', 'week-grid__rail-label', labels.months[label.month - 1] ?? ''), label.month));
   if (monthColors) applyMonthGround(rail, dominantMonth(grid.lines[line] ?? []));
   return rail;
 }

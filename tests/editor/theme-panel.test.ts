@@ -52,7 +52,7 @@ describe('theme panel', () => {
   it('shows the dark paper note for Wine and not for Paper; it is quiet, not a warning', () => {
     const note = 'Dark paper: write on the glass with white or chalk markers. Printing it uses a lot of ink.';
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'wine', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } };
+    base.theme = { preset: 'wine', overrides: {}, monthColors: false, title: { style: 'swiss', align: 'left' } };
     const wine = setup(base);
     expect(wine.q('.theme-panel__note').hidden).toBe(false);
     expect(wine.q('.theme-panel__note').textContent).toBe(note);
@@ -65,7 +65,7 @@ describe('theme panel', () => {
 
   it('every preset leaves the paper swatches and colour input enabled (no screen-only preset)', () => {
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'navy', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } };
+    base.theme = { preset: 'navy', overrides: {}, monthColors: false, title: { style: 'swiss', align: 'left' } };
     const { q, root } = setup(base);
     expect(root.querySelector<HTMLFieldSetElement>('input[name=paperSwatch]')?.closest('fieldset')?.disabled).toBe(false);
     expect(q<HTMLInputElement>('input[name=theme-paper]').disabled).toBe(false);
@@ -85,7 +85,7 @@ describe('theme panel', () => {
 
   it('a preset switch clears overrides and keeps Colour per month, Spectrum turns it on', () => {
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'paper', overrides: { ink: '#112233', titleScale: 1.3 }, monthColors: true, title: { style: 'classic', align: 'left' } };
+    base.theme = { preset: 'paper', overrides: { ink: '#112233', titleScale: 1.3 }, monthColors: true, title: { style: 'swiss', align: 'left' } };
     const { root, last } = setup(base);
     root.querySelector<HTMLInputElement>('input[name=theme-preset][value=wine]')?.click();
     const theme = last(base).theme;
@@ -136,16 +136,16 @@ describe('theme panel', () => {
 
   it('Reset to preset clears overrides', () => {
     const base = createDefaultDocument(2027);
-    base.theme = { preset: 'navy', overrides: { ink: '#112233' }, monthColors: false, title: { style: 'classic', align: 'left' } };
+    base.theme = { preset: 'navy', overrides: { ink: '#112233' }, monthColors: false, title: { style: 'swiss', align: 'left' } };
     const { q, last } = setup(base);
     q<HTMLButtonElement>('.theme-panel__reset').click();
-    expect(last(base).theme).toEqual({ preset: 'navy', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } });
+    expect(last(base).theme).toEqual({ preset: 'navy', overrides: {}, monthColors: false, title: { style: 'swiss', align: 'left' } });
   });
 
   it('refresh shows the new document without replacing a focused input', () => {
     const { q, handle } = setup();
     const next = createDefaultDocument(2027);
-    next.theme = { preset: 'ochre', overrides: {}, monthColors: false, title: { style: 'classic', align: 'left' } };
+    next.theme = { preset: 'ochre', overrides: {}, monthColors: false, title: { style: 'swiss', align: 'left' } };
     handle.refresh(next);
     expect(q<HTMLInputElement>('input[name=theme-preset][value=ochre]').checked).toBe(true);
     expect(q<HTMLInputElement>('input[name=theme-accent]').value).toBe('#8a2a1a');
@@ -197,7 +197,7 @@ describe('colour per month', () => {
   it('refresh shows it', () => {
     const { root, handle } = setup();
     const next = createDefaultDocument(2027);
-    next.theme = { preset: 'spectrum', overrides: {}, monthColors: true, title: { style: 'classic', align: 'left' } };
+    next.theme = { preset: 'spectrum', overrides: {}, monthColors: true, title: { style: 'swiss', align: 'left' } };
     handle.refresh(next);
     expect(root.querySelector<HTMLInputElement>('input[name=theme-month-colors]')?.checked).toBe(true);
   });

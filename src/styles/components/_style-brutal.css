@@ -1,0 +1,81 @@
+/* Brutal (themes/styles.ts): justrachelvthings' heavy month blocks pushed to print-shop extremes. Monospace caps
+   everywhere, a black grid in full-ink lines inside a thick frame, the header and the month names inverted
+   (components/_sheet-style.css, data-head invert), the title knocked out of a solid ink block.
+   Public holidays: a solid ink band at the foot of the day with the name knocked out in the paper, under a heavy ink
+   bar across the top of the day. The legend swatch is the same solid ink. */
+.poster[data-style='brutal'] {
+  --holiday-hue: var(--color-ink);
+  --holiday-tint: 0%;
+  --holiday-weight: 700;
+}
+
+/* The title: paper type knocked out of an ink block that hugs the cap height (the block grows sideways only, so the
+   header height of core/title.ts still holds). */
+.poster[data-style='brutal'] .poster__title {
+  align-self: flex-start;
+  max-width: 100%;
+  padding-inline: 0.1em;
+  color: var(--color-paper);
+  background: var(--color-ink);
+  box-shadow: 0 -0.12em 0 0 var(--color-ink);
+}
+
+.poster--title-center[data-style='brutal'] .poster__title {
+  align-self: center;
+}
+
+.poster[data-style='brutal'] .poster__subtitle {
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-ink);
+}
+
+.poster[data-style='brutal'] .poster__period {
+  font-weight: 800;
+}
+
+/* Days: the weekday as a mono caps tag; the Sunday line as heavy as the frame's half, in full ink. */
+.poster[data-style='brutal'] .year-grid__weekday {
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-ink);
+}
+
+.poster[data-style='brutal'] .year-grid__cell--week-end {
+  --week-line: max(0.6mm, calc(1.2mm * var(--paper-scale)));
+  --week-line-color: var(--color-ink);
+}
+
+.poster[data-style='brutal'] .week-grid {
+  --line-month: max(0.6mm, calc(1.6mm * var(--paper-scale)));
+}
+
+.poster[data-style='brutal'] .year-grid__label--month {
+  justify-content: flex-start;
+}
+
+/* Holidays. */
+.poster[data-style='brutal'] .day-fill--holiday::before {
+  top: 0;
+  right: 0;
+  left: 0;
+  width: auto;
+  height: max(0.6mm, calc(1.6mm * var(--paper-scale)));
+  border-radius: 0;
+}
+
+.poster[data-style='brutal'] .day-marks__label--holiday {
+  text-transform: uppercase;
+  color: var(--color-paper);
+  background: var(--holiday-ink);
+}
+
+.poster[data-style='brutal'] .legend__swatch--holiday {
+  border-radius: 0;
+}
+
+/* Legend swatches: square, with a full-ink edge. */
+.poster[data-style='brutal'] .legend__swatch {
+  border-width: max(0.3mm, calc(0.6mm * var(--paper-scale)));
+  border-color: var(--color-ink);
+}
